@@ -1,0 +1,24 @@
+# Local MySQL for the `dev` profile. Spring Boot's Docker Compose support starts it
+# automatically on `./mvnw spring-boot:run -Dspring-boot.run.profiles=dev`.
+# Tests do not use this file; they start their own MySQL via Testcontainers.
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: lovesecret
+      MYSQL_USER: lovesecret
+      MYSQL_PASSWORD: lovesecret
+      # The app only uses the `lovesecret` user. (Spring Boot's Docker Compose support rejects
+      # MYSQL_RANDOM_ROOT_PASSWORD, so root gets a fixed dev-only password; the port is
+      # bound to 127.0.0.1 below, so it is never reachable from another machine.)
+      MYSQL_ROOT_PASSWORD: lovesecret-dev-root
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    ports:
+      - "127.0.0.1::3306"   # localhost only, random host port; never reachable from the LAN
+    volumes:
+      - mysql-data:/var/lib/mysql
+
+volumes:
+  mysql-data:

@@ -1,0 +1,104 @@
+spring:
+  application:
+    name: lovesecret
+
+  # Used when no Docker Compose / Testcontainers connection is available.
+  # In `dev`, Docker Compose (compose.yaml) supplies the connection instead.
+  datasource:
+    url: ${DB_URL:}
+    username: ${DB_USERNAME:}
+    password: ${DB_PASSWORD:}
+
+  docker:
+    compose:
+      enabled: false   # turned on only in application-dev.yml
+
+  jpa:
+    open-in-view: false            # transactions end in the service layer, never in the controller
+    hibernate:
+      ddl-auto: validate           # schema is owned by Flyway; Hibernate only checks it matches
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC           # Instant columns (DATETIME(6)) are always stored in UTC
+      # Input is validated once, at the API boundary (DTOs). Hibernate must not validate entities
+      # again on save: that would turn a server bug into a 400 and cannot build @BoundedText.
+      jakarta.persistence.validation.mode: none
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+
+  threads:
+    virtual:
+      enabled: true
+
+server:
+  servlet:
+    session:
+      cookie:
+        name: LOVESECRET_SESSION   # not the default JSESSIONID, so other localhost apps don't clash
+        http-only: true
+        same-site: lax
+
+# ---------------------------------------------------------------------------
+# Business configuration — docs/SPEC.md §6. Change values here, never in code.
+# ---------------------------------------------------------------------------
+app:
+  timezone: Asia/Ho_Chi_Minh
+
+auth:
+  max-failed-logins: 5
+  lockout-duration: 15m
+
+pair:
+  code-change-daily-limit: 5
+  request:
+    ttl: 72h
+    daily-limit: 10
+    resend-cooldown: 24h
+
+star:
+  daily-limit: 10
+
+diary:
+  edit-window: 5m
+
+status:
+  max-length: 60
+  ttl: 24h
+
+event:
+  reminder-days-before: [3, 1]
+  reminder-time: "08:00"           # quoted: YAML 1.1 would read 08:00 as a base-60 number
+  day-milestone-step: 100
+
+breakup:
+  pause-duration: 72h
+
+notification:
+  poll-interval: 30s
+
+limits:
+  email: 254
+  password:
+    min: 8
+    max: 64
+  display-name: 50
+  event-name: 100
+  events-per-user: 100
+  diary-content: 5000
+  star-message: 200
+  secret-title: 100
+  secret-content: 10000
+  secret-max-price: 1000
+  page-size: 20

@@ -1,0 +1,11 @@
+spring:
+  docker:
+    compose:
+      enabled: true
+      file: compose.yaml
+      lifecycle-management: start-only   # keep MySQL running after the app stops; next start is fast
+
+logging:
+  level:
+    org.hibernate.SQL: debug
+    com.project.lovesecret: debug
