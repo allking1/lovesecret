@@ -25,7 +25,9 @@
 | Nền tảng | Chỉ **web** |
 | Ngôn ngữ | **Java 25** |
 | Backend | **Spring Boot 4.1.2** (Spring Framework 7), Spring Data **JPA / Hibernate**, Spring Security |
-| CSDL | **MySQL** |
+| CSDL | **MySQL** (bộ ký tự `utf8mb4`) |
+| Migration CSDL | **Flyway**, migration SQL viết tay trong `src/main/resources/db/migration/`; Hibernate chỉ `validate` schema, không tự tạo bảng. Lý do: tự viết bảng, index, ràng buộc unique để hiểu thiết kế CSDL; ràng buộc unique cũng là một lớp chặn race condition |
+| Kiểm thử | JUnit 5, Spring Boot Test; test tích hợp và test đồng thời chạy trên **MySQL thật qua Testcontainers** (vì cơ chế khóa của InnoDB khác CSDL nhúng) |
 | Frontend | **File tĩnh HTML/CSS/JS, render phía client (CSR)**, gọi REST API bằng `fetch`. Đặt trong `src/main/resources/static/`, do chính ứng dụng Spring Boot phục vụ → cùng origin với API, không cần CORS |
 | API | REST, JSON, mọi endpoint dưới `/api/**` |
 | Xác thực | **Session cookie** của Spring Security (HttpOnly), đăng nhập qua API JSON; bật CSRF với token trong cookie để JS gửi kèm header. Lý do: frontend cùng origin nên session đơn giản và an toàn hơn JWT lưu ở `localStorage` |
@@ -40,7 +42,21 @@ Các con số nghiệp vụ nằm ở **cấu hình** (mục 6), không viết c
 - Hibernate 7, Spring Security 7, Jakarta EE 11 (`jakarta.*`).
 - Test: dùng `@MockitoBean` thay cho `@MockBean`.
 
-**Định dạng lỗi API** thống nhất, để frontend hiển thị được: HTTP status phù hợp + body `{"code": "SECRET_PRICE_CHANGED", "message": "<câu tiếng Việt cho người dùng>"}`. `code` là hằng số ổn định cho từng lỗi nghiệp vụ.
+**Định dạng lỗi API** thống nhất, để frontend hiển thị được: HTTP status phù hợp + body `{"code": "SECRET_PRICE_CHANGED", "message": "<câu tiếng Việt cho người dùng>"}`. `code` là hằng số ổn định cho từng lỗi nghiệp vụ. Riêng `VALIDATION_ERROR` có thêm trường tùy chọn `fields`: `{"tênTrường": "<lỗi tiếng Việt>"}`.
+
+| HTTP status | Khi nào | Ví dụ `code` |
+|---|---|---|
+| 400 | Dữ liệu đầu vào sai định dạng / vi phạm giới hạn độ dài | `VALIDATION_ERROR` |
+| 401 | Chưa đăng nhập, sai email/mật khẩu | `UNAUTHENTICATED`, `BAD_CREDENTIALS` |
+| 403 | Đã đăng nhập, thấy được dữ liệu nhưng không được làm thao tác này | `NOT_IN_COUPLE`, `NOT_AUTHOR` |
+| 404 | Dữ liệu không tồn tại **hoặc** người gọi không được phép thấy (không phân biệt hai trường hợp, xem §7.1) | `NOT_FOUND` |
+| 409 | Thao tác hợp lệ nhưng xung đột với trạng thái hiện tại | `COUPLE_PAUSED`, `SECRET_PRICE_CHANGED`, `DIARY_EDIT_WINDOW_CLOSED` |
+| 422 | Vi phạm luật nghiệp vụ không thuộc các nhóm trên | `PAIR_REQUEST_REJECTED` (BR-PR-5) |
+| 429 | Vượt giới hạn tần suất / giới hạn theo ngày | `STAR_DAILY_LIMIT`, `PAIR_REQUEST_DAILY_LIMIT`, `LOGIN_LOCKED` |
+
+Danh sách `code` cụ thể được bổ sung dần theo từng lát, tập trung trong một enum `ErrorCode`.
+
+**Môi trường chạy:** bản đồ án chạy **local** (HTTP, `localhost`). Profile `dev` ghi email ra log. HTTPS và cookie `Secure` là việc cần làm khi triển khai thật (§7.1).
 
 ## 3. Thuật ngữ
 
@@ -100,36 +116,56 @@ PAUSED ──(đủ 3 ngày)─────────────────�
 
 ## 5. Chức năng
 
-Mỗi chức năng gồm: luật nghiệp vụ (`BR-…`) và tiêu chí hoàn thành. **Mọi chức năng 5.2–5.7 chỉ dùng được khi người dùng thuộc một `Couple` `ACTIVE`** (riêng `PAUSED` theo luật 5.7). Mọi truy cập dữ liệu phải kiểm tra người gọi là thành viên của cặp đôi sở hữu dữ liệu đó.
+Mỗi chức năng gồm: luật nghiệp vụ (`BR-…`) và tiêu chí hoàn thành. Mọi truy cập dữ liệu phải kiểm tra người gọi là thành viên của cặp đôi sở hữu dữ liệu đó.
+
+**Chức năng nào cần cặp đôi:**
+
+| Chức năng | Điều kiện |
+|---|---|
+| Tài khoản, ghép đôi (5.1), thông báo (5.8), đọc `Archive` (5.7) | Không cần cặp đôi |
+| Sự kiện, Nhật ký, Status, Sao, Bí mật, Lưu (5.2–5.6, 5.9) | Đọc: `ACTIVE` hoặc `PAUSED`. Ghi: chỉ `ACTIVE`, trừ thao tác lưu/bỏ lưu được phép cả khi `PAUSED` (BR-BR-2) |
+| Chia tay, khôi phục (5.7) | Theo luật 5.7 |
+
+Người không thuộc cặp đôi gọi API cần cặp đôi → `NOT_IN_COUPLE`. Thao tác ghi bị cấm khi `PAUSED` → `COUPLE_PAUSED`.
+
+**Hạn thời gian:** mọi trạng thái phụ thuộc thời gian (lời mời hết hạn, `PAUSED` hết hạn, nhật ký hết 5 phút, Status hết 24h) được **suy ra từ dấu thời gian** tại thời điểm server nhận yêu cầu, không chờ job (§7.3). Các khoảng "N ngày" trong cấu hình là **N × 24 giờ** tính từ mốc thời gian gốc; còn các giới hạn "mỗi ngày" (sao, lời mời, đổi mã) tính theo **ngày lịch** `Asia/Ho_Chi_Minh`.
 
 ### 5.1. Tài khoản & ghép đôi
 
 **Tài khoản**
 - **BR-AC-1** Đăng ký bằng email + mật khẩu + tên hiển thị; đăng nhập bằng email + mật khẩu. Email là duy nhất (cần cho email nhắc sự kiện).
 - **BR-AC-2** Khi tạo tài khoản, sinh `pairCode`.
+- **BR-AC-3** Validate: email được bỏ khoảng trắng hai đầu và chuyển chữ thường trước khi lưu/so sánh, đúng định dạng, tối đa `limits.email` ký tự; mật khẩu dài `limits.password` (8–64) ký tự; tên hiển thị theo `limits.display-name`. Email **không được xác minh** ở bản này (§9).
+- **BR-AC-4** Người dùng được **đăng xuất**, **đổi tên hiển thị**, **đổi mật khẩu** (phải nhập đúng mật khẩu cũ).
+- **BR-AC-5** Đăng nhập sai liên tiếp `auth.max-failed-logins` lần → tài khoản bị khóa đăng nhập trong `auth.lockout-duration`. Đăng nhập thành công đặt lại bộ đếm. Thông báo sai luôn chung: **"Email hoặc mật khẩu không đúng"** (không lộ email có tồn tại hay không).
 
 **Mã ghép đôi**
 - **BR-PC-1** `pairCode` gồm 8 ký tự lấy từ bảng chữ in hoa + số, **bỏ các ký tự dễ nhầm** `0 O 1 I L`; sinh bằng `SecureRandom`; duy nhất toàn hệ thống. Hiển thị dạng `K7M2-QX9P`; khi nhập, chấp nhận có/không dấu gạch, không phân biệt hoa thường.
-- **BR-PC-2** Người dùng có thể **đổi mã mới**; mã cũ hết hiệu lực ngay.
+- **BR-PC-2** Người dùng có thể **đổi mã mới**; mã cũ hết hiệu lực ngay. `PairRequest` gắn với người dùng, không gắn với mã, nên đổi mã không ảnh hưởng yêu cầu đang `PENDING`. Không lưu lịch sử mã cũ (không gian 31⁸ ≈ 8,5×10¹¹ mã, xác suất cấp lại trùng mã cũ không đáng kể).
+- **BR-PC-3** Đổi mã tối đa `pair.code-change-daily-limit` lần mỗi ngày.
 
 **Gửi yêu cầu** — chỉ thành công khi **tất cả** điều kiện sau đúng:
 - **BR-PR-1** Người gửi không thuộc `Couple` `ACTIVE`/`PAUSED`.
 - **BR-PR-2** Người gửi không có `PairRequest` gửi đi nào đang `PENDING`.
 - **BR-PR-3** Người gửi không có `PairRequest` gửi đến mình nào đang `PENDING` (phải xử lý hết trước; có nút **"Từ chối tất cả"**).
-- **BR-PR-4** Mã tồn tại, không phải mã của chính mình, và chủ mã không thuộc `Couple` `ACTIVE`/`PAUSED`.
-- **BR-PR-5** Khi BR-PR-4 thất bại, chỉ trả về một thông báo chung **"Không thể gửi yêu cầu tới mã này"**, để không lộ việc mã có tồn tại hay người đó đã có cặp.
-- **BR-PR-6** Giới hạn số lần gửi yêu cầu mỗi ngày cho mỗi người (cấu hình `pair.request.daily-limit`), chống dò mã.
+- **BR-PR-4** Mã tồn tại, không phải mã của chính mình, chủ mã không thuộc `Couple` `ACTIVE`/`PAUSED`, chủ mã đang **bật nhận yêu cầu** (BR-PR-13), và người gửi không đang trong thời gian chờ với chủ mã (BR-PR-12).
+- **BR-PR-5** Khi BR-PR-4 thất bại, chỉ trả về một thông báo chung **"Không thể gửi yêu cầu tới mã này"**, để không lộ việc mã có tồn tại, người đó đã có cặp, hay đã tắt nhận yêu cầu.
+- **BR-PR-6** Giới hạn số lần gửi yêu cầu mỗi ngày cho mỗi người (cấu hình `pair.request.daily-limit`), chống dò mã. Đếm **mọi lần gửi** đã qua kiểm tra định dạng mã, **kể cả lần thất bại** do BR-PR-4 (nếu chỉ đếm lần thành công thì vẫn dò mã được vô hạn).
 
 **Xử lý yêu cầu**
 - **BR-PR-7** Người gửi được **hủy** yêu cầu `PENDING` của mình.
-- **BR-PR-8** Yêu cầu `PENDING` quá **3 ngày** → `EXPIRED`.
+- **BR-PR-8** Yêu cầu `PENDING` quá `pair.request.ttl` (72 giờ) kể từ lúc tạo → `EXPIRED`. Yêu cầu đã quá hạn được coi là `EXPIRED` ngay cả khi job chưa chạy: không đồng ý được, và không còn tính vào BR-PR-2/BR-PR-3.
 - **BR-PR-9** Người chưa có cặp có thể nhận **nhiều** yêu cầu cùng lúc; đồng ý hoặc từ chối từng cái.
 - **BR-PR-10** Đồng ý → tạo `Couple` `ACTIVE`; **mọi `PairRequest` `PENDING` khác liên quan đến một trong hai người** (gửi đi hoặc gửi đến) chuyển `CANCELLED`.
-- **BR-PR-11** Lúc đồng ý, kiểm tra lại toàn bộ điều kiện trong cùng transaction: yêu cầu vẫn `PENDING`, cả hai người vẫn chưa có cặp.
+- **BR-PR-11** Lúc đồng ý, kiểm tra lại toàn bộ điều kiện trong cùng transaction: yêu cầu vẫn `PENDING` và chưa quá hạn (BR-PR-8), cả hai người vẫn chưa có cặp.
+- **BR-PR-12** Khi B **từ chối** yêu cầu của A, A không gửi được yêu cầu mới cho B trong `pair.request.resend-cooldown` kể từ lúc bị từ chối (thất bại theo BR-PR-5). Chống gửi lại liên tục.
+- **BR-PR-13** Mỗi người có công tắc **"Nhận yêu cầu ghép đôi"** (mặc định bật). Khi tắt, mọi yêu cầu gửi tới mã của người đó thất bại theo BR-PR-5; các yêu cầu đang `PENDING` gửi tới người đó không bị ảnh hưởng.
+- **BR-PR-14** Người nhận chỉ thấy **tên hiển thị** của người gửi, không bao giờ thấy email.
 
 **Hoàn thành khi:**
 - [ ] Hai tài khoản mới ghép đôi được qua mã; mỗi người thuộc đúng một `Couple`.
-- [ ] Mọi điều kiện BR-PR-1…6 bị vi phạm đều bị từ chối, với thông báo đúng BR-PR-5.
+- [ ] Mọi điều kiện BR-PR-1…6, BR-PR-12, BR-PR-13 bị vi phạm đều bị từ chối, với thông báo đúng BR-PR-5.
+- [ ] Yêu cầu quá 72 giờ không đồng ý được dù job hết hạn chưa chạy.
 - [ ] Các tình huống đồng thời ở mục 7.2 (ghép đôi) có test và không bao giờ tạo hai cặp cho một người.
 
 ### 5.2. Sự kiện (`Event`)
@@ -140,6 +176,8 @@ Mỗi chức năng gồm: luật nghiệp vụ (`BR-…`) và tiêu chí hoàn t
 - **BR-EV-5** Tháng đích không có ngày đó → **ngày cuối tháng** (hành vi mặc định của `LocalDate.plusMonths/plusYears`).
 - **BR-EV-6** "Hôm nay" tính theo `Asia/Ho_Chi_Minh`.
 - **BR-EV-7** Nhắc **trước 3 ngày và trước 1 ngày** mỗi mốc (`event.reminder-days-before`): tạo `Notification` trong web **và** gửi **email**.
+- **BR-EV-8** Ngày gốc từ **01/01/1900** đến **hôm nay** (không đếm ngược tới ngày tương lai). Mỗi người tối đa `limits.events-per-user` sự kiện. **Mốc tiếp theo** là mốc đầu tiên **≥ hôm nay**; nếu mốc rơi đúng hôm nay thì hiển thị "Hôm nay".
+- **BR-EV-9** Job nhắc chạy mỗi ngày lúc `event.reminder-time` (giờ `Asia/Ho_Chi_Minh`), chỉ nhắc khi hôm nay **đúng** là D-3 hoặc D-1 của mốc tiếp theo; **không nhắc bù** (sự kiện tạo khi đã qua D-3, hoặc ngày server không chạy). Mỗi bộ (sự kiện, ngày mốc, số ngày trước) chỉ nhắc **một lần**, đảm bảo bằng ràng buộc unique trong CSDL.
 
 Bảng kiểm thử bắt buộc cho tính mốc:
 
@@ -162,7 +200,8 @@ Bảng kiểm thử bắt buộc cho tính mốc:
 - **BR-DI-1** Một **dòng thời gian chung** cho cặp đôi; cả hai cùng viết. Nội dung là văn bản.
 - **BR-DI-2** Trong **5 phút** đầu (`diary.edit-window`) trang ở trạng thái `EDITABLE`: người viết được **sửa** hoặc **thu hồi** (xóa hẳn); **chỉ người viết thấy**.
 - **BR-DI-3** Hết 5 phút → `PUBLISHED`: hiện cho người kia; **không ai sửa hay xóa được nữa**. Trạng thái được suy ra từ thời điểm tạo; mọi thao tác sửa/thu hồi kiểm tra thời gian ở phía server.
-- **BR-DI-4** Người đọc có nút **lưu** (`SavedItem`) cho trang `PUBLISHED` của người kia; có thể bỏ lưu khi cặp đôi còn `ACTIVE`/`PAUSED`.
+- **BR-DI-4** Người đọc có nút **lưu** (`SavedItem`) cho trang `PUBLISHED` của người kia; có thể bỏ lưu khi cặp đôi còn `ACTIVE`/`PAUSED` (xem 5.9).
+- **BR-DI-6** Dòng thời gian sắp theo **thời điểm tạo**, mới nhất trước, phân trang `limits.page-size` mục.
 - **BR-DI-5** Nhật ký chỉ có viết và đọc: không bình luận, không thả cảm xúc, không chat.
 
 **Hoàn thành khi:**
@@ -184,6 +223,7 @@ Bảng kiểm thử bắt buộc cho tính mốc:
 - **BR-SG-4** Sao chỉ được tặng; không có thao tác trừ hay lấy lại sao.
 - **BR-SG-5** Người nhận xem được lịch sử các lượt tặng kèm lời nhắn.
 - **BR-SG-6** Người nhận được `Notification` khi được tặng sao.
+- **BR-SG-7** Mỗi người chỉ xem được **ví của mình** (`balance`, `totalReceived`), không xem được ví người kia. Người tặng xem được lịch sử các lượt mình đã tặng và **số sao còn tặng được hôm nay**.
 
 **Hoàn thành khi:**
 - [ ] Tặng vượt giới hạn ngày bị từ chối, kể cả khi hai lượt tặng gửi cùng lúc (mục 7.2).
@@ -192,10 +232,11 @@ Bảng kiểm thử bắt buộc cho tính mốc:
 
 **Viết & đặt giá**
 - **BR-SC-1** Mỗi người tự viết `Secret` (văn bản). Mới tạo là `PRIVATE`: **người kia không biết nó tồn tại**.
-- **BR-SC-2** Đặt **giá** (số nguyên ≥ 1) → `SEALED`: người kia thấy Bí mật tồn tại, thấy tiêu đề (nếu có) và giá, **không thấy nội dung**.
+- **BR-SC-2** Đặt **giá** (số nguyên từ 1 đến `limits.secret-max-price`) → `SEALED`: người kia thấy Bí mật tồn tại, thấy tiêu đề (nếu có) và giá, **không thấy nội dung**.
+- **BR-SC-14** Tiêu đề là **tùy chọn**; tiêu đề chỉ có khoảng trắng coi như không có. Người viết sửa được tiêu đề khi `PRIVATE`/`SEALED`.
 
 **Trước khi mở**
-- **BR-SC-3** Người viết được sửa nội dung khi `PRIVATE` hoặc `SEALED`.
+- **BR-SC-3** Người viết được sửa nội dung khi `PRIVATE` hoặc `SEALED`. Khi `SEALED`, BR-SC-8 chỉ bảo vệ **giá**; nội dung có thể đổi trước lúc mở (người đọc chưa từng thấy nội dung nên không bị ảnh hưởng).
 - **BR-SC-4** Người viết được **đổi giá** (tăng hoặc giảm) khi `SEALED`; người kia nhận `Notification`.
 - **BR-SC-5** Người viết được **rút lại**: `SEALED` → `PRIVATE`.
 
@@ -207,8 +248,8 @@ Bảng kiểm thử bắt buộc cho tính mốc:
 
 **Sau khi mở**
 - **BR-SC-10** Nội dung **không sửa được nữa**. Sao đã tiêu không hoàn lại trong mọi trường hợp.
-- **BR-SC-11** Người đọc chọn **lưu** (`SavedItem`) hoặc không.
-- **BR-SC-12** Người viết vẫn **xóa** được. Nếu người đọc **đã lưu** → người đọc vẫn đọc được bản của mình mãi. Nếu **chưa lưu** → Bí mật biến mất với cả hai.
+- **BR-SC-11** Người đọc chọn **lưu** (`SavedItem`) hoặc không (xem 5.9).
+- **BR-SC-12** Người viết vẫn **xóa** được. Nếu người đọc **đã lưu** → người đọc vẫn đọc được bản của mình mãi. Nếu **chưa lưu** → Bí mật biến mất với cả hai. Bí mật đã bị người viết xóa **không** nằm trong `Archive` của người viết (BR-BR-4).
 - **BR-SC-13** Xóa Bí mật `PRIVATE` hoặc `SEALED` thì biến mất hẳn.
 
 **Hoàn thành khi:**
@@ -218,13 +259,15 @@ Bảng kiểm thử bắt buộc cho tính mốc:
 
 ### 5.7. Chia tay & sao lưu (`Couple.PAUSED`, `Archive`)
 - **BR-BR-1** **Một người** bấm chia tay là đủ, có bước xác nhận → `PAUSED`, ghi người bấm. Người kia nhận `Notification`.
-- **BR-BR-2** Khi `PAUSED`: hai người vẫn **đọc** được dữ liệu hiện có; thao tác **duy nhất** được phép là **lưu** (`SavedItem`) trang nhật ký / Bí mật đã mở của người kia. Mọi thao tác ghi khác bị từ chối (viết, sửa, tặng sao, mở Bí mật, đổi giá, đổi Status, sửa Sự kiện). Nhắc Sự kiện tạm dừng.
-- **BR-BR-3** Trong 3 ngày (`breakup.pause-duration`), **chỉ người bấm chia tay** được **khôi phục** → `ACTIVE`; người kia nhận `Notification`.
-- **BR-BR-4** Đủ 3 ngày → `ENDED`. Mỗi người nhận một `Archive` **chỉ đọc** gồm:
-  - mọi `DiaryEntry` và `Secret` **do chính mình viết** (mọi trạng thái);
-  - mọi `DiaryEntry` và `Secret` **của người kia mà mình đã lưu**.
+- **BR-BR-2** Khi `PAUSED`: hai người vẫn **đọc** được dữ liệu hiện có; thao tác **duy nhất** được phép là **lưu / bỏ lưu** (`SavedItem`) trang nhật ký / Bí mật đã mở của người kia. Mọi thao tác ghi khác bị từ chối với `COUPLE_PAUSED` (viết, sửa, thu hồi trang nhật ký kể cả trang còn `EDITABLE`, tặng sao, mở Bí mật, đổi giá, đổi Status, sửa Sự kiện, bấm chia tay lần nữa). Nhắc Sự kiện tạm dừng và không nhắc bù khi khôi phục.
+- **BR-BR-3** Trong `breakup.pause-duration` (72 giờ) kể từ lúc bấm chia tay, **chỉ người bấm chia tay** được **khôi phục** → `ACTIVE`; người kia nhận `Notification`. Từ thời điểm `pausedAt + 72 giờ` trở đi thì không khôi phục được nữa, kể cả khi job chưa chuyển sang `ENDED`.
+- **BR-BR-4** Đủ 72 giờ → `ENDED`. Mỗi người nhận một `Archive` **chỉ đọc** gồm:
+  - mọi `DiaryEntry` và `Secret` **do chính mình viết** (mọi trạng thái) **mà chưa bị chính mình xóa**;
+  - mọi `DiaryEntry` và `Secret` **của người kia mà mình đã lưu** (bản sao trong `SavedItem`, BR-SV-1).
 - **BR-BR-5** Mọi dữ liệu khác của cặp đôi bị **xóa**: `Event`, `StarWallet` (số dư và tổng), `StarGift`, `Status`, phần nhật ký và Bí mật không thuộc BR-BR-4.
 - **BR-BR-6** Sau `ENDED`, hai người lại tự do ghép đôi (với nhau hoặc người khác) như tài khoản mới; cặp đôi mới bắt đầu dữ liệu trống. `Archive` cũ vẫn đọc được.
+- **BR-BR-7** Mỗi lần một cặp đôi `ENDED` sinh **một** `Archive` cho mỗi người; một người có thể có **nhiều** `Archive`. `Archive` đọc được bất kể người đó hiện có cặp đôi hay không.
+- **BR-BR-8** Hai người nhận `Notification` khi cặp đôi chuyển `ENDED`.
 
 **Hoàn thành khi:**
 - [ ] Trong `PAUSED`, mọi thao tác ghi trừ lưu đều bị từ chối.
@@ -246,6 +289,21 @@ Bảng kiểm thử bắt buộc cho tính mốc:
 | Bí mật bị mở | Người viết |
 | Người kia bấm chia tay | Người còn lại |
 | Cặp đôi được khôi phục | Người còn lại |
+| Cặp đôi kết thúc (`ENDED`) | Cả hai |
+| Yêu cầu hết hạn (`EXPIRED`) | Người gửi |
+| Yêu cầu tự động hủy vì một trong hai người vừa ghép đôi (BR-PR-10) | Người gửi |
+
+- **BR-NT-4** Thông báo chỉ chứa **loại** (`type`) và **nội dung chữ** tạo sẵn lúc phát sinh, không phụ thuộc vào dữ liệu gốc còn tồn tại hay không. Thông báo thuộc về người dùng, **được giữ lại** sau khi cặp đôi `ENDED`. Không thông báo khi Bí mật bị rút lại hoặc bị xóa.
+- **BR-NT-5** Người dùng đánh dấu đã đọc **từng cái** hoặc **tất cả**; danh sách mới nhất trước, phân trang `limits.page-size`. Frontend hỏi lại số thông báo chưa đọc mỗi `notification.poll-interval` (không có push, §9).
+
+### 5.9. Lưu (`SavedItem`)
+- **BR-SV-1** Lưu tạo một **bản sao** (tiêu đề nếu có, nội dung, tác giả, thời điểm viết) của trang nhật ký `PUBLISHED` hoặc Bí mật `OPENED` **của người kia**. Nội dung lúc đó đã đóng băng (BR-DI-3, BR-SC-10), nên bản sao luôn khớp bản gốc. Nhờ đó bản đã lưu vẫn còn khi bản gốc bị xóa (BR-SC-12) và khi cặp đôi `ENDED` (BR-BR-4).
+- **BR-SV-2** Lưu / bỏ lưu được **bất cứ lúc nào** khi cặp đôi `ACTIVE` hoặc `PAUSED`, cho cả nhật ký lẫn Bí mật. Sau `ENDED` không thay đổi được nữa. Mỗi mục chỉ lưu được một lần.
+- **BR-SV-3** Bỏ lưu một mục mà bản gốc đã bị xóa thì mục đó **mất hẳn**; giao diện phải hỏi xác nhận trước.
+
+**Hoàn thành khi:**
+- [ ] Không lưu được dữ liệu của chính mình, trang `EDITABLE` hay Bí mật chưa mở.
+- [ ] Bản đã lưu vẫn đọc được sau khi bản gốc bị xóa.
 
 ## 6. Cấu hình
 
@@ -257,27 +315,41 @@ Các giá trị dưới đây đặt trong `application.yml` (hoặc tương đ�
 | `diary.edit-window` | 5 phút | BR-DI-2 |
 | `status.max-length` | 60 ký tự | BR-ST-1 |
 | `status.ttl` | 24 giờ | BR-ST-2 |
-| `pair.code-length` | 8 | BR-PC-1 |
-| `pair.request.ttl` | 3 ngày | BR-PR-8 |
-| `pair.request.daily-limit` | *đề xuất 10* | BR-PR-6 |
-| `breakup.pause-duration` | 3 ngày | BR-BR-3 |
+| `pair.request.ttl` | 72 giờ | BR-PR-8 |
+| `pair.request.daily-limit` | 10 | BR-PR-6 |
+| `pair.request.resend-cooldown` | 24 giờ | BR-PR-12 |
+| `pair.code-change-daily-limit` | 5 | BR-PC-3 |
+| `auth.max-failed-logins` | 5 | BR-AC-5 |
+| `auth.lockout-duration` | 15 phút | BR-AC-5 |
+| `breakup.pause-duration` | 72 giờ | BR-BR-3 |
 | `event.reminder-days-before` | 3, 1 | BR-EV-7 |
+| `event.reminder-time` | 08:00 | BR-EV-9 |
 | `event.day-milestone-step` | 100 ngày | BR-EV-3 |
+| `notification.poll-interval` | 30 giây | BR-NT-5 |
 | `app.timezone` | `Asia/Ho_Chi_Minh` | mọi phép tính ngày |
+| `limits.email` | 254 ký tự | BR-AC-3 |
+| `limits.password` | 8–64 ký tự | BR-AC-3 |
 | `limits.display-name` | 50 ký tự | BR-AC-1 |
 | `limits.event-name` | 100 ký tự | BR-EV-2 |
+| `limits.events-per-user` | 100 | BR-EV-8 |
 | `limits.diary-content` | 5.000 ký tự | BR-DI-1 |
 | `limits.star-message` | 200 ký tự | BR-SG-1 |
 | `limits.secret-title` | 100 ký tự | BR-SC-2 |
 | `limits.secret-content` | 10.000 ký tự | BR-SC-1 |
+| `limits.secret-max-price` | 1000 | BR-SC-2 |
+| `limits.page-size` | 20 | BR-DI-6, BR-NT-5 và mọi danh sách |
 
-Mọi nội dung văn bản bắt buộc phải khác rỗng (sau khi bỏ khoảng trắng hai đầu) và không vượt giới hạn trên; kiểm tra ở cả frontend lẫn backend (backend là nơi quyết định).
+Độ dài `pairCode` (8) **không** nằm trong cấu hình vì là một phần của định dạng mã (BR-PC-1).
+
+Mọi nội dung văn bản bắt buộc phải khác rỗng (sau khi bỏ khoảng trắng hai đầu) và không vượt giới hạn trên; kiểm tra ở cả frontend lẫn backend (backend là nơi quyết định). **Cách đếm độ dài:** bỏ khoảng trắng hai đầu (gồm cả khoảng trắng Unicode như NBSP), chuẩn hóa chuỗi về dạng **NFC** rồi đếm theo **code point**: chữ tiếng Việt gõ dạng tổ hợp không bị đếm thừa; emoji đơn (😀) tính 1 ký tự, emoji ghép (❤️, 👍🏽, 👨‍👩‍👧…) có thể tính nhiều ký tự. Frontend và backend đếm giống nhau. CSDL dùng bộ ký tự `utf8mb4`.
 
 ## 7. Yêu cầu phi chức năng
 
 ### 7.1. Bảo mật & riêng tư
-- HTTPS; mật khẩu băm BCrypt.
+- Mật khẩu băm BCrypt. Bản đồ án chạy local nên dùng HTTP; khi triển khai thật **bắt buộc HTTPS** và bật cờ `Secure` cho cookie session.
 - **Phân quyền ở mọi API**: người gọi phải là thành viên cặp đôi sở hữu dữ liệu, và dữ liệu phải hiển thị được với họ theo luật (đặc biệt BR-EV-1, BR-DI-2, BR-SC-1, BR-SC-2).
+- **Không lộ sự tồn tại**: dữ liệu người gọi không được phép thấy trả **404**, giống hệt dữ liệu không tồn tại (ví dụ Bí mật `PRIVATE` của người kia, trang `EDITABLE` của người kia, Sự kiện của người kia). Chỉ trả **403** khi người gọi thấy được dữ liệu nhưng không được làm thao tác đó (ví dụ sửa trang nhật ký của người kia).
+- **Chống XSS**: frontend chèn dữ liệu người dùng vào trang chỉ bằng `textContent` (hoặc tương đương), không bao giờ dùng `innerHTML` với dữ liệu người dùng.
 - Bản đầu **chưa mã hóa nội dung** trong CSDL; người vận hành CSDL đọc được nội dung. Đây là hướng phát triển sau, ghi rõ trong báo cáo.
 
 ### 7.2. Xử lý đồng thời
@@ -295,8 +367,20 @@ Mỗi tình huống sau phải cho kết quả đúng luật và có test đồn
 | Chia tay | Khôi phục đúng lúc hết 3 ngày | Chỉ một trong `ACTIVE` hoặc `ENDED` |
 | Nhật ký | Sửa đúng lúc hết 5 phút | Server quyết theo thời điểm nhận yêu cầu |
 
+**Tình huống bổ sung — phân tích chi tiết (cơ chế khóa, test) khi làm lát tương ứng:**
+
+| Nhóm | Tình huống | Kết quả đúng |
+|---|---|---|
+| Lưu | Lưu Bí mật đúng lúc người viết xóa | Hoặc lưu trước (người đọc giữ bản sao), hoặc xóa trước (lưu bị từ chối); không có bản lưu "nửa vời" |
+| Lưu | Lưu đúng lúc `PAUSED` → `ENDED` | Hoặc được lưu và có trong `Archive`, hoặc bị từ chối; không mất dữ liệu đã lưu thành công |
+| Chia tay | Một thao tác ghi (tặng sao, mở Bí mật, viết nhật ký…) đúng lúc người kia bấm chia tay | Thao tác hoặc hoàn tất trước khi `PAUSED`, hoặc bị từ chối với `COUPLE_PAUSED` |
+| Chia tay | Hai người cùng bấm chia tay | Chỉ một lần chuyển `PAUSED`, ghi đúng một người bấm |
+| Ghép đôi | Đổi `pairCode` đúng lúc có người gửi yêu cầu bằng mã cũ | Yêu cầu dùng mã cũ hoặc tới trước khi đổi, hoặc thất bại theo BR-PR-5 |
+
 ### 7.3. Tác vụ định kỳ
-Cần job chạy nền cho: hết hạn `PairRequest` (BR-PR-8), chuyển `PAUSED` → `ENDED` (BR-BR-4), gửi nhắc Sự kiện (BR-EV-7). Trạng thái phụ thuộc thời gian (`EDITABLE`/`PUBLISHED`, Status hết hạn) nên được suy ra từ dấu thời gian thay vì chờ job.
+Cần job chạy nền cho: hết hạn `PairRequest` (BR-PR-8), chuyển `PAUSED` → `ENDED` và tạo `Archive` (BR-BR-4), gửi nhắc Sự kiện (BR-EV-7, BR-EV-9).
+
+**Mọi trạng thái phụ thuộc thời gian được suy ra từ dấu thời gian** (`createdAt + ttl`, `pausedAt + duration`, …) ở mọi kiểm tra nghiệp vụ; job **chỉ chốt** trạng thái vào CSDL (và tạo `Archive`, gửi thông báo), không phải nơi quyết định. Nhờ vậy job chạy trễ không làm sai luật. Job phải **chạy lại được an toàn** (idempotent): chạy hai lần không tạo hai `Archive` hay hai thông báo.
 
 ### 7.4. Gửi email
 - Gửi qua **Gmail SMTP** (`smtp.gmail.com`, cổng 587, STARTTLS) bằng một **tài khoản Gmail riêng cho ứng dụng**, xác thực bằng **App Password** 16 ký tự (yêu cầu tài khoản bật xác minh 2 bước).
@@ -308,10 +392,13 @@ Cần job chạy nền cho: hết hạn `PairRequest` (BR-PR-8), chuyển `PAUSE
 ## 8. Thứ tự cài đặt đề xuất
 
 1. Khung dự án, kết nối MySQL, cấu hình (mục 6), múi giờ.
-2. Tài khoản: đăng ký, đăng nhập.
+1b. **Hệ thống thiết kế** (làm một lần, trước giao diện lát 2): chọn hướng thị giác từ 2–3 bản phác, font hỗ trợ đầy đủ tiếng Việt (tự host), design token, component dùng chung, khung trang, trang styleguide.
+
+Từ lát 2, mỗi lát gồm: **backend + test BR → file `http/<chức-năng>.http` để thử API → giao diện hoàn chỉnh** cho chức năng đó, chỉ ghép từ token/component của bước 1b, đủ các trạng thái rỗng / đang tải / lỗi / bị khóa khi `PAUSED`.
+2. Tài khoản: đăng ký, đăng nhập, đăng xuất, đổi tên, đổi mật khẩu, khóa đăng nhập (5.1 BR-AC).
 3. Ghép đôi (5.1) kèm test đồng thời.
 4. Status (5.4) — lát đơn giản để dựng khung cho dữ liệu của cặp đôi.
-5. Nhật ký (5.3).
+5. Nhật ký (5.3) và Lưu (5.9) cho nhật ký.
 6. Sự kiện (5.2) kèm bảng test tính mốc.
 7. Tặng sao (5.5).
 8. Bí mật (5.6) kèm test đồng thời.
@@ -320,12 +407,28 @@ Cần job chạy nền cho: hết hạn `PairRequest` (BR-PR-8), chuyển `PAUSE
 11. Email nhắc Sự kiện.
 
 ## 9. Ngoài phạm vi
-Ứng dụng di động; vai trò quản trị viên; mã hóa nội dung / mã hóa đầu-cuối; khóa web bằng PIN; nhắn tin, bình luận, thả cảm xúc; ảnh hoặc tệp đính kèm (mọi nội dung là văn bản); khôi phục dữ liệu cũ khi ghép đôi lại; thông báo đẩy (push) trên trình duyệt.
+Ứng dụng di động; vai trò quản trị viên; mã hóa nội dung / mã hóa đầu-cuối; khóa web bằng PIN; nhắn tin, bình luận, thả cảm xúc; ảnh hoặc tệp đính kèm (mọi nội dung là văn bản); khôi phục dữ liệu cũ khi ghép đôi lại; thông báo đẩy (push) trên trình duyệt; **xác minh email; quên / đặt lại mật khẩu; xóa tài khoản**; triển khai lên server thật (HTTPS).
 
-## 10. Giả định đã dùng (cần người phát triển xác nhận)
-- Đăng ký bằng email + mật khẩu (BR-AC-1).
-- Mốc đếm theo ngày là mỗi 100 ngày (BR-EV-3).
-- Bí mật có thể có tiêu đề hiển thị khi `SEALED` (BR-SC-2).
-- Người viết được sửa nội dung khi Bí mật còn `PRIVATE`/`SEALED` (BR-SC-3), và được xóa Bí mật chưa mở (BR-SC-13).
-- Trong `PAUSED`, hai người vẫn đọc được dữ liệu và nhắc Sự kiện tạm dừng (BR-BR-2).
-- Người dùng được bỏ lưu và được xóa Status của mình (BR-DI-4, BR-ST-2).
+## 10. Nhật ký quyết định
+
+Ghi lại các quyết định đã chốt với người phát triển (dùng cho báo cáo đồ án). Quyết định mới thêm dòng mới; quyết định bị thay đổi thì ghi dòng mới và tham chiếu dòng cũ.
+
+| Ngày | Chủ đề | Quyết định | Luật liên quan |
+|---|---|---|---|
+| 17/11/2026 | Giả định ban đầu | Xác nhận: đăng ký bằng email + mật khẩu; mốc theo ngày mỗi 100 ngày; Bí mật có tiêu đề hiển thị khi `SEALED`; được sửa/xóa Bí mật chưa mở; `PAUSED` vẫn đọc được và tạm dừng nhắc Sự kiện; được bỏ lưu và xóa Status | BR-AC-1, BR-EV-3, BR-SC-2/3/13, BR-BR-2, BR-DI-4, BR-ST-2 |
+| 17/11/2026 | Hạn thời gian | Suy ra từ dấu thời gian, job chỉ chốt trạng thái; "3 ngày" = 72 giờ; giới hạn theo ngày dùng ngày lịch HCM | §5, BR-PR-8, BR-BR-3, §7.3 |
+| 17/11/2026 | Phạm vi cần cặp đôi | Tài khoản, ghép đôi, thông báo, `Archive` không cần cặp; một người có thể có nhiều `Archive` | §5, BR-BR-7 |
+| 17/11/2026 | Lưu | `SavedItem` là bản sao; lưu/bỏ lưu bất cứ lúc nào khi `ACTIVE`/`PAUSED`; Bí mật bị người viết xóa không vào `Archive` của người viết | 5.9, BR-SC-12, BR-BR-4 |
+| 17/11/2026 | Đồng thời | Thêm 5 tình huống vào §7.2; cơ chế khóa phân tích khi làm từng lát | §7.2 |
+| 17/11/2026 | Chống dò mã & quấy rối | Đếm cả lần gửi thất bại; chờ 24h sau khi bị từ chối; công tắc không nhận yêu cầu; giới hạn đổi mã 5 lần/ngày | BR-PR-6, BR-PR-12, BR-PR-13, BR-PC-3 |
+| 17/11/2026 | Phân quyền | 404 cho dữ liệu không được thấy, 403 cho thao tác không được phép; bảng HTTP status ở §2 | §2, §7.1 |
+| 17/11/2026 | Ví sao | Chỉ xem ví của mình; người tặng xem lịch sử đã tặng và số sao còn tặng được hôm nay | BR-SG-7 |
+| 17/11/2026 | Tài khoản | Validate email/mật khẩu; thêm đăng xuất, đổi tên, đổi mật khẩu; khóa đăng nhập sau 5 lần sai; xác minh email, quên mật khẩu, xóa tài khoản ngoài phạm vi | BR-AC-3…5, §9 |
+| 17/11/2026 | Sự kiện | Ngày gốc 1900 → hôm nay; tối đa 100/người; nhắc lúc 08:00, đúng D-3/D-1, không nhắc bù, không nhắc trùng | BR-EV-8, BR-EV-9 |
+| 17/11/2026 | Bí mật | Giá tối đa 1000; tiêu đề tùy chọn, sửa được trước khi mở; được sửa nội dung khi `SEALED` | BR-SC-2/3/14 |
+| 17/11/2026 | Thông báo | Thêm thông báo `ENDED`, yêu cầu hết hạn / tự hủy; thông báo chỉ chứa chữ, giữ lại sau `ENDED`; hỏi lại mỗi 30 giây | 5.8, BR-NT-4/5 |
+| 17/11/2026 | Độ dài văn bản | Chuẩn hóa NFC, đếm code point; `utf8mb4`; bỏ `pair.code-length` khỏi cấu hình | §6 |
+| 17/11/2026 | Môi trường | Chạy local (HTTP), email ở `dev` ghi ra log; HTTPS khi triển khai thật | §2, §7.1 |
+| 17/11/2026 | Công nghệ | Thêm Flyway (migration SQL viết tay); Testcontainers MySQL cho test đồng thời; frontend HTML/CSS/JS tĩnh | §2 |
+| 17/11/2026 | Đếm emoji | Giữ cách đếm theo code point; emoji ghép có thể tính nhiều ký tự (không đếm theo grapheme) | §6 |
+| 17/11/2026 | Giao diện | Làm hệ thống thiết kế một lần (bước 1b); mỗi lát: API + test → file `.http` → giao diện hoàn chỉnh dùng component chung | §8 |
