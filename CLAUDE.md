@@ -52,6 +52,7 @@ Luật ở SPEC còn có thể đổi khi làm tới từng chức năng, nên g
 - Test tích hợp và các tình huống đồng thời ở SPEC §7.2 chạy với MySQL thật qua **Testcontainers** (máy có Docker): `spring-boot-testcontainers` + `@ServiceConnection`, image `mysql:8.4`. Testcontainers 2.x: artifact có tiền tố `testcontainers-` (`org.testcontainers:testcontainers-mysql`, `testcontainers-junit-jupiter`), lớp container ở `org.testcontainers.mysql.MySQLContainer`.
 - Người phát triển đang học backend: với mỗi quyết định về thiết kế bảng, ranh giới `@Transactional`, cơ chế khóa (optimistic/pessimistic), giải thích lý do trong 2–3 câu.
 - Giao diện (SPEC §8 bước 1b): đẹp, có cá tính, không theo khuôn "giao diện AI" (gradient tím, font Inter, thẻ kính mờ, icon emoji). Mọi trang chỉ dùng token và component chung (`css/tokens.css`, `css/components.css`), không tự đặt màu/khoảng cách riêng. Font phải hiển thị đúng đủ dấu tiếng Việt. Thứ tự trong mỗi lát: backend + test → file `http/<chức-năng>.http` → giao diện hoàn chỉnh.
+- Trước khi làm giao diện, đọc `docs/DESIGN-SYSTEM.md` (luật token, danh sách component/icon, module JS dùng chung, quy ước trang chủ chỉ tóm tắt) và xem `/styleguide.html`.
 - Lát xong và test xanh → đề xuất commit message, chờ người phát triển **review và đồng ý** rồi mới commit; chỉ push khi được bảo.
 - Đi từng phần một: xong một lát (hoặc một bước) thì dừng, báo cáo và chờ người phát triển cho đi tiếp.
 - Trả lời người phát triển bằng tiếng Việt.

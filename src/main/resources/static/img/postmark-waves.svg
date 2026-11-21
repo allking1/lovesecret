@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 40" width="64" height="40">
+<!-- Ba đường sóng hủy tem cạnh dấu bưu điện (.postmark). -->
+<path d="M2 8 C 12 2, 20 14, 32 8 S 52 2, 62 8 M2 20 C 12 14, 20 26, 32 20 S 52 14, 62 20 M2 32 C 12 26, 20 38, 32 32 S 52 26, 62 32" fill="none" stroke="#9A3A5C" stroke-width="1.4" stroke-opacity="0.7"/>
+</svg>

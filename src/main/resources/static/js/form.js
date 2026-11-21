@@ -1,0 +1,121 @@
+// Form helpers: character counters, server validation errors, busy buttons.
+// Markup they expect (see /styleguide.html):
+//   <div class="field">
+//     <label class="field__label" for="msg">Lời nhắn</label>
+//     <textarea class="textarea" id="msg" name="message" data-max="200"></textarea>
+//     <div class="field__footer"><span class="field__error" id="msg-error"></span>
+//       <span class="counter" aria-live="polite"></span></div>
+//   </div>
+
+import { textLength } from './text.js';
+import { $, $$, clear, icon } from './dom.js';
+
+/**
+ * Keep a ".counter" in sync with a field that has data-max. Length is counted like the backend
+ * (trimmed, NFC, code points — js/text.js). Over the limit: counter turns red and the field is
+ * marked aria-invalid until it fits again.
+ * @returns {() => number} recount function (also runs on every input event)
+ */
+export function attachCounter(field) {
+  const max = Number(field.dataset.max);
+  const counter = $('.counter', field.closest('.field') ?? field.parentElement);
+  if (!max || !counter) return () => textLength(field.value);
+  // Linked so a screen reader announces "70/60" together with the invalid state.
+  if (!counter.id) counter.id = `${field.id || field.name}-count`;
+  addDescribedBy(field, counter.id);
+
+  const update = () => {
+    const length = textLength(field.value);
+    const over = length > max;
+    counter.textContent = `${length}/${max}`;
+    counter.classList.toggle('counter--over', over);
+    if (over) {
+      field.setAttribute('aria-invalid', 'true');
+      field.dataset.overLimit = 'true';
+    } else if (field.dataset.overLimit) {
+      field.removeAttribute('aria-invalid');
+      delete field.dataset.overLimit;
+    }
+    return length;
+  };
+  field.addEventListener('input', update);
+  update();
+  return update;
+}
+
+/** attachCounter() on every [data-max] field inside root. */
+export function attachCounters(root = document) {
+  $$('[data-max]', root).forEach(attachCounter);
+}
+
+/**
+ * Show a failed API call on a form. ApiError.fields ({name: message}) goes next to the field with
+ * that `name`; returns the messages that matched no field (show them in a banner or toast).
+ * Focuses the first invalid field so keyboard and screen-reader users land on it.
+ * @param {HTMLFormElement} form
+ * @param {import('./api.js').ApiError} error
+ * @returns {string[]} messages not attached to a field
+ */
+export function showFieldErrors(form, error) {
+  clearFieldErrors(form);
+  const leftover = [];
+  let first = null;
+  for (const [name, message] of Object.entries(error?.fields ?? {})) {
+    const field = form.elements.namedItem(name);
+    const slot = field instanceof Element ? errorSlot(field) : null;
+    if (!slot) {
+      leftover.push(message);
+      continue;
+    }
+    slot.append(icon('i-alert', { size: 'sm' }), message);
+    field.setAttribute('aria-invalid', 'true');
+    addDescribedBy(field, slot.id);
+    first ??= field;
+  }
+  first?.focus();
+  if (!error?.fields && error?.message) leftover.push(error.message);
+  return leftover;
+}
+
+/** Remove messages added by showFieldErrors(). */
+export function clearFieldErrors(form) {
+  $$('.field__error', form).forEach((slot) => clear(slot));
+  $$('[aria-invalid="true"]', form).forEach((field) => {
+    if (!field.dataset.overLimit) field.removeAttribute('aria-invalid');
+  });
+}
+
+/**
+ * Mark a button as working (disabled + spinner) while a request runs, then restore it.
+ *   await withBusy(button, 'Đang lưu', () => api('POST', '/api/diary', body));
+ */
+export async function withBusy(button, busyLabel, task) {
+  const label = button.textContent;
+  const children = [...button.childNodes];
+  button.disabled = true;
+  button.setAttribute('aria-busy', 'true');
+  button.textContent = busyLabel;
+  try {
+    return await task();
+  } finally {
+    button.replaceChildren(...children);
+    if (!button.textContent) button.textContent = label;
+    button.disabled = false;
+    button.removeAttribute('aria-busy');
+  }
+}
+
+function errorSlot(field) {
+  const box = field.closest('.field');
+  if (!box) return null;
+  let slot = $('.field__error', box);
+  if (!slot) return null;
+  if (!slot.id) slot.id = `${field.id || field.name}-error`;
+  return slot;
+}
+
+function addDescribedBy(field, id) {
+  const ids = new Set((field.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean));
+  ids.add(id);
+  field.setAttribute('aria-describedby', [...ids].join(' '));
+}

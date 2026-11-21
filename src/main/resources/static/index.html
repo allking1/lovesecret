@@ -4,15 +4,34 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LoveSecret</title>
-  <link rel="stylesheet" href="/css/app.css">
+  <meta name="description" content="Không gian riêng của hai người: nhật ký chung, những ngày đáng nhớ, sao và những lá thư bí mật.">
+  <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <script type="module">
+    import { mountShell } from '/js/shell.js';
+    mountShell({ variant: 'auth' });
+  </script>
 </head>
 <body>
-  <!-- Placeholder page; replaced by the design system in SPEC §8 step 1b. -->
-  <main class="container">
-    <div class="card">
-      <h1>LoveSecret</h1>
-      <p class="muted">Không gian riêng tư cho hai người.</p>
+<!-- Trang chào khi chưa đăng nhập. Đăng nhập và tạo tài khoản đến ở lát 2 (SPEC §8). -->
+<main id="main" class="sheet sheet--branch">
+  <img class="sheet__branch" src="/img/branch.svg" alt="">
+  <div class="stack stack--xl stack--center center-text">
+    <div class="stack stack--center">
+      <h1 class="display-title">Chỉ hai người thôi</h1>
+      <p class="prose">Một góc riêng để cùng viết nhật ký, nhớ những ngày quan trọng, tặng nhau sao vì những điều tốt, và cất những lá thư chỉ mở khi người kia muốn.</p>
     </div>
-  </main>
+    <ul class="stack stack--sm text-left">
+      <li class="cluster cluster--nowrap"><svg class="icon icon--lg text-ink" aria-hidden="true"><use href="/img/icons.svg#i-diary"></use></svg><span>Nhật ký chung: viết rồi là giữ mãi, chỉ có 5 phút để sửa.</span></li>
+      <li class="cluster cluster--nowrap"><svg class="icon icon--lg text-ink" aria-hidden="true"><use href="/img/icons.svg#i-star"></use></svg><span>Sao chỉ để tặng, không bao giờ bị trừ.</span></li>
+      <li class="cluster cluster--nowrap"><svg class="icon icon--lg text-ink" aria-hidden="true"><use href="/img/icons.svg#i-envelope"></use></svg><span>Bí mật niêm phong, mở bằng sao người kia tặng.</span></li>
+    </ul>
+    <div class="cluster cluster--center">
+      <a class="btn btn--primary" href="/login.html">Đăng nhập</a>
+      <a class="btn btn--secondary" href="/register.html">Tạo tài khoản</a>
+    </div>
+  </div>
+</main>
 </body>
 </html>

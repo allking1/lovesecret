@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 300" width="560" height="300">
+<!-- Nhành mai anh đào vắt qua góc tờ thư. Trang trí: dùng <img src="/img/branch.svg" alt="">. -->
+<defs>
+  <path id="p" d="M0 0 C -7 -5, -7 -13, -2.5 -17 L 0 -14.5 L 2.5 -17 C 7 -13, 7 -5, 0 0 Z"/>
+  <g id="blossom" stroke="#D2879D" stroke-width="1"><use href="#p"/><use href="#p" transform="rotate(72)"/><use href="#p" transform="rotate(144)"/><use href="#p" transform="rotate(216)"/><use href="#p" transform="rotate(288)"/><circle r="3" fill="#9A3A5C" stroke="none"/></g>
+  <path id="fall" d="M0 0 C -5 -4, -5 -10, -2 -13 L 0 -11 L 2 -13 C 5 -10, 5 -4, 0 0 Z" stroke="#D2879D" stroke-width="0.8"/>
+</defs>
+<g fill="none" stroke="#7A5560" stroke-linecap="round">
+  <path d="M566 6 C 500 34, 452 40, 396 58 S 300 104, 236 118 S 150 132, 96 168" stroke-width="5"/>
+  <path d="M404 55 C 410 92, 400 122, 382 150" stroke-width="2.6"/>
+  <path d="M300 98 C 286 70, 262 54, 236 48" stroke-width="2.4"/>
+  <path d="M200 125 C 196 150, 184 170, 168 186" stroke-width="2.2"/>
+  <path d="M496 30 C 498 52, 490 70, 476 84" stroke-width="2.2"/>
+</g>
+<use href="#blossom" fill="#F2B8C6" transform="translate(382 152)"/>
+<use href="#blossom" fill="#F7CBD6" transform="translate(236 48) scale(0.85) rotate(20)"/>
+<use href="#blossom" fill="#F2B8C6" transform="translate(168 188) scale(1.1) rotate(-12)"/>
+<use href="#blossom" fill="#F7CBD6" transform="translate(96 168) scale(0.8) rotate(30)"/>
+<use href="#blossom" fill="#F2B8C6" transform="translate(476 86) scale(1.05) rotate(8)"/>
+<use href="#blossom" fill="#F7CBD6" transform="translate(330 76) scale(0.95) rotate(-24)"/>
+<g fill="#D2879D"><circle cx="420" cy="50" r="4"/><circle cx="270" cy="108" r="3.5"/><circle cx="540" cy="18" r="4"/><circle cx="130" cy="150" r="3"/></g>
+<use href="#fall" fill="#F2B8C6" transform="translate(300 214) rotate(35)"/>
+<use href="#fall" fill="#F7CBD6" transform="translate(452 196) rotate(-50)"/>
+<use href="#fall" fill="#F2B8C6" transform="translate(220 262) rotate(110)"/>
+</svg>

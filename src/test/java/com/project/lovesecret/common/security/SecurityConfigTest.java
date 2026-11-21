@@ -111,8 +111,13 @@ class SecurityConfigTest {
     @Test
     void staticFrontend_isPublic() throws Exception {
         mvc.perform(get("/index.html")).andExpect(status().isOk());
+        mvc.perform(get("/styleguide.html")).andExpect(status().isOk());
         mvc.perform(get("/js/api.js")).andExpect(status().isOk());
-        mvc.perform(get("/css/app.css")).andExpect(status().isOk());
+        mvc.perform(get("/js/shell.js")).andExpect(status().isOk());
+        mvc.perform(get("/css/tokens.css")).andExpect(status().isOk());
+        mvc.perform(get("/css/components.css")).andExpect(status().isOk());
+        mvc.perform(get("/fonts/lora-latin.woff2")).andExpect(status().isOk());
+        mvc.perform(get("/img/icons.svg")).andExpect(status().isOk());
     }
 
     /** Deny by default: a path that is neither static nor /api is refused, even when logged in. */

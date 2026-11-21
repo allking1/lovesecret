@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-18 -18 36 36" width="32" height="32">
+<!-- Biểu tượng tab trình duyệt: bông mai anh đào (giống logo). -->
+<defs><path id="p" d="M0 0 C -7 -5, -7 -13, -2.5 -17 L 0 -14.5 L 2.5 -17 C 7 -13, 7 -5, 0 0 Z"/></defs>
+<g fill="#E8A3B5" stroke="#9A3A5C" stroke-width="1.6" stroke-linejoin="round"><use href="#p"/><use href="#p" transform="rotate(72)"/><use href="#p" transform="rotate(144)"/><use href="#p" transform="rotate(216)"/><use href="#p" transform="rotate(288)"/></g>
+<circle r="3" fill="#9A3A5C"/>
+</svg>

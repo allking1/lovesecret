@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hệ thống thiết kế – LoveSecret</title>
+  <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/styleguide.css">
+  <script type="module" src="/js/styleguide.js"></script>
+</head>
+<body>
+<main id="main" class="sheet sheet--branch">
+  <img class="sheet__branch" src="/img/branch.svg" alt="">
+
+  <header class="stack stack--center center-text">
+    <h1 class="display-title">Hệ thống thiết kế</h1>
+    <p class="prose text-muted">Mọi trang của LoveSecret chỉ ghép từ token và component trên trang này. Luật dùng: <code>docs/DESIGN-SYSTEM.md</code>.</p>
+    <nav class="sg-toc" aria-label="Mục lục">
+      <a href="#mau">Màu</a><a href="#chu">Chữ</a><a href="#khoang-cach">Khoảng cách</a><a href="#icon">Icon</a>
+      <a href="#nut">Nút</a><a href="#form">Form</a><a href="#noi-dung">Nội dung</a>
+      <a href="#thong-bao">Thông báo</a><a href="#dieu-huong">Điều hướng</a><a href="#trang-thai">Trạng thái</a>
+    </nav>
+  </header>
+
+  <!-- ===================== Màu ===================== -->
+  <section class="section" aria-labelledby="mau">
+    <h2 class="section-title" id="mau"><svg class="section-title__petal" aria-hidden="true"><use href="/img/icons.svg#petal"></use></svg>Màu</h2>
+    <p class="sg-note">Màu đặt tên theo vai trò. Tỉ lệ tương phản đo trực tiếp trên tờ thư (<code>--color-paper</code>), trừ khi ghi khác. Chữ cần ≥ 4.5 : 1, viền ô nhập ≥ 3 : 1; màu trang trí không dùng cho chữ.</p>
+
+    <h3 class="subheading sg-sub">Nền</h3>
+    <div class="sg-swatches">
+      <div class="sg-swatch" data-token="--color-desk"><div class="sg-swatch__chip"></div><div class="sg-swatch__body"><span class="sg-swatch__name">--color-desk</span><span class="sg-swatch__value"></span><span class="text-muted">Nền bàn, ngoài tờ thư</span></div></div>
+      <div class="sg-swatch" data-token="--color-paper"><div class="sg-swatch__chip"></div><div class="sg-swatch__body"><span class="sg-swatch__name">--color-paper</span><span class="sg-swatch__value"></span><span class="text-muted">Tờ thư, thanh dưới</span></div></div>
+      <div class="sg-swatch" data-token="--color-surface"><div class="sg-swatch__chip"></div><div class="sg-swatch__body"><span class="sg-swatch__name">--color-surface</span><span class="sg-swatch__value"></span><span class="text-muted">Ô nhập, thẻ</span></div></div>
+      <div class="sg-swatch" data-token="--color-envelope"><div class="sg-swatch__chip"></div><div class="sg-swatch__body"><span class="sg-swatch__name">--color-envelope</span><span class="sg-swatch__value"></span><span class="text-muted">Phong thư, banner, nhãn</span></div></div>
+    </div>
+
+    <h3 class="subheading sg-sub">Chữ và mực</h3>
+    <div class="sg-swatches">
+      <div class="sg-swatch" data-token="--color-text"><div class="sg-swatch__chip"></div><div class="sg-swatch__body"><span class="sg-swatch__name">--color-text</span><span class="sg-swatch__value"></span><span class="sg-swatch__ratio"></span><span class="text-muted">Nội dung</span></div></div>
+      <div class="sg-swatch" data-token="--color-text-muted"><div class="sg-swatch__chip"></div><div class="sg-swatch__body"><span class="sg-swatch__name">--color-text-muted</span><span class="sg-swatch__value"></span><span class="sg-swatch__ratio"></span><span class="text-muted">Chữ phụ, đếm ký tự, chữ gợi ý</span></div></div>
+      <div class="sg-swatch" data-token="--color-ink"><div class="sg-swatch__chip"></div><div class="sg-swatch__body"><span class="sg-swatch__name">--color-ink</span><span class="sg-swatch__value"></span><span class="sg-swatch__ratio"></span><span class="text-muted">Tiêu đề, link, nút chính</span></div></div>
+      <div class="sg-swatch" data-token="--color-ink-strong" data-on="--color-envelope"><div class="sg-swatch__chip"></div><div class="sg-swatch__body"><span class="sg-swatch__name">--color-ink-strong</span><span class="sg-swatch__value"></span><span class="sg-swatch__ratio" data-label="trên phong thư"></span><span class="text-muted">Hover nút, chữ trên nhãn</span></div></div>
+      <div class="sg-swatch" data-token="--color-on-ink" data-on="--color-ink"><div class="sg-swatch__chip"></div><div class="sg-swatch__body"><span class="sg-swatch__name">--color-on-ink</span><span class="sg-swatch__value"></span><span class="sg-swatch__ratio" data-label="trên mực"></span><span class="text-muted">Chữ trên nút chính</span></div></div>
+      <div class="sg-swatch" data-token="--color-danger"><div class="sg-swatch__chip"></div><div class="sg-swatch__body"><span class="sg-swatch__name">--color-danger</span><span class="sg-swatch__value"></span><span class="sg-swatch__ratio"></span><span class="text-muted">Lỗi, thao tác xóa</span></div></div>
+      <div class="sg-swatch" data-token="--color-border-field"><div class="sg-swatch__chip"></div><div class="sg-swatch__body"><span class="sg-swatch__name">--color-border-field</span><span class="sg-swatch__value"></span><span class="sg-swatch__ratio"></span><span class="text-muted">Viền ô nhập (≥ 3 : 1)</span></div></div>
+    </div>
+
+    <h3 class="subheading sg-sub">Trang trí — không dùng cho chữ</h3>
+    <div class="sg-swatches">
+      <div class="sg-swatch" data-token="--color-border"><div class="sg-swatch__chip"></div><div class="sg-swatch__body"><span class="sg-swatch__name">--color-border</span><span class="sg-swatch__value"></span><span class="text-muted">Viền thẻ, phong thư</span></div></div>
+      <div class="sg-swatch" data-token="--color-ribbon"><div class="sg-swatch__chip"></div><div class="sg-swatch__body"><span class="sg-swatch__name">--color-ribbon</span><span class="sg-swatch__value"></span><span class="text-muted">Viền chữ cái đầu tên</span></div></div>
+      <div class="sg-swatch" data-token="--color-petal"><div class="sg-swatch__chip"></div><div class="sg-swatch__body"><span class="sg-swatch__name">--color-petal</span><span class="sg-swatch__value"></span><span class="text-muted">Cánh hoa</span></div></div>
+      <div class="sg-swatch" data-token="--color-branch"><div class="sg-swatch__chip"></div><div class="sg-swatch__body"><span class="sg-swatch__name">--color-branch</span><span class="sg-swatch__value"></span><span class="text-muted">Cành hoa</span></div></div>
+      <div class="sg-swatch" data-token="--color-wax"><div class="sg-swatch__chip"></div><div class="sg-swatch__body"><span class="sg-swatch__name">--color-wax</span><span class="sg-swatch__value"></span><span class="text-muted">Dấu sáp, mở được</span></div></div>
+      <div class="sg-swatch" data-token="--color-wax-dim"><div class="sg-swatch__chip"></div><div class="sg-swatch__body"><span class="sg-swatch__name">--color-wax-dim</span><span class="sg-swatch__value"></span><span class="text-muted">Dấu sáp, chưa đủ sao</span></div></div>
+    </div>
+  </section>
+
+  <!-- ===================== Chữ ===================== -->
+  <section class="section" aria-labelledby="chu">
+    <h2 class="section-title" id="chu"><svg class="section-title__petal" aria-hidden="true"><use href="/img/icons.svg#petal"></use></svg>Chữ</h2>
+    <p class="sg-note"><strong>Dancing Script</strong> (<code>--font-script</code>) chỉ cho chữ ngắn: tên hai người, tiêu đề, ngày viết tay, con số. <strong>Lora</strong> (<code>--font-body</code>) cho mọi nội dung, 17px, giãn dòng 1.75. Không viết IN HOA làm nhãn.</p>
+    <div class="sg-example">
+      <h1 class="display-title">Linh và Khoa</h1>
+      <h2 class="section-title"><svg class="section-title__petal" aria-hidden="true"><use href="/img/icons.svg#petal"></use></svg>Nhật ký</h2>
+      <h3 class="section-title section-title--sm"><svg class="section-title__petal" aria-hidden="true"><use href="/img/icons.svg#petal"></use></svg>Các trạng thái khác</h3>
+      <span class="entry__date">21 tháng 11, 20:41</span>
+      <p class="prose">Chiều nay mưa bất chợt, hai đứa trú dưới mái hiên tiệm sách cũ gần trường. <em>Ước gì lần nào mưa cũng được như vậy.</em></p>
+      <p class="subheading">Tiêu đề nhỏ trong mục</p>
+      <p class="text-sm text-muted">Chữ phụ 14px: Bạn có 5 phút để sửa sau khi ghi.</p>
+      <span class="meta"><svg class="icon icon--sm" aria-hidden="true"><use href="/img/icons.svg#i-clock"></use></svg>còn 14 giờ</span>
+    </div>
+    <h3 class="subheading sg-sub">Thử dấu tiếng Việt</h3>
+    <p><span class="script" style="font-size: var(--text-3xl); color: var(--color-ink)">Kỷ niệm những ngày mưa ở Đà Lạt</span><br>
+    <span class="text-strong">KỶ NIỆM NHỮNG NGÀY MƯA Ở ĐÀ LẠT</span><br>
+    Ỷ Ỗ Ữ Ặ Ậ Ẫ Ể Đ Ơ Ư Ă, ỷ ỗ ữ ặ ậ ẫ ể đ ơ ư ă. <em>Những điều được trân trọng giữ lại thì còn mãi.</em></p>
+  </section>
+
+  <!-- ===================== Khoảng cách ===================== -->
+  <section class="section" aria-labelledby="khoang-cach">
+    <h2 class="section-title" id="khoang-cach"><svg class="section-title__petal" aria-hidden="true"><use href="/img/icons.svg#petal"></use></svg>Khoảng cách</h2>
+    <p class="sg-note">Bậc 4px. Khoảng giữa các phần tử dùng <code>.stack</code> / <code>.cluster</code> với <code>gap</code>, không đặt margin lẻ.</p>
+    <div class="sg-scale">
+      <code>--space-1</code><span class="sg-bar" style="width: var(--space-1)"></span>
+      <code>--space-2</code><span class="sg-bar" style="width: var(--space-2)"></span>
+      <code>--space-3</code><span class="sg-bar" style="width: var(--space-3)"></span>
+      <code>--space-4</code><span class="sg-bar" style="width: var(--space-4)"></span>
+      <code>--space-5</code><span class="sg-bar" style="width: var(--space-5)"></span>
+      <code>--space-6</code><span class="sg-bar" style="width: var(--space-6)"></span>
+      <code>--space-7</code><span class="sg-bar" style="width: var(--space-7)"></span>
+      <code>--space-8</code><span class="sg-bar" style="width: var(--space-8)"></span>
+      <code>--space-9</code><span class="sg-bar" style="width: var(--space-9)"></span>
+    </div>
+    <h3 class="subheading sg-sub">Bo góc</h3>
+    <div class="cluster" style="--cluster-gap: var(--space-4)">
+      <span class="sg-radius" style="border-radius: var(--radius-paper)">paper 4</span>
+      <span class="sg-radius" style="border-radius: var(--radius-envelope)">envelope 6</span>
+      <span class="sg-radius" style="border-radius: var(--radius-field)">field 8</span>
+      <span class="sg-radius" style="border-radius: var(--radius-button)">button 10</span>
+      <span class="sg-radius" style="border-radius: var(--radius-pill)">pill</span>
+    </div>
+  </section>
+
+  <!-- ===================== Icon ===================== -->
+  <section class="section" aria-labelledby="icon">
+    <h2 class="section-title" id="icon"><svg class="section-title__petal" aria-hidden="true"><use href="/img/icons.svg#petal"></use></svg>Icon</h2>
+    <p class="sg-note">Tự vẽ trên lưới 24, nét 1.6, màu theo chữ (<code>currentColor</code>). Icon luôn có <code>aria-hidden="true"</code>; nút chỉ có icon phải có <code>aria-label</code>. Trong JS dùng <code>icon('i-bell')</code> từ <code>js/dom.js</code>.</p>
+    <div class="sg-example">
+      <svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-star"></use></svg>
+    </div>
+    <ul class="sg-icons" id="sg-icons" aria-label="Danh sách icon"></ul>
+    <h3 class="subheading sg-sub">Motif nhiều màu</h3>
+    <div class="cluster" style="--cluster-gap: var(--space-6)">
+      <svg class="brand__logo" aria-hidden="true"><use href="/img/icons.svg#logo"></use></svg>
+      <svg class="section-title__petal" aria-hidden="true"><use href="/img/icons.svg#petal"></use></svg>
+      <svg class="envelope__seal" style="position: static; margin: 0" aria-hidden="true"><use href="/img/icons.svg#seal"></use></svg>
+      <svg class="stamp__sprig" style="position: static" aria-hidden="true"><use href="/img/icons.svg#sprig"></use></svg>
+      <img src="/img/empty-envelope.svg" alt="" width="110">
+    </div>
+  </section>
+
+  <!-- ===================== Nút ===================== -->
+  <section class="section" aria-labelledby="nut">
+    <h2 class="section-title" id="nut"><svg class="section-title__petal" aria-hidden="true"><use href="/img/icons.svg#petal"></use></svg>Nút</h2>
+    <p class="sg-note">Chữ trên nút nói đúng điều sẽ xảy ra ("Ghi lại", "Tặng 3 sao"). Mỗi màn hình tối đa một nút chính. Nút không bấm được thì chữ nói lý do.</p>
+    <div class="sg-example">
+      <div class="cluster">
+        <button type="button" class="btn btn--primary">Ghi lại</button>
+        <button type="button" class="btn btn--secondary"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-pen"></use></svg>Viết status</button>
+        <button type="button" class="btn btn--quiet">Thu hồi</button>
+        <button type="button" class="btn btn--danger"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-heart-break"></use></svg>Chia tay</button>
+      </div>
+    </div>
+    <h3 class="subheading sg-sub">Không bấm được, đang gửi</h3>
+    <div class="sg-example">
+      <div class="cluster">
+        <button type="button" class="btn" disabled>40 sao, cần thêm 16 sao</button>
+        <button type="button" class="btn btn--primary" id="sg-busy"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-star"></use></svg>Tặng 3 sao</button>
+      </div>
+    </div>
+    <p class="sg-note">Bấm "Tặng 3 sao" để xem trạng thái đang gửi (<code>withBusy()</code> trong <code>js/form.js</code>).</p>
+    <h3 class="subheading sg-sub">Nút icon, chuông, chữ cái đầu tên</h3>
+    <div class="sg-example">
+      <div class="cluster">
+        <button type="button" class="btn btn--icon" aria-label="Sao chép mã"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-copy"></use></svg></button>
+        <a class="btn btn--icon bell" href="#" aria-label="Thông báo, 3 chưa đọc"><svg class="icon icon--lg" aria-hidden="true"><use href="/img/icons.svg#i-bell"></use></svg><span class="bell__count" aria-hidden="true">3</span></a>
+        <a class="avatar" href="#" aria-label="Tài khoản của Linh">L</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== Form ===================== -->
+  <section class="section" aria-labelledby="form">
+    <h2 class="section-title" id="form"><svg class="section-title__petal" aria-hidden="true"><use href="/img/icons.svg#petal"></use></svg>Form</h2>
+    <p class="sg-note">Ô có giới hạn độ dài đặt <code>data-max</code>; <code>attachCounters()</code> đếm như backend (bỏ khoảng trắng hai đầu, NFC, đếm code point). Lỗi từ API gắn vào đúng ô bằng <code>showFieldErrors(form, error)</code>, theo thuộc tính <code>name</code>.</p>
+    <div class="sg-example">
+      <div class="field">
+        <label class="field__label" for="sg-compose">Hôm nay của bạn thế nào?</label>
+        <textarea class="textarea textarea--lined" id="sg-compose" name="content" rows="3" data-max="5000" placeholder="Viết vài dòng cho Khoa đọc…" aria-describedby="sg-compose-hint"></textarea>
+        <div class="field__footer"><span class="field__hint" id="sg-compose-hint">Bạn có 5 phút để sửa sau khi ghi.</span><span class="counter" id="sg-compose-count"></span></div>
+      </div>
+    </div>
+    <h3 class="subheading sg-sub">Lỗi trên ô nhập</h3>
+    <div class="sg-example">
+      <form class="stack" id="sg-form" novalidate>
+        <div class="field">
+          <label class="field__label" for="sg-event-name">Tên sự kiện</label>
+          <input class="input" id="sg-event-name" name="eventName" data-max="100" autocomplete="off">
+          <div class="field__footer"><span class="field__error"></span><span class="counter"></span></div>
+        </div>
+        <div class="field">
+          <label class="field__label" for="sg-status">Status</label>
+          <input class="input" id="sg-status" name="text" data-max="60" value="Một dòng trạng thái quá dài để thử bộ đếm vượt giới hạn sáu mươi ký tự">
+          <div class="field__footer"><span class="field__error"></span><span class="counter"></span></div>
+        </div>
+        <div class="cluster">
+          <button type="button" class="btn btn--secondary" id="sg-error-demo">Hiện lỗi từ API</button>
+          <button type="button" class="btn btn--quiet" id="sg-error-clear">Xóa lỗi</button>
+        </div>
+      </form>
+    </div>
+    <h3 class="subheading sg-sub">Lựa chọn, công tắc, số sao</h3>
+    <div class="sg-example">
+      <div class="cluster" style="--cluster-gap: var(--space-6)">
+        <fieldset class="segmented">
+          <legend class="visually-hidden">Lặp lại</legend>
+          <label class="segmented__option"><input type="radio" name="sg-repeat" value="DAY"><span>Ngày</span></label>
+          <label class="segmented__option"><input type="radio" name="sg-repeat" value="MONTH" checked><span>Tháng</span></label>
+          <label class="segmented__option"><input type="radio" name="sg-repeat" value="YEAR"><span>Năm</span></label>
+        </fieldset>
+        <label class="switch"><input type="checkbox" role="switch" class="switch__input" checked><span class="switch__track"></span>Nhắc qua email</label>
+      </div>
+      <div class="cluster">
+        <div class="stepper" role="group" aria-label="Số sao muốn tặng">
+          <button type="button" class="stepper__btn" data-step="-1" aria-label="Bớt một sao"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-minus"></use></svg></button>
+          <output class="stepper__value" id="sg-stars" aria-live="polite">3</output>
+          <button type="button" class="stepper__btn" data-step="1" aria-label="Thêm một sao"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-plus"></use></svg></button>
+        </div>
+        <span class="text-sm text-muted">Hôm nay còn tặng được 7 sao</span>
+        <button type="button" class="btn btn--primary push" id="sg-give"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-star"></use></svg>Tặng 3 sao</button>
+      </div>
+    </div>
+    <h3 class="subheading sg-sub">Mã ghép đôi</h3>
+    <div class="sg-example">
+      <div class="cluster" style="--cluster-gap: var(--space-6); align-items: flex-end">
+        <div class="stack stack--sm">
+          <span class="field__label">Mã của bạn</span>
+          <div class="pair-code"><span class="pair-code__value" id="sg-code-value">K7M2-QX9P</span><button type="button" class="btn btn--icon" id="sg-copy" aria-label="Sao chép mã ghép đôi"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-copy"></use></svg></button></div>
+        </div>
+        <div class="field">
+          <label class="field__label" for="sg-code-input">Mã của người ấy</label>
+          <input class="input code-input" id="sg-code-input" name="pairCode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7M2-QX9P">
+        </div>
+      </div>
+    </div>
+    <h3 class="subheading sg-sub">Bị khóa khi tạm ngưng</h3>
+    <div class="sg-example">
+      <fieldset class="lockable stack stack--sm" disabled>
+        <div class="field"><label class="field__label" for="sg-locked">Viết nhật ký</label><textarea class="textarea" id="sg-locked" rows="2"></textarea></div>
+        <div class="cluster"><p class="locked-note"><svg class="icon icon--sm" aria-hidden="true"><use href="/img/icons.svg#i-lock"></use></svg>Đang tạm ngưng: hai bạn chỉ đọc và lưu được.</p><button type="button" class="btn btn--primary push">Ghi lại</button></div>
+      </fieldset>
+    </div>
+  </section>
+
+  <!-- ===================== Nội dung ===================== -->
+  <section class="section" aria-labelledby="noi-dung">
+    <h2 class="section-title" id="noi-dung"><svg class="section-title__petal" aria-hidden="true"><use href="/img/icons.svg#petal"></use></svg>Nội dung</h2>
+
+    <h3 class="subheading">Khối tóm tắt trên trang chủ</h3>
+    <p class="sg-note">Trang chủ chỉ hiện vài mục nổi bật của mỗi chức năng; "Xem tất cả" dẫn sang trang đầy đủ.</p>
+    <div class="sg-example">
+      <section class="summary" aria-labelledby="sg-summary-title">
+        <div class="summary__header">
+          <h2 class="section-title" id="sg-summary-title"><svg class="section-title__petal" aria-hidden="true"><use href="/img/icons.svg#petal"></use></svg>Sự kiện</h2>
+          <a class="summary__more" href="/events.html">Xem tất cả<svg class="icon icon--sm" aria-hidden="true"><use href="/img/icons.svg#i-chevron-right"></use></svg></a>
+        </div>
+        <div class="cluster" style="--cluster-gap: var(--space-6)">
+          <div class="milestone">
+            <div class="postmark"><div class="postmark__inner"><span class="postmark__value">412</span><span class="postmark__unit">ngày</span></div></div>
+            <div class="stack" style="--stack-gap: 0"><span class="text-strong">Ngày yêu nhau</span><span class="text-sm text-muted">Mốc 500 ngày vào 17/02/2027, còn 88 ngày.</span></div>
+          </div>
+          <span class="badge"><svg class="icon icon--sm" aria-hidden="true"><use href="/img/icons.svg#i-gift"></use></svg>Sinh nhật Khoa là hôm nay</span>
+        </div>
+      </section>
+    </div>
+
+    <h3 class="subheading sg-sub">Trang nhật ký</h3>
+    <div class="sg-example">
+      <article class="entry entry--editable">
+        <div class="entry__header">
+          <span class="entry__date">21 tháng 11, 20:41</span>
+          <span class="badge">Chỉ mình bạn thấy</span>
+          <span class="countdown push"><svg class="icon icon--sm" aria-hidden="true"><use href="/img/icons.svg#i-clock"></use></svg>còn 3:42 để sửa</span>
+        </div>
+        <p class="entry__body">Tối nay đi ăn bánh tráng nướng, Khoa làm rơi nguyên cái vào áo mình. Cười suốt đường về.</p>
+        <div class="entry__footer"><button type="button" class="btn btn--secondary">Sửa</button><button type="button" class="btn btn--quiet">Thu hồi</button><span class="entry__signature">Bạn</span></div>
+      </article>
+      <article class="entry">
+        <div class="entry__header"><span class="entry__date">19 tháng 11, 22:15</span></div>
+        <p class="entry__body">Chiều nay mưa bất chợt, hai đứa trú dưới mái hiên tiệm sách cũ gần trường. Ước gì lần nào mưa cũng được như vậy.</p>
+        <div class="entry__footer"><button type="button" class="btn btn--secondary" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-bookmark"></use></svg>Lưu</button><span class="entry__signature">Khoa</span></div>
+      </article>
+    </div>
+
+    <h3 class="subheading sg-sub">Nhãn, đếm ngược</h3>
+    <div class="sg-example">
+      <div class="cluster">
+        <span class="badge">Chỉ mình bạn thấy</span>
+        <span class="badge badge--muted">Đã thu hồi</span>
+        <span class="countdown"><svg class="icon icon--sm" aria-hidden="true"><use href="/img/icons.svg#i-clock"></use></svg>còn 3:42 để sửa</span>
+        <span class="meta"><svg class="icon icon--sm" aria-hidden="true"><use href="/img/icons.svg#i-lock"></use></svg>Còn niêm phong</span>
+      </div>
+    </div>
+
+    <h3 class="subheading sg-sub">Ví sao (con tem) và Bí mật (phong thư)</h3>
+    <div class="sg-example">
+      <div class="cluster cluster--top" style="--cluster-gap: var(--space-6)">
+        <div class="stamp" role="img" aria-label="24 sao trong ví">
+          <div class="stamp__inner">
+            <svg class="stamp__sprig" aria-hidden="true"><use href="/img/icons.svg#sprig"></use></svg>
+            <span class="stamp__value" aria-hidden="true">24</span>
+            <svg class="stamp__icon" aria-hidden="true"><use href="/img/icons.svg#i-star"></use></svg>
+            <span class="stamp__label" aria-hidden="true">sao trong ví</span>
+          </div>
+        </div>
+        <div class="grid-auto" style="flex: 1 1 30rem">
+          <div class="envelope">
+            <svg class="envelope__seal" aria-hidden="true"><use href="/img/icons.svg#seal"></use></svg>
+            <span class="meta"><svg class="icon icon--sm" aria-hidden="true"><use href="/img/icons.svg#i-lock"></use></svg>Còn niêm phong</span>
+            <span class="envelope__title">Chuyện hôm sinh nhật</span>
+            <button type="button" class="btn btn--primary"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-star"></use></svg>Mở bằng 15 sao</button>
+          </div>
+          <div class="envelope envelope--locked">
+            <svg class="envelope__seal" aria-hidden="true"><use href="/img/icons.svg#seal"></use></svg>
+            <span class="meta"><svg class="icon icon--sm" aria-hidden="true"><use href="/img/icons.svg#i-lock"></use></svg>Còn niêm phong</span>
+            <span class="envelope__title envelope__title--empty">Không có tiêu đề</span>
+            <button type="button" class="btn" disabled>40 sao, cần thêm 16 sao</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <h3 class="subheading sg-sub">Thẻ</h3>
+    <div class="sg-example">
+      <div class="card stack stack--sm"><span class="subheading">Tặng sao cho Khoa</span><span class="text-sm text-muted">Thẻ nổi trên tờ thư, cho form hoặc nhóm nội dung cần tách riêng.</span></div>
+    </div>
+  </section>
+
+  <!-- ===================== Thông báo ===================== -->
+  <section class="section" aria-labelledby="thong-bao">
+    <h2 class="section-title" id="thong-bao"><svg class="section-title__petal" aria-hidden="true"><use href="/img/icons.svg#petal"></use></svg>Thông báo</h2>
+    <h3 class="subheading">Banner</h3>
+    <div class="sg-example">
+      <div class="banner" role="status">
+        <svg class="banner__icon" aria-hidden="true"><use href="/img/icons.svg#i-pause"></use></svg>
+        <div class="banner__body"><span class="banner__title">Bạn đã bấm chia tay lúc 21:04 hôm qua.</span><span>Trong 2 ngày 5 giờ nữa bạn vẫn khôi phục được. Lúc này hai bạn chỉ đọc và lưu được.</span></div>
+        <button type="button" class="btn btn--primary"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-restore"></use></svg>Khôi phục</button>
+      </div>
+      <div class="banner banner--error" role="alert">
+        <svg class="banner__icon" aria-hidden="true"><use href="/img/icons.svg#i-alert"></use></svg>
+        <div class="banner__body"><span class="banner__title">Không kết nối được tới máy chủ.</span><span class="text-sm">Kiểm tra mạng rồi tải lại trang.</span></div>
+      </div>
+    </div>
+    <h3 class="subheading sg-sub">Toast và hộp thoại</h3>
+    <p class="sg-note">Toast báo kết quả của thao tác vừa làm (<code>toast()</code> trong <code>js/toast.js</code>); lỗi của form hiện cạnh ô nhập, không dùng toast. Hộp thoại xác nhận cho thao tác không lấy lại được (<code>confirmDialog()</code> trong <code>js/dialog.js</code>); thao tác nguy hiểm thì con trỏ bắt đầu ở nút hủy.</p>
+    <div class="cluster">
+      <button type="button" class="btn btn--secondary" id="sg-toast">Hiện toast</button>
+      <button type="button" class="btn btn--secondary" id="sg-toast-error">Hiện toast lỗi</button>
+      <button type="button" class="btn btn--secondary" id="sg-dialog">Mở hộp thoại</button>
+    </div>
+    <h3 class="subheading sg-sub">Danh sách thông báo</h3>
+    <div class="sg-example">
+      <ul class="notice-list">
+        <li class="notice notice--unread"><span class="notice__dot" aria-hidden="true"></span><div><p class="notice__text"><span class="visually-hidden">Chưa đọc: </span>Khoa vừa tặng bạn 3 sao: “Cảm ơn vì đã đợi mình tan ca”</p><span class="notice__time">5 phút trước</span></div></li>
+        <li class="notice"><span class="notice__dot" aria-hidden="true"></span><div><p class="notice__text">Khoa đã mở Bí mật “Chuyện hôm mưa”.</p><span class="notice__time">Hôm qua, 21:30</span></div></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ===================== Điều hướng ===================== -->
+  <section class="section" aria-labelledby="dieu-huong">
+    <h2 class="section-title" id="dieu-huong"><svg class="section-title__petal" aria-hidden="true"><use href="/img/icons.svg#petal"></use></svg>Điều hướng</h2>
+    <p class="sg-note">Header và thanh điều hướng do <code>mountShell()</code> trong <code>js/shell.js</code> dựng (xem đầu trang này; thu nhỏ cửa sổ dưới 640px để thấy thanh dưới). Tab trong trang dùng phím mũi tên trái/phải.</p>
+    <div class="sg-example">
+      <div role="tablist" class="tabs" aria-label="Lọc nhật ký">
+        <button type="button" role="tab" class="tabs__tab" aria-selected="true">Tất cả</button>
+        <button type="button" role="tab" class="tabs__tab" aria-selected="false" tabindex="-1">Của mình</button>
+        <button type="button" role="tab" class="tabs__tab" aria-selected="false" tabindex="-1">Của Khoa</button>
+      </div>
+      <div class="load-more"><button type="button" class="btn btn--secondary">Xem thêm nhật ký</button></div>
+    </div>
+  </section>
+
+  <!-- ===================== Trạng thái ===================== -->
+  <section class="section" aria-labelledby="trang-thai">
+    <h2 class="section-title" id="trang-thai"><svg class="section-title__petal" aria-hidden="true"><use href="/img/icons.svg#petal"></use></svg>Trạng thái</h2>
+    <p class="sg-note">Mỗi danh sách có đủ: đang tải, rỗng (mời làm việc tiếp theo), lỗi (nói chuyện gì xảy ra và cho thử lại), bị khóa khi <code>PAUSED</code>.</p>
+    <div class="sg-example">
+      <div class="grid-auto">
+        <div class="empty">
+          <img class="empty__art" src="/img/empty-envelope.svg" alt="">
+          <span class="empty__title">Chưa lưu gì cả</span>
+          <span class="empty__text">Gặp trang nhật ký hay Bí mật nào của Khoa muốn giữ mãi, bấm Lưu ở đó.</span>
+        </div>
+        <div aria-busy="true" aria-label="Đang tải nhật ký">
+          <span class="skeleton skeleton--title"></span>
+          <span class="skeleton skeleton--line"></span>
+          <span class="skeleton skeleton--line"></span>
+          <span class="skeleton skeleton--line"></span>
+        </div>
+        <div class="error-state">
+          <svg class="error-state__icon" aria-hidden="true"><use href="/img/icons.svg#i-alert"></use></svg>
+          <span>Không tải được nhật ký.</span>
+          <button type="button" class="btn btn--secondary"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-refresh"></use></svg>Thử lại</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

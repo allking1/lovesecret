@@ -1,0 +1,124 @@
+/* Chỉ cho /styleguide.html: ô màu, thanh khoảng cách, khung code mẫu. Chỉ dùng token. */
+
+.sg-toc {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1) var(--space-4);
+  font-size: var(--text-md);
+}
+
+.sg-toc a { display: inline-flex; align-items: center; min-height: var(--tap); }
+
+.section > .section-title + *,
+.section > .subheading + * { margin-top: var(--space-4); }
+
+.sg-sub {
+  margin-top: var(--space-7);
+  padding-top: var(--space-5);
+  border-top: var(--border-thin) dashed var(--color-border);
+}
+
+.sg-note { max-width: var(--measure); color: var(--color-text-muted); font-size: var(--text-md); line-height: var(--leading-normal); }
+
+.sg-example {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.sg-code { margin-top: var(--space-3); }
+
+.sg-code summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.sg-code pre {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-4);
+  max-height: 22rem;
+  overflow: auto;
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-field);
+  background: var(--color-surface);
+  font-family: Consolas, 'Cascadia Mono', 'Courier New', monospace;
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+  white-space: pre;
+  tab-size: 2;
+}
+
+.sg-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+  gap: var(--space-4);
+}
+
+.sg-swatch {
+  display: flex;
+  flex-direction: column;
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-field);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+.sg-swatch__chip {
+  height: 4rem;
+  border-bottom: var(--border-thin) solid var(--color-border);
+}
+
+.sg-swatch__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-3);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+.sg-swatch__name { font-weight: var(--weight-semibold); }
+
+.sg-scale {
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  font-size: var(--text-sm);
+}
+
+.sg-bar { height: 12px; border-radius: var(--radius-paper); background: var(--color-petal); }
+
+.sg-radius {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 6rem;
+  height: 4rem;
+  border: var(--border-field) solid var(--color-border-field);
+  background: var(--color-surface);
+  font-size: var(--text-xs);
+}
+
+.sg-icons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: var(--space-2);
+}
+
+.sg-icons li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.sg-icons .icon { color: var(--color-ink); }
