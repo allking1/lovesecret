@@ -1,0 +1,589 @@
+# LoveSecret: Mô hình dữ liệu
+
+> Thiết kế dữ liệu tổng thể cho toàn bộ `docs/SPEC.md`, ở mức **logical**: bảng, cột, kiểu, ràng buộc, index.
+> Entity JPA và migration Flyway vẫn viết **theo từng lát**: mỗi lát lấy tài liệu này làm điểm xuất phát rồi chốt chi tiết. Lát nào làm khác tài liệu thì cập nhật lại tài liệu trong cùng commit.
+
+## 1. Quy ước chung
+
+| Quy ước | Lý do |
+|---|---|
+| Tên bảng/cột `snake_case`, theo tên code ở SPEC §3 (`couple`, `diary_entry`, …). Riêng bảng người dùng tên là `users` | `USER` là từ khóa trong MySQL và cũng là tên hàm, đặt tên khác để khỏi phải đặt trong dấu nháy |
+| Khóa chính `id BIGINT AUTO_INCREMENT` | Đơn giản, index nhỏ. Id đoán được vẫn an toàn vì mọi API kiểm tra quyền và trả 404 cho dữ liệu không được thấy (§7.1) |
+| Thời điểm: `DATETIME(6)`, lưu **UTC** (`Instant`) | Đã cấu hình `hibernate.jdbc.time_zone: UTC`. Độ chính xác micro giây giúp so sánh cửa sổ 5 phút / 24h / 72h không bị làm tròn |
+| Ngày lịch: `DATE` (`LocalDate`), theo giờ `Asia/Ho_Chi_Minh` | Dùng cho ngày gốc Sự kiện, ngày mốc và ngày đếm giới hạn. Đây là "ngày" theo nghĩa nghiệp vụ, không phải thời điểm |
+| Trạng thái/enum: `VARCHAR` + `CHECK (col IN (...))` | Đọc được trực tiếp khi xem bảng. `CHECK` (MySQL ≥ 8.0.16) chặn giá trị rác. Riêng `notification.type` **không** có `CHECK` để thêm loại thông báo mới không cần migration. *Kiểm chứng ở lát 2:* Hibernate `validate` chấp nhận cột `VARCHAR` cho `@Enumerated(STRING)` |
+| Văn bản ngắn: `VARCHAR(n)`, n bằng giới hạn ở §6 | Trong MySQL, n là số **ký tự**, khớp cách đếm code point của §6. Kiểm tra độ dài thật vẫn ở backend (sau chuẩn hóa NFC); cột chỉ là hàng rào cuối |
+| Văn bản dài (5.000 / 10.000 ký tự): `TEXT` | utf8mb4 tối đa 4 byte/ký tự, nên 10.000 ký tự ≤ 40 KB, dưới giới hạn 64 KB của `TEXT` |
+| `email`, `pair_code` dùng `COLLATE utf8mb4_bin` | Collation mặc định `utf8mb4_0900_ai_ci` không phân biệt dấu, nên `é` = `e` và hai email khác nhau có thể bị coi là trùng. Java đã chuẩn hóa (chữ thường / in hoa) trước khi lưu, nên so sánh nhị phân là đúng |
+| Mọi bảng dữ liệu của cặp đôi có `couple_id` | Mọi truy vấn lọc theo cặp mà `CoupleAccessService` trả về, nên không thể đọc nhầm dữ liệu của cặp khác. Khi `ENDED`, dọn dữ liệu chỉ cần `DELETE … WHERE couple_id = ?`. Cặp đôi mới tự nhiên bắt đầu trống (BR-BR-6) |
+| **Không có xóa mềm** | Mọi lần "xóa" trong SPEC đều là xóa hẳn. Những gì cần giữ lại đã được **sao chép** (`saved_item`, `archive_item`), nên không có cột `deleted` nào phải nhớ lọc |
+| Khóa ngoại **không** `ON DELETE CASCADE`, trừ `event_reminder → event` | Service xóa tường minh, đúng thứ tự, nên đọc code là thấy dữ liệu nào bị xóa. Riêng nhật ký nhắc là dữ liệu phụ của Sự kiện, xóa theo là đương nhiên |
+| Không có cột `@Version` | Các chỗ tranh chấp dùng UPDATE có điều kiện, ràng buộc UNIQUE hoặc khóa bi quan (skill `concurrency-patterns`). Thêm `@Version` khi một lát cần đến |
+| Session đăng nhập **không** lưu CSDL | Dùng `HttpSession` trong bộ nhớ: chạy local một instance thì đủ (§2) |
+
+## 2. Sơ đồ quan hệ
+
+### 2.1. Tài khoản, ghép đôi, thông báo, sao lưu
+
+```mermaid
+erDiagram
+    users ||--o{ pair_request : "gửi (sender_id)"
+    users ||--o{ pair_request : "nhận (receiver_id)"
+    users }o--o| couple : "current_couple_id"
+    couple }o--|| users : "user1_id / user2_id"
+    users ||--o{ daily_quota : "đếm theo ngày"
+    users ||--o{ notification : "nhận"
+    users ||--o{ archive : "sở hữu (owner_id)"
+    couple ||--o{ archive : "sinh ra khi ENDED (2 bản)"
+    archive ||--o{ archive_item : "gồm"
+
+    users {
+        bigint id PK
+        varchar email UK
+        varchar password_hash
+        varchar display_name
+        char pair_code UK
+        boolean accept_pair_requests
+        int failed_login_count
+        datetime locked_until
+        bigint current_couple_id FK
+        datetime created_at
+    }
+    pair_request {
+        bigint id PK
+        bigint sender_id FK
+        bigint receiver_id FK
+        varchar status
+        datetime created_at
+        datetime resolved_at
+    }
+    couple {
+        bigint id PK
+        bigint user1_id FK
+        bigint user2_id FK
+        varchar status
+        datetime created_at
+        datetime paused_at
+        bigint paused_by_id FK
+        datetime ended_at
+    }
+    daily_quota {
+        bigint id PK
+        bigint user_id FK
+        varchar quota_type
+        date quota_date
+        int used
+    }
+    notification {
+        bigint id PK
+        bigint user_id FK
+        varchar type
+        varchar content
+        datetime created_at
+        datetime read_at
+    }
+    archive {
+        bigint id PK
+        bigint owner_id FK
+        bigint couple_id FK
+        bigint partner_id FK
+        datetime started_at
+        datetime ended_at
+    }
+    archive_item {
+        bigint id PK
+        bigint archive_id FK
+        varchar item_type
+        varchar origin
+        bigint author_id FK
+        varchar title
+        text content
+        varchar secret_status
+        datetime written_at
+    }
+```
+
+### 2.2. Dữ liệu của cặp đôi
+
+Mọi bảng dưới đây có `couple_id`. Cột `*_id` trỏ tới người dùng là FK tới `users` (lược bớt đường nối cho dễ nhìn).
+
+```mermaid
+erDiagram
+    couple ||--o{ event : "có"
+    event ||--o{ event_reminder : "đã nhắc"
+    couple ||--o{ diary_entry : "có"
+    couple ||--o{ status : "có (tối đa 2)"
+    couple ||--|{ star_wallet : "có đúng 2"
+    couple ||--o{ star_gift : "có"
+    couple ||--o{ secret : "có"
+    couple ||--o{ saved_item : "có"
+
+    event {
+        bigint id PK
+        bigint couple_id FK
+        bigint owner_id FK
+        varchar name
+        date origin_date
+        varchar count_type
+        datetime created_at
+        datetime updated_at
+    }
+    event_reminder {
+        bigint id PK
+        bigint event_id FK
+        date milestone_date
+        tinyint days_before
+        datetime created_at
+    }
+    diary_entry {
+        bigint id PK
+        bigint couple_id FK
+        bigint author_id FK
+        text content
+        datetime created_at
+        datetime updated_at
+    }
+    status {
+        bigint user_id PK
+        bigint couple_id FK
+        varchar content
+        datetime set_at
+    }
+    star_wallet {
+        bigint id PK
+        bigint couple_id FK
+        bigint user_id FK
+        int balance
+        int total_received
+    }
+    star_gift {
+        bigint id PK
+        bigint couple_id FK
+        bigint giver_id FK
+        bigint receiver_id FK
+        int amount
+        varchar message
+        datetime created_at
+    }
+    secret {
+        bigint id PK
+        bigint couple_id FK
+        bigint author_id FK
+        varchar title
+        text content
+        varchar status
+        int price
+        datetime created_at
+        datetime updated_at
+        datetime opened_at
+    }
+    saved_item {
+        bigint id PK
+        bigint couple_id FK
+        bigint owner_id FK
+        varchar source_type
+        bigint source_id
+        bigint author_id FK
+        varchar title
+        text content
+        datetime written_at
+        datetime saved_at
+    }
+```
+
+## 3. Chi tiết từng bảng
+
+### 3.1. `users` (package `auth`, lát 2; `current_couple_id` thêm ở lát 3)
+
+| Cột | Kiểu | Ràng buộc / ghi chú |
+|---|---|---|
+| `id` | BIGINT | PK |
+| `email` | VARCHAR(254) `utf8mb4_bin` | NOT NULL, **UNIQUE**. Đã trim + chữ thường (BR-AC-3) |
+| `password_hash` | VARCHAR(100) | NOT NULL. BCrypt (60 ký tự, để dư cho thuật toán khác) |
+| `display_name` | VARCHAR(50) | NOT NULL |
+| `pair_code` | CHAR(8) `utf8mb4_bin` | NOT NULL, **UNIQUE**. Lưu dạng in hoa, không gạch (`K7M2QX9P`); dấu gạch chỉ thêm khi hiển thị (BR-PC-1) |
+| `accept_pair_requests` | BOOLEAN | NOT NULL DEFAULT TRUE (BR-PR-13) |
+| `failed_login_count` | INT | NOT NULL DEFAULT 0 (BR-AC-5) |
+| `locked_until` | DATETIME(6) | NULL. Đang khóa ⇔ `locked_until > now` (suy ra) |
+| `current_couple_id` | BIGINT | NULL, FK → `couple`. Cặp `ACTIVE`/`PAUSED` hiện tại; NULL khi chưa có cặp hoặc cặp đã `ENDED` |
+| `created_at` | DATETIME(6) | NOT NULL |
+
+- **`current_couple_id` là hàng rào "mỗi người tối đa một cặp"** (BR-PR-1, §7.2). Lúc đồng ý ghép đôi: `UPDATE users SET current_couple_id = :c WHERE id IN (:a, :b) AND current_couple_id IS NULL` phải trả về **2** dòng, nếu không thì rollback. Cột này cũng giúp `CoupleAccessService` tìm cặp của người gọi bằng một lần đọc theo khóa chính.
+- **Cặp đã hết `PAUSED` nhưng job chưa chạy:** `current_couple_id` vẫn trỏ vào cặp đó, dù theo §7.3 cặp đã `ENDED` (suy ra). Vì vậy, khi một thao tác gặp cặp có `status = 'PAUSED'` và `paused_at + pause-duration ≤ now`, nó chạy **kịch bản `ENDED` (§6)** trong transaction riêng trước, rồi mới làm tiếp. Kịch bản này idempotent nên chạy thừa cũng không sao. Các thao tác đó là:
+  - `CoupleAccessService` (mọi API cần cặp);
+  - gửi và đồng ý lời mời ghép đôi.
+
+  Nhờ vậy người dùng ghép đôi lại được ngay khi hết 72h (BR-BR-6), không phụ thuộc lúc job chạy.
+- Đổi mã (BR-PC-2) chỉ ghi đè `pair_code`, không lưu lịch sử. Mã mới trùng (cực hiếm) thì bị UNIQUE chặn → sinh lại.
+- *Chờ quyết ở lát 2:* khóa đăng nhập có thể làm lộ email có tồn tại hay không (memory slice2). Nếu chọn đếm cả lần sai với email không tồn tại thì cần thêm bảng đếm theo email. Thiết kế ở đây chưa có bảng đó.
+
+### 3.2. `pair_request` (`pairing`, lát 3)
+
+| Cột | Kiểu | Ràng buộc / ghi chú |
+|---|---|---|
+| `id` | BIGINT | PK |
+| `sender_id`, `receiver_id` | BIGINT | NOT NULL, FK → `users`; CHECK `sender_id <> receiver_id` |
+| `status` | VARCHAR(10) | NOT NULL, CHECK ∈ {`PENDING`,`ACCEPTED`,`DECLINED`,`CANCELLED`,`EXPIRED`} |
+| `created_at` | DATETIME(6) | NOT NULL. Hết hạn ⇔ `created_at + pair.request.ttl ≤ now` (suy ra, BR-PR-8) |
+| `resolved_at` | DATETIME(6) | Thời điểm rời `PENDING`. CHECK `(status = 'PENDING') = (resolved_at IS NULL)` |
+
+Index:
+- `(sender_id, status)`: kiểm tra BR-PR-2.
+- `(receiver_id, status)`: kiểm tra BR-PR-3 và danh sách lời mời đến.
+- `(sender_id, receiver_id, status, resolved_at)`: thời gian chờ sau khi bị từ chối (BR-PR-12).
+- `(status, created_at)`: job hết hạn.
+
+- Gắn với **người dùng**, không gắn với mã, nên đổi mã không ảnh hưởng (BR-PC-2).
+- Mọi chuyển trạng thái là `UPDATE … WHERE id = ? AND status = 'PENDING'`: đồng ý, từ chối, hủy và hết hạn chạy cùng lúc thì chỉ một bên thắng (§7.2).
+- Mọi chuyển trạng thái **do người dùng** (đồng ý, từ chối, "Từ chối tất cả", hủy, tự hủy theo BR-PR-10) phải thêm điều kiện `AND created_at > :cutoff`. Lời mời đã quá hạn thì chỉ được thành `EXPIRED`, và nó thuộc về job. Nếu không có điều kiện này:
+  - lời mời đã quá hạn có thể bị từ chối thành `DECLINED` và kích hoạt nhầm thời gian chờ 24h (BR-PR-12);
+  - người gửi nhận nhầm thông báo "bị từ chối" / "tự hủy" thay vì "hết hạn".
+
+  Thao tác trên một lời mời đã quá hạn trả về như lời mời không còn `PENDING`.
+- **Bẫy snapshot khi gửi và đồng ý** (skill `concurrency-patterns`): gửi lời mời phải tra `users` theo `pair_code` bằng một `SELECT` thường. Dưới `REPEATABLE READ`, lệnh đó chốt snapshot **trước** khi khóa, nên các kiểm tra sau khi có khóa đọc dữ liệu cũ. Khi đó A→B và B→A cùng lúc có thể tạo hai lời mời. Cách làm:
+  1. Chạy hai phương thức này với `@Transactional(isolation = READ_COMMITTED)`.
+  2. Khóa hai dòng `users` theo id tăng dần (`… WHERE id IN (:a, :b) ORDER BY id FOR UPDATE`).
+  3. **Đọc lại `pair_code` từ dòng đã khóa**, vì entity đã nằm trong persistence context không tự làm mới khi bị khóa. Mã không còn khớp mã người gửi nhập thì thất bại theo BR-PR-5 (§7.2: đổi mã đúng lúc có người gửi bằng mã cũ).
+- *Vì sao không có UNIQUE "một lời mời PENDING gửi đi"*: một lời mời đã quá 72h có thể vẫn là `PENDING` trong CSDL vì job chưa chạy. Ràng buộc UNIQUE sẽ chặn nhầm lần gửi mới hợp lệ (BR-PR-8 nói lời mời quá hạn không còn tính). Hàng rào ở đây là khóa bi quan hai dòng `users` (skill `concurrency-patterns`).
+
+### 3.3. `couple` (`pairing`; chia tay ở `breakup`, lát 10)
+
+| Cột | Kiểu | Ràng buộc / ghi chú |
+|---|---|---|
+| `id` | BIGINT | PK |
+| `user1_id`, `user2_id` | BIGINT | NOT NULL, FK → `users`. CHECK `user1_id < user2_id` |
+| `status` | VARCHAR(10) | NOT NULL, CHECK ∈ {`ACTIVE`,`PAUSED`,`ENDED`} |
+| `created_at` | DATETIME(6) | NOT NULL. Ngày bắt đầu cặp đôi |
+| `paused_at` | DATETIME(6) | Lúc bấm chia tay (BR-BR-1). Hết hạn khôi phục ⇔ `paused_at + breakup.pause-duration ≤ now` |
+| `paused_by_id` | BIGINT | FK → `users`, người bấm chia tay |
+| `ended_at` | DATETIME(6) | Lúc chuyển `ENDED` |
+
+CHECK nhất quán giữa trạng thái và các cột:
+- `ACTIVE` → `paused_at`, `paused_by_id`, `ended_at` đều NULL (khôi phục thì xóa hai cột pause).
+- `PAUSED` → `paused_at`, `paused_by_id` NOT NULL và `ended_at` NULL.
+- `ENDED` → `ended_at` NOT NULL.
+
+Index: `(status, paused_at)` cho job `ENDED`.
+
+- `user1_id < user2_id` cho mỗi cặp đúng một cách lưu, và cho sẵn **thứ tự khóa** (id nhỏ trước) để tránh deadlock.
+- **Thứ tự khóa giữa các bảng: `couple` trước, `users` sau.** Kịch bản `ENDED` khóa `couple` (bước 1) rồi mới ghi `users` (bước 4). Thao tác nào đang giữ khóa `users` (ghép đôi) thì không được khóa dòng `couple` đã có, vì làm vậy sẽ deadlock với `ENDED`. Đó là lý do việc chốt muộn `ENDED` (§3.1) chạy xong, ở transaction riêng, **trước** khi ghép đôi khóa `users`.
+- Dòng `couple` **được giữ lại** sau `ENDED` (trạng thái cuối): `archive` trỏ tới nó. Quay lại với nhau thì tạo dòng mới (§4.2).
+- **Dòng `couple` là điểm khóa chung** cho "thao tác ghi đúng lúc chia tay / `ENDED`" (§7.2 bổ sung), sẽ phân tích ở lát 4/10. Đề xuất: thao tác ghi đọc dòng `couple` bằng `FOR SHARE`, còn chia tay / khôi phục / `ENDED` đổi dòng bằng UPDATE có điều kiện, nên hai bên tự xếp hàng. Lưu ý: thao tác chia tay **không** được lấy `FOR SHARE` trước rồi mới UPDATE. Nếu hai người cùng bấm thì cả hai cùng giữ khóa đọc và cùng chờ nâng lên khóa ghi, gây deadlock.
+
+### 3.4. `event` (`event`, lát 6)
+
+| Cột | Kiểu | Ràng buộc / ghi chú |
+|---|---|---|
+| `id` | BIGINT | PK |
+| `couple_id` | BIGINT | NOT NULL, FK |
+| `owner_id` | BIGINT | NOT NULL, FK → `users`. **Chỉ chủ sở hữu thấy** (BR-EV-1): mọi truy vấn lọc `owner_id = :me` |
+| `name` | VARCHAR(100) | NOT NULL |
+| `origin_date` | DATE | NOT NULL. Từ 1900-01-01 đến hôm nay; kiểm tra ở Java vì "hôm nay" phụ thuộc `Clock` (BR-EV-8) |
+| `count_type` | VARCHAR(5) | NOT NULL, CHECK ∈ {`DAY`,`MONTH`,`YEAR`} |
+| `created_at`, `updated_at` | DATETIME(6) | NOT NULL |
+
+Index: `(couple_id, owner_id)`.
+
+- **`Milestone` không lưu**: tính bằng hàm thuần từ `origin_date`, `count_type`, hôm nay (BR-EV-3/4/5). Sửa ngày gốc thì mốc tự đúng.
+- Có `couple_id` dù Sự kiện là của một người, vì nó bị xóa khi `ENDED` (BR-BR-5) và người không có cặp không dùng được Sự kiện.
+
+### 3.5. `event_reminder` (`event`, lát 6 web, lát 11 email)
+
+| Cột | Kiểu | Ràng buộc / ghi chú |
+|---|---|---|
+| `id` | BIGINT | PK |
+| `event_id` | BIGINT | NOT NULL, FK → `event` **ON DELETE CASCADE** |
+| `milestone_date` | DATE | NOT NULL |
+| `days_before` | TINYINT | NOT NULL (3 hoặc 1, theo cấu hình) |
+| `created_at` | DATETIME(6) | NOT NULL |
+
+**UNIQUE(`event_id`, `milestone_date`, `days_before`)**: mỗi bộ chỉ nhắc một lần (BR-EV-9), nên job chạy lại vẫn an toàn (§7.3).
+
+- **Mỗi lần nhắc là một transaction riêng**, gồm chèn `event_reminder` và `notification`. Chèn trùng UNIQUE thì chỉ transaction đó rollback; job bắt lỗi **ở ngoài** transaction rồi bỏ qua.
+- *Vì sao không gộp cả đợt vào một transaction:* khi Hibernate gặp lỗi UNIQUE, transaction đã bị đánh dấu rollback-only. Bắt lỗi bên trong cũng không cứu được, và mọi lượt nhắc mới cùng đợt bị mất theo. Vì không nhắc bù, những lượt đó mất hẳn.
+- Email gửi `@Async` **sau khi commit**.
+- Job chỉ quét Sự kiện của cặp `ACTIVE` (BR-BR-2: `PAUSED` thì dừng nhắc).
+
+### 3.6. `diary_entry` (`diary`, lát 5)
+
+| Cột | Kiểu | Ràng buộc / ghi chú |
+|---|---|---|
+| `id` | BIGINT | PK |
+| `couple_id` | BIGINT | NOT NULL, FK |
+| `author_id` | BIGINT | NOT NULL, FK → `users` |
+| `content` | TEXT | NOT NULL (≤ 5.000 ký tự, kiểm tra ở Java) |
+| `created_at` | DATETIME(6) | NOT NULL. Mốc của cửa sổ sửa 5 phút |
+| `updated_at` | DATETIME(6) | NOT NULL |
+
+Index: `(couple_id, created_at, id)`, đủ cho dòng thời gian mới nhất trước (BR-DI-6).
+
+- **Không có cột `status`**: `EDITABLE` ⇔ `now < created_at + diary.edit-window`, ngược lại là `PUBLISHED` (BR-DI-3). Có cột trạng thái thì phải có job đổi nó đúng lúc, và giữa hai lần job chạy dữ liệu sẽ sai.
+- Người kia chỉ thấy: `couple_id = :c AND (author_id = :me OR created_at <= :cutoff)`, với `cutoff = now − 5 phút`.
+- Sửa/thu hồi: `UPDATE/DELETE … WHERE id = ? AND author_id = :me AND created_at > :cutoff`; `0` dòng thì từ chối (§7.2).
+
+### 3.7. `status` (`status`, lát 4)
+
+| Cột | Kiểu | Ràng buộc / ghi chú |
+|---|---|---|
+| `user_id` | BIGINT | **PK**, FK → `users` |
+| `couple_id` | BIGINT | NOT NULL, FK |
+| `content` | VARCHAR(60) | NOT NULL (BR-ST-1) |
+| `set_at` | DATETIME(6) | NOT NULL. Hết hạn ⇔ `set_at + status.ttl ≤ now` (suy ra) |
+
+- **Khóa chính là `user_id`**: mỗi người có tối đa một Status (BR-ST-3, không lịch sử). Đặt Status mới là upsert (`INSERT … ON DUPLICATE KEY UPDATE`); xóa là `DELETE`.
+- Status hết hạn không cần job xóa: truy vấn chỉ trả Status chưa hết hạn. Dòng cũ bị ghi đè lần sau hoặc bị xóa khi `ENDED`.
+- `status` là từ khóa **không dành riêng** của MySQL, nên dùng làm tên bảng mà không cần dấu nháy.
+
+### 3.8. `star_wallet` (`star`, lát 7)
+
+| Cột | Kiểu | Ràng buộc / ghi chú |
+|---|---|---|
+| `id` | BIGINT | PK |
+| `couple_id` | BIGINT | NOT NULL, FK |
+| `user_id` | BIGINT | NOT NULL, FK → `users` |
+| `balance` | INT | NOT NULL DEFAULT 0, **CHECK ≥ 0** |
+| `total_received` | INT | NOT NULL DEFAULT 0, CHECK ≥ 0 |
+
+**UNIQUE(`couple_id`, `user_id`)**.
+
+- **Ví thuộc về (cặp, người)**, không thuộc người: cặp mới bắt đầu với ví trống (BR-BR-6), và ví bị xóa khi `ENDED` (BR-BR-5).
+- **Tạo đủ 2 ví ngay khi tạo `Couple`**, nên lúc tặng hay mở không phải "chèn nếu chưa có" và không có tranh chấp chèn dòng. Migration của lát 7 phải tạo thêm ví cho các cặp đang có (`INSERT … SELECT`), vì bảng ra đời sau lát 3.
+- Cộng/trừ bằng UPDATE nguyên tử (`balance = balance + :n`; khi mở thì `… - :price WHERE balance >= :price`). `CHECK ≥ 0` là hàng rào cuối: nếu code có lỗi thì CSDL báo lỗi chứ không để số dư âm.
+
+### 3.9. `star_gift` (`star`, lát 7)
+
+| Cột | Kiểu | Ràng buộc / ghi chú |
+|---|---|---|
+| `id` | BIGINT | PK |
+| `couple_id` | BIGINT | NOT NULL, FK |
+| `giver_id`, `receiver_id` | BIGINT | NOT NULL, FK → `users`; CHECK khác nhau |
+| `amount` | INT | NOT NULL, CHECK ≥ 1 (BR-SG-1) |
+| `message` | VARCHAR(200) | NOT NULL |
+| `created_at` | DATETIME(6) | NOT NULL |
+
+Index:
+- `(couple_id, receiver_id, created_at)`: lịch sử nhận (BR-SG-5).
+- `(couple_id, giver_id, created_at)`: lịch sử tặng (BR-SG-7).
+
+### 3.10. `daily_quota`: bộ đếm theo ngày dùng chung (`common`, lát 3)
+
+| Cột | Kiểu | Ràng buộc / ghi chú |
+|---|---|---|
+| `id` | BIGINT | PK |
+| `user_id` | BIGINT | NOT NULL, FK → `users` |
+| `quota_type` | VARCHAR(20) | NOT NULL, CHECK ∈ {`PAIR_REQUEST`,`PAIR_CODE_CHANGE`,`STAR_GIFT`} |
+| `quota_date` | DATE | NOT NULL, ngày lịch `Asia/Ho_Chi_Minh` |
+| `used` | INT | NOT NULL DEFAULT 0, CHECK ≥ 0 |
+
+**UNIQUE(`user_id`, `quota_type`, `quota_date`)**.
+
+- Ba giới hạn "mỗi ngày" (BR-PR-6, BR-PC-3, BR-SG-2) dùng **một** cơ chế:
+  1. `INSERT INTO daily_quota (…) VALUES (:u, :t, :d, 0) ON DUPLICATE KEY UPDATE used = used`: bảo đảm có dòng của hôm nay.
+  2. `UPDATE … SET used = used + :n WHERE … AND used + :n <= :limit`.
+  3. `0` dòng thì vượt giới hạn (429).
+
+  UPDATE luôn đọc bản mới nhất và khóa dòng, nên hai lượt tặng cùng lúc không thể cùng lọt (§7.2). Giới hạn (`:limit`) do nơi gọi truyền vào từ `@ConfigurationProperties`, nên bảng chỉ là cơ chế, không chứa luật.
+- **Vì sao không dùng `INSERT IGNORE`:**
+  - *Deadlock.* Khi chèn trùng khóa, InnoDB đặt khóa **đọc (S)** lên dòng đã có. Hai lượt tặng cùng lúc thì cả hai cùng giữ khóa S, rồi cùng xin khóa **ghi (X)** để UPDATE, nên chờ nhau. InnoDB giết một bên và lượt tặng hợp lệ đó nhận lỗi 500. `ON DUPLICATE KEY UPDATE` lấy thẳng khóa X, nên các bên chỉ xếp hàng.
+  - *Nuốt lỗi.* `IGNORE` biến cả lỗi CHECK, FK, NOT NULL thành cảnh báo. Một lỗi code (sai `quota_type`) sẽ thành 429 giả thay vì lỗi rõ ràng.
+- Đếm sao bằng bảng riêng chứ không `SUM(star_gift.amount)`, vì hai transaction cùng tính SUM sẽ cùng thấy "còn đủ" (đọc snapshot). Số sao còn tặng hôm nay = `limit − used` (BR-SG-7).
+- **Bẫy rollback (BR-PR-6):** lần gửi lời mời **thất bại** vẫn phải được đếm. Nếu tăng bộ đếm trong cùng transaction với nghiệp vụ, exception của BR-PR-4 sẽ rollback luôn phần đã đếm, và kẻ dò mã được dò vô hạn. Vì vậy bước tiêu quota của `PAIR_REQUEST` chạy trong **transaction riêng, trước** transaction gửi lời mời. Ngược lại, `PAIR_CODE_CHANGE` và `STAR_GIFT` chỉ đếm khi thành công, nên nằm chung transaction để rollback cùng nhau.
+- Dòng của những ngày đã qua không còn dùng tới. Có thể dọn định kỳ, nhưng không bắt buộc.
+
+### 3.11. `secret` (`secret`, lát 8)
+
+| Cột | Kiểu | Ràng buộc / ghi chú |
+|---|---|---|
+| `id` | BIGINT | PK |
+| `couple_id` | BIGINT | NOT NULL, FK |
+| `author_id` | BIGINT | NOT NULL, FK → `users` |
+| `title` | VARCHAR(100) | NULL. Tiêu đề chỉ có khoảng trắng thì lưu NULL (BR-SC-14) |
+| `content` | TEXT | NOT NULL (≤ 10.000 ký tự) |
+| `status` | VARCHAR(10) | NOT NULL, CHECK ∈ {`PRIVATE`,`SEALED`,`OPENED`} |
+| `price` | INT | CHECK `price >= 1`. **CHECK `(status = 'PRIVATE') = (price IS NULL)`**: rút lại thì xóa giá (BR-SC-5) |
+| `created_at`, `updated_at` | DATETIME(6) | NOT NULL |
+| `opened_at` | DATETIME(6) | CHECK `(status = 'OPENED') = (opened_at IS NOT NULL)` (BR-SC-7) |
+
+Index: `(couple_id, author_id, status)`.
+
+- Trần giá (`limits.secret-max-price`) **không** đặt trong CHECK, vì nó là cấu hình đổi được mà không cần migration. Với `OPENED`, `price` là số sao đã trả.
+- Người đọc chỉ thấy: `author_id = partner AND status IN ('SEALED','OPENED')`. Bí mật `PRIVATE` của người kia không có trong mọi truy vấn của mình, nên trả 404 (BR-SC-1, §7.1). `content` của `SEALED` không bao giờ đưa vào DTO của người đọc.
+- Mở: `UPDATE secret … WHERE id = ? AND status = 'SEALED' AND price = :seenPrice` trước, rồi trừ ví. Một trong hai bước `0` dòng thì rollback cả hai (BR-SC-7/8, §7.2).
+- Xóa là **xóa hẳn**, ở mọi trạng thái (BR-SC-12/13). Bản người đọc đã lưu nằm trong `saved_item` nên không bị ảnh hưởng.
+
+### 3.12. `saved_item` (`saved`, lát 5 cho nhật ký, lát 8 cho Bí mật)
+
+| Cột | Kiểu | Ràng buộc / ghi chú |
+|---|---|---|
+| `id` | BIGINT | PK |
+| `couple_id` | BIGINT | NOT NULL, FK (để dọn và đưa vào Archive khi `ENDED`) |
+| `owner_id` | BIGINT | NOT NULL, FK → `users`: người lưu (người đọc) |
+| `source_type` | VARCHAR(12) | NOT NULL, CHECK ∈ {`DIARY_ENTRY`,`SECRET`} |
+| `source_id` | BIGINT | NOT NULL, **không có FK**: bản gốc có thể bị xóa |
+| `author_id` | BIGINT | NOT NULL, FK → `users`. Hiển thị **tên hiện tại** |
+| `title` | VARCHAR(100) | NULL (nhật ký không có tiêu đề) |
+| `content` | TEXT | NOT NULL, bản sao |
+| `written_at` | DATETIME(6) | NOT NULL, thời điểm viết bản gốc |
+| `saved_at` | DATETIME(6) | NOT NULL |
+
+**UNIQUE(`owner_id`, `source_type`, `source_id`)**: mỗi mục chỉ lưu một lần (BR-SV-2). Ràng buộc này cũng là index để biết "mục này mình đã lưu chưa" khi hiển thị danh sách.
+
+- **Bản sao, không tham chiếu** (BR-SV-1): nội dung lúc lưu đã đóng băng (`PUBLISHED`/`OPENED`), nên bản sao luôn khớp bản gốc. Bản gốc bị xóa thì bản sao vẫn còn.
+- `source_id` không có FK vì nó trỏ tới một trong hai bảng (polymorphic) và bản gốc có thể biến mất. "Bản gốc còn không" (BR-SV-3, để hỏi xác nhận trước khi bỏ lưu) tra bằng `EXISTS` theo `source_type` + `source_id`.
+- Lưu đúng lúc người viết xóa (§7.2 bổ sung): đọc bản gốc kèm khóa (`FOR SHARE`) rồi mới chèn bản sao. Thao tác xóa phải chờ, hoặc bên lưu thấy bản gốc đã mất và từ chối. Phân tích ở lát 8.
+
+### 3.13. `archive` (`breakup`, lát 10)
+
+| Cột | Kiểu | Ràng buộc / ghi chú |
+|---|---|---|
+| `id` | BIGINT | PK |
+| `owner_id` | BIGINT | NOT NULL, FK → `users` |
+| `couple_id` | BIGINT | NOT NULL, FK → `couple` (đã `ENDED`) |
+| `partner_id` | BIGINT | NOT NULL, FK → `users`. Hiển thị tên hiện tại |
+| `started_at` | DATETIME(6) | NOT NULL, chép từ `couple.created_at` |
+| `ended_at` | DATETIME(6) | NOT NULL |
+
+- **UNIQUE(`couple_id`, `owner_id`)**: mỗi người một Archive cho mỗi lần `ENDED` (BR-BR-7). Job chạy lại không tạo bản thứ hai (§7.3).
+- Index `(owner_id, ended_at)`: một người có thể có nhiều Archive.
+- Không có quyền ghi nào trên Archive: API chỉ có GET.
+
+### 3.14. `archive_item` (`breakup`, lát 10)
+
+| Cột | Kiểu | Ràng buộc / ghi chú |
+|---|---|---|
+| `id` | BIGINT | PK |
+| `archive_id` | BIGINT | NOT NULL, FK → `archive` |
+| `item_type` | VARCHAR(12) | CHECK ∈ {`DIARY_ENTRY`,`SECRET`} |
+| `origin` | VARCHAR(5) | CHECK ∈ {`OWN`,`SAVED`}: bài của mình, hoặc bài của người kia mà mình đã lưu |
+| `author_id` | BIGINT | NOT NULL, FK → `users` |
+| `title` | VARCHAR(100) | NULL |
+| `content` | TEXT | NOT NULL |
+| `secret_status` | VARCHAR(10) | Trạng thái Bí mật lúc `ENDED`. CHECK `(item_type = 'SECRET') = (secret_status IS NOT NULL)` |
+| `written_at` | DATETIME(6) | NOT NULL |
+
+Index: `(archive_id, written_at)`.
+
+**Vì sao sao chép thay vì tham chiếu** (đã chốt với người phát triển): sau `ENDED`, các bảng đang dùng chỉ còn dữ liệu của cặp còn hiệu lực. Không truy vấn nhật ký/Bí mật nào phải nhớ loại cặp `ENDED`, và không có đường nào để dữ liệu cũ lộ qua API hiện tại. Archive tự đứng một mình nên chỉ đọc là điều hiển nhiên. Cái giá phải trả là chép nội dung một lần, không đáng kể ở quy mô đồ án.
+
+### 3.15. `notification` (`notification`, lát 9; các lát trước nối điểm phát vào khi làm lát 9)
+
+| Cột | Kiểu | Ràng buộc / ghi chú |
+|---|---|---|
+| `id` | BIGINT | PK |
+| `user_id` | BIGINT | NOT NULL, FK → `users` |
+| `type` | VARCHAR(40) | NOT NULL, **không CHECK**: thêm loại mới chỉ cần thêm hằng enum |
+| `content` | VARCHAR(500) | NOT NULL, câu tiếng Việt tạo sẵn lúc phát sinh |
+| `created_at` | DATETIME(6) | NOT NULL |
+| `read_at` | DATETIME(6) | NULL nghĩa là chưa đọc |
+
+Index:
+- `(user_id, created_at, id)`: danh sách mới nhất trước.
+- `(user_id, read_at)`: đếm chưa đọc, hỏi lại mỗi 30 giây (BR-NT-5).
+
+- **Không có `couple_id` và không trỏ tới dữ liệu gốc** (BR-NT-4): thông báo thuộc về người dùng, còn lại sau `ENDED`, đọc được dù bản gốc đã bị xóa.
+- Không cần khóa chống trùng riêng. Thông báo do job tạo chỉ được tạo bởi bên **thắng** UPDATE có điều kiện (hết hạn, `ENDED`) hoặc chèn được `event_reminder`, nên job chạy lại cũng không tạo trùng (§7.3).
+
+## 4. Dữ liệu suy ra, không lưu
+
+| Khái niệm | Suy ra từ |
+|---|---|
+| `Milestone` | `event.origin_date`, `count_type`, hôm nay (HCM) |
+| Trang nhật ký `EDITABLE` / `PUBLISHED` | `diary_entry.created_at + diary.edit-window` so với `now` |
+| Status còn hiệu lực | `status.set_at + status.ttl > now` |
+| Lời mời đã hết hạn (trước khi job chốt) | `pair_request.created_at + pair.request.ttl ≤ now` |
+| Hết thời gian khôi phục | `couple.paused_at + breakup.pause-duration ≤ now` |
+| Đang bị khóa đăng nhập | `users.locked_until > now` |
+| Số sao còn tặng hôm nay | `star.daily-limit − daily_quota.used` (không có dòng thì `used` = 0) |
+| Người kia trong cặp | Trong `user1_id`/`user2_id`, người không phải mình |
+
+Quy tắc chung (§7.3): kiểm tra nghiệp vụ luôn dùng các phép suy ra này; job chỉ **chốt** cột `status` cho khớp.
+
+## 5. Vòng đời trạng thái → câu lệnh
+
+| Chuyển trạng thái | Câu lệnh (điều kiện là hàng rào đồng thời) |
+|---|---|
+| `PairRequest` PENDING → ACCEPTED / DECLINED / CANCELLED | `UPDATE pair_request SET status = ?, resolved_at = :now WHERE id = ? AND status = 'PENDING' AND created_at > :cutoff` (gồm cả tự hủy hàng loạt theo BR-PR-10) |
+| `PairRequest` PENDING → EXPIRED (job) | `… SET status = 'EXPIRED', resolved_at = :now WHERE id = ? AND status = 'PENDING' AND created_at <= :cutoff` |
+| Tạo `Couple` | (Chốt muộn `ENDED` nếu cần, §3.1) → `READ_COMMITTED`, khóa 2 dòng `users` theo id tăng dần → chèn `couple` → gán `current_couple_id` (phải đúng 2 dòng) → tạo 2 `star_wallet` → hủy các lời mời PENDING khác của hai người |
+| `Couple` ACTIVE → PAUSED | `UPDATE couple SET status = 'PAUSED', paused_at = :now, paused_by_id = :me WHERE id = ? AND status = 'ACTIVE'` |
+| `Couple` PAUSED → ACTIVE | `… SET status = 'ACTIVE', paused_at = NULL, paused_by_id = NULL WHERE id = ? AND status = 'PAUSED' AND paused_by_id = :me AND paused_at > :cutoff` |
+| `Couple` PAUSED → ENDED (job) | `… SET status = 'ENDED', ended_at = :now WHERE id = ? AND status = 'PAUSED' AND paused_at <= :cutoff`, rồi chạy kịch bản §6 |
+| `Secret` PRIVATE → SEALED | `UPDATE secret SET status = 'SEALED', price = :p WHERE id = ? AND author_id = :me AND status = 'PRIVATE'` |
+| `Secret` SEALED → PRIVATE | `… SET status = 'PRIVATE', price = NULL WHERE … AND status = 'SEALED'` |
+| `Secret` SEALED → OPENED | `… SET status = 'OPENED', opened_at = :now WHERE id = ? AND status = 'SEALED' AND price = :seenPrice`, rồi trừ ví |
+
+Hai điều kiện `paused_at > :cutoff` (khôi phục) và `paused_at <= :cutoff` (job) loại trừ nhau, nên khôi phục đúng lúc hết hạn chỉ cho ra một kết cục (§7.2). Chi tiết cơ chế khóa: skill `concurrency-patterns`, chốt ở từng lát.
+
+## 6. Kịch bản `ENDED` (một transaction cho mỗi cặp)
+
+1. `UPDATE couple … status = 'ENDED'` có điều kiện (§5). Nếu `0` dòng thì dừng: đã kết thúc rồi, hoặc vừa được khôi phục.
+2. Với mỗi người trong cặp: chèn `archive`, rồi chèn `archive_item` bằng `INSERT … SELECT` từ:
+   - `diary_entry` có `author_id` = mình (`origin = OWN`);
+   - `secret` có `author_id` = mình, mọi trạng thái (`OWN`). Bí mật mình đã xóa không còn trong bảng nên tự nhiên không có (BR-SC-12);
+   - `saved_item` có `owner_id` = mình (`SAVED`).
+
+   Bước này phải là `INSERT … SELECT`, không được đọc bằng JPA rồi lưu lại. Phần `SELECT` của `INSERT … SELECT` đọc bản commit mới nhất và có khóa, nên lấy được cả bài vừa lưu ngay trước đó. Đọc thường bằng JPA thì dùng snapshot cũ của transaction và có thể bỏ sót bài đó.
+3. Xóa dữ liệu của cặp (BR-BR-5) theo thứ tự con trước cha: `saved_item`, `secret`, `diary_entry`, `star_gift`, `star_wallet`, `status`, `event` (`event_reminder` bị xóa theo nhờ CASCADE). Tất cả `WHERE couple_id = ?`.
+4. `UPDATE users SET current_couple_id = NULL WHERE current_couple_id = ?`: hai người lại tự do ghép đôi (BR-BR-6).
+5. Chèn 2 `notification` (BR-BR-8).
+
+Chạy lại sau khi đã commit thì bước 1 trả `0` dòng, nên không có Archive hay thông báo thứ hai. UNIQUE(`couple_id`, `owner_id`) của `archive` là hàng rào thứ hai. Thao tác lưu chạy cùng lúc (§7.2 bổ sung) hoặc commit trước bước 1, nên có mặt trong Archive; hoặc phải chờ khóa dòng `couple` rồi thấy `ENDED` và bị từ chối.
+
+## 7. Hàng rào CSDL cho các tình huống đồng thời (§7.2)
+
+| Tình huống | Cột / ràng buộc hỗ trợ |
+|---|---|
+| A gửi B và B gửi A cùng lúc | Khóa bi quan 2 dòng `users` theo id tăng dần, dưới `READ_COMMITTED` để kiểm tra sau khóa đọc bản mới nhất |
+| Đồng ý hai lời mời cùng lúc / người gửi vừa có cặp | `users.current_couple_id` gán có điều kiện `IS NULL`, phải đủ 2 dòng |
+| Đồng ý đúng lúc hủy / hết hạn | UPDATE `pair_request` có điều kiện `status = 'PENDING'` |
+| Hai lượt tặng vượt giới hạn ngày | `daily_quota` UNIQUE + `UPDATE … used + n <= limit` |
+| Mở hai lần / hai Bí mật với số dư chỉ đủ một | UPDATE `secret` có điều kiện; `star_wallet` `WHERE balance >= price` + `CHECK balance >= 0` |
+| Mở đúng lúc đổi giá / rút lại / xóa | Điều kiện `status = 'SEALED' AND price = :seenPrice` |
+| Khôi phục đúng lúc hết 3 ngày | Hai điều kiện thời gian loại trừ nhau trên dòng `couple` |
+| Sửa nhật ký đúng lúc hết 5 phút | `WHERE created_at > :cutoff` |
+| Lưu đúng lúc xóa Bí mật / lúc `ENDED` | Khóa dòng `secret` / dòng `couple`; UNIQUE `saved_item` |
+| Ghi đúng lúc chia tay; hai người cùng chia tay | Dòng `couple` làm điểm khóa; UPDATE có điều kiện `status = 'ACTIVE'` |
+| Đổi mã đúng lúc có người gửi bằng mã cũ | Gửi lời mời khóa dòng `users` của chủ mã rồi **đọc lại `pair_code`** từ dòng đã khóa; đổi mã cũng ghi dòng đó, nên hai bên xếp hàng |
+| Ghép đôi lại khi cặp cũ hết `PAUSED` mà job chưa chạy | Chốt muộn `ENDED` trong transaction riêng trước khi khóa `users` (thứ tự khóa `couple` → `users`) |
+| Job nhắc / `ENDED` chạy hai lần | UNIQUE `event_reminder`, UNIQUE `archive` |
+
+## 8. Bảng → package → lát
+
+| Bảng | Package | Lát tạo bảng |
+|---|---|---|
+| `users` | `auth` | 2 (thêm `current_couple_id` ở lát 3) |
+| `pair_request`, `couple` | `pairing` | 3 |
+| `daily_quota` | `common` (chỉ là cơ chế đếm, luật nằm ở nơi gọi) | 3 |
+| `status` | `status` | 4 |
+| `diary_entry` | `diary` | 5 |
+| `saved_item` | `saved` | 5 |
+| `event`, `event_reminder` | `event` | 6 |
+| `star_wallet`, `star_gift` | `star` | 7 (tạo ví cho các cặp đang có) |
+| `secret` | `secret` | 8 |
+| `notification` | `notification` | 9 |
+| `archive`, `archive_item` | `breakup` | 10 |
+
+## 9. Ma trận luật → dữ liệu
+
+| Luật | Bảng / cột |
+|---|---|
+| BR-AC-1…5 | `users` (email UK, password_hash, display_name, failed_login_count, locked_until) |
+| BR-PC-1…3 | `users.pair_code` UK; `daily_quota` `PAIR_CODE_CHANGE` |
+| BR-PR-1…14 | `pair_request`; `users.current_couple_id`, `accept_pair_requests`; `daily_quota` `PAIR_REQUEST` |
+| BR-EV-1…9 | `event`; `event_reminder` UK |
+| BR-DI-1…6 | `diary_entry` (trạng thái suy ra từ `created_at`) |
+| BR-ST-1…3 | `status` (PK `user_id`) |
+| BR-SG-1…7 | `star_gift`, `star_wallet`, `daily_quota` `STAR_GIFT` |
+| BR-SC-1…14 | `secret` (CHECK giá/trạng thái), `star_wallet` |
+| BR-SV-1…3 | `saved_item` UK, bản sao |
+| BR-BR-1…8 | `couple` (paused_*, ended_at), `archive` UK, `archive_item`, `users.current_couple_id` |
+| BR-NT-1…5 | `notification` |
+
+## 10. Ghi chú học tập: các quyết định chính
+
+1. **`users.current_couple_id` thay vì bảng thành viên.** Luật "một người tối đa một cặp" trở thành một UPDATE có điều kiện `IS NULL` trên đúng dòng của người đó, nên CSDL tự chặn hai cặp, kể cả khi code có lỗi. Cột này cũng giúp mỗi request tìm ra cặp của người gọi bằng một lần đọc theo khóa chính. Cái giá là dữ liệu trùng lặp (cặp đã biết ai là thành viên), nên phải gán/xóa cột trong **cùng transaction** với lúc tạo cặp hoặc kết thúc cặp.
+2. **Trạng thái phụ thuộc thời gian không lưu thành cột.** Nhật ký `EDITABLE`, Status hết hạn, lời mời quá hạn đều tính từ dấu thời gian. Nếu lưu thành cột thì giữa hai lần job chạy dữ liệu sẽ sai luật; tính từ dấu thời gian thì luôn đúng ở mọi thời điểm. `pair_request` và `couple` vẫn có `status` vì có những chuyển trạng thái không do thời gian (đồng ý, khôi phục); với hai bảng này job chỉ chốt.
+3. **Sao chép (`saved_item`, `archive_item`) thay vì tham chiếu.** Nội dung đã đóng băng nên bản sao không bao giờ lệch. Đổi lại, có thể xóa hẳn bản gốc và dọn sạch dữ liệu cặp đôi mà không phải giữ xóa mềm, cũng không phải thêm điều kiện lọc "chưa xóa / chưa ENDED" vào mọi truy vấn, vốn là nguồn lỗi lộ dữ liệu thường gặp.
+4. **Ví theo (cặp, người), tạo sẵn 2 dòng.** BR-BR-5/6 nói cặp mới bắt đầu với ví trống, nên ví thuộc về cặp. Tạo sẵn thì mọi thao tác chỉ là UPDATE nguyên tử trên dòng đã có, không có tình huống "hai transaction cùng chèn ví".
+5. **Một bảng `daily_quota` cho ba giới hạn theo ngày.** Một cơ chế đếm, một cách chống tranh chấp (`INSERT … ON DUPLICATE KEY UPDATE` + UPDATE có điều kiện), viết và test một lần. Hai bài học kèm theo. Thứ nhất, `INSERT IGNORE` trông vô hại nhưng gây deadlock khi chạy song song (§3.10). Thứ hai, đếm cả lần thất bại thì phần đếm phải nằm ở transaction riêng, nếu không rollback sẽ xóa mất nó.
+6. **Trạng thái suy ra phải được "chốt muộn" ở nơi dùng tới.** Lời mời quá hạn và cặp hết `PAUSED` có thể vẫn mang trạng thái cũ trong CSDL vì job chưa chạy. Mọi thao tác chạm vào chúng phải coi chúng theo trạng thái suy ra (§3.1, §5). Nếu không, đúng/sai của luật sẽ phụ thuộc vào lúc job chạy.

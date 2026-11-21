@@ -238,7 +238,7 @@ Bảng kiểm thử bắt buộc cho tính mốc:
 **Trước khi mở**
 - **BR-SC-3** Người viết được sửa nội dung khi `PRIVATE` hoặc `SEALED`. Khi `SEALED`, BR-SC-8 chỉ bảo vệ **giá**; nội dung có thể đổi trước lúc mở (người đọc chưa từng thấy nội dung nên không bị ảnh hưởng).
 - **BR-SC-4** Người viết được **đổi giá** (tăng hoặc giảm) khi `SEALED`; người kia nhận `Notification`.
-- **BR-SC-5** Người viết được **rút lại**: `SEALED` → `PRIVATE`.
+- **BR-SC-5** Người viết được **rút lại**: `SEALED` → `PRIVATE`. Rút lại thì giá bị xóa; đặt giá lại phải nhập giá mới.
 
 **Mở**
 - **BR-SC-6** Người kia mở được khi `balance ≥ price`. Mở là **ngay lập tức**, không cần người viết duyệt.
@@ -261,7 +261,7 @@ Bảng kiểm thử bắt buộc cho tính mốc:
 - **BR-BR-1** **Một người** bấm chia tay là đủ, có bước xác nhận → `PAUSED`, ghi người bấm. Người kia nhận `Notification`.
 - **BR-BR-2** Khi `PAUSED`: hai người vẫn **đọc** được dữ liệu hiện có; thao tác **duy nhất** được phép là **lưu / bỏ lưu** (`SavedItem`) trang nhật ký / Bí mật đã mở của người kia. Mọi thao tác ghi khác bị từ chối với `COUPLE_PAUSED` (viết, sửa, thu hồi trang nhật ký kể cả trang còn `EDITABLE`, tặng sao, mở Bí mật, đổi giá, đổi Status, sửa Sự kiện, bấm chia tay lần nữa). Nhắc Sự kiện tạm dừng và không nhắc bù khi khôi phục.
 - **BR-BR-3** Trong `breakup.pause-duration` (72 giờ) kể từ lúc bấm chia tay, **chỉ người bấm chia tay** được **khôi phục** → `ACTIVE`; người kia nhận `Notification`. Từ thời điểm `pausedAt + 72 giờ` trở đi thì không khôi phục được nữa, kể cả khi job chưa chuyển sang `ENDED`.
-- **BR-BR-4** Đủ 72 giờ → `ENDED`. Mỗi người nhận một `Archive` **chỉ đọc** gồm:
+- **BR-BR-4** Đủ 72 giờ → `ENDED`. Mỗi người nhận một `Archive` **chỉ đọc** (bản sao nội dung, không tham chiếu bản gốc) gồm:
   - mọi `DiaryEntry` và `Secret` **do chính mình viết** (mọi trạng thái) **mà chưa bị chính mình xóa**;
   - mọi `DiaryEntry` và `Secret` **của người kia mà mình đã lưu** (bản sao trong `SavedItem`, BR-SV-1).
 - **BR-BR-5** Mọi dữ liệu khác của cặp đôi bị **xóa**: `Event`, `StarWallet` (số dư và tổng), `StarGift`, `Status`, phần nhật ký và Bí mật không thuộc BR-BR-4.
@@ -297,7 +297,7 @@ Bảng kiểm thử bắt buộc cho tính mốc:
 - **BR-NT-5** Người dùng đánh dấu đã đọc **từng cái** hoặc **tất cả**; danh sách mới nhất trước, phân trang `limits.page-size`. Frontend hỏi lại số thông báo chưa đọc mỗi `notification.poll-interval` (không có push, §9).
 
 ### 5.9. Lưu (`SavedItem`)
-- **BR-SV-1** Lưu tạo một **bản sao** (tiêu đề nếu có, nội dung, tác giả, thời điểm viết) của trang nhật ký `PUBLISHED` hoặc Bí mật `OPENED` **của người kia**. Nội dung lúc đó đã đóng băng (BR-DI-3, BR-SC-10), nên bản sao luôn khớp bản gốc. Nhờ đó bản đã lưu vẫn còn khi bản gốc bị xóa (BR-SC-12) và khi cặp đôi `ENDED` (BR-BR-4).
+- **BR-SV-1** Lưu tạo một **bản sao** (tiêu đề nếu có, nội dung, tác giả, thời điểm viết) của trang nhật ký `PUBLISHED` hoặc Bí mật `OPENED` **của người kia**. Nội dung lúc đó đã đóng băng (BR-DI-3, BR-SC-10), nên bản sao luôn khớp bản gốc. Nhờ đó bản đã lưu vẫn còn khi bản gốc bị xóa (BR-SC-12) và khi cặp đôi `ENDED` (BR-BR-4). Tác giả lưu theo người dùng, hiển thị tên hiển thị hiện tại.
 - **BR-SV-2** Lưu / bỏ lưu được **bất cứ lúc nào** khi cặp đôi `ACTIVE` hoặc `PAUSED`, cho cả nhật ký lẫn Bí mật. Sau `ENDED` không thay đổi được nữa. Mỗi mục chỉ lưu được một lần.
 - **BR-SV-3** Bỏ lưu một mục mà bản gốc đã bị xóa thì mục đó **mất hẳn**; giao diện phải hỏi xác nhận trước.
 
@@ -392,6 +392,7 @@ Cần job chạy nền cho: hết hạn `PairRequest` (BR-PR-8), chuyển `PAUSE
 ## 8. Thứ tự cài đặt đề xuất
 
 1. Khung dự án, kết nối MySQL, cấu hình (mục 6), múi giờ.
+1a. **Mô hình dữ liệu tổng thể** (`docs/DATA-MODEL.md`): ERD và lý do thiết kế cho toàn bộ spec. Entity JPA và migration Flyway vẫn viết theo từng lát.
 1b. **Hệ thống thiết kế** (làm một lần, trước giao diện lát 2): chọn hướng thị giác từ 2–3 bản phác, font hỗ trợ đầy đủ tiếng Việt (tự host), design token, component dùng chung, khung trang, trang styleguide.
 
 Từ lát 2, mỗi lát gồm: **backend + test BR → file `http/<chức-năng>.http` để thử API → giao diện hoàn chỉnh** cho chức năng đó, chỉ ghép từ token/component của bước 1b, đủ các trạng thái rỗng / đang tải / lỗi / bị khóa khi `PAUSED`.
@@ -432,3 +433,4 @@ Ghi lại các quyết định đã chốt với người phát triển (dùng c
 | 17/11/2026 | Công nghệ | Thêm Flyway (migration SQL viết tay); Testcontainers MySQL cho test đồng thời; frontend HTML/CSS/JS tĩnh | §2 |
 | 17/11/2026 | Đếm emoji | Giữ cách đếm theo code point; emoji ghép có thể tính nhiều ký tự (không đếm theo grapheme) | §6 |
 | 17/11/2026 | Giao diện | Làm hệ thống thiết kế một lần (bước 1b); mỗi lát: API + test → file `.http` → giao diện hoàn chỉnh dùng component chung | §8 |
+| 21/11/2026 | Mô hình dữ liệu | Thêm bước 1a (`docs/DATA-MODEL.md`). `Archive` sao chép nội dung, không tham chiếu bản gốc; rút lại Bí mật thì xóa giá; `SavedItem`/`Archive` lưu tác giả theo id, hiển thị tên hiện tại; ba giới hạn theo ngày dùng chung bảng đếm `daily_quota` | §8, BR-SC-5, BR-SV-1, BR-BR-4, BR-PR-6, BR-PC-3, BR-SG-2 |
