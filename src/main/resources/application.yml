@@ -42,6 +42,10 @@ spring:
     virtual:
       enabled: true
 
+logging:
+  pattern:
+    level: "%5p [%X{traceId:-}]"   # request id from RequestIdFilter, also returned as X-Request-Id
+
 server:
   servlet:
     session:

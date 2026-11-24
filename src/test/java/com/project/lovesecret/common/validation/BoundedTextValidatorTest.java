@@ -20,16 +20,17 @@ class BoundedTextValidatorTest {
 
     record Status(@BoundedText(TextLimit.STATUS_TEXT) String text) {}
 
-    record SecretTitle(@BoundedText(value = TextLimit.SECRET_TITLE, optional = true) String title) {}
+    record SecretTitle(
+            @BoundedText(value = TextLimit.SECRET_TITLE, optional = true)
+            String title) {}
 
     private static ValidatorFactory factory;
     private static Validator validator;
 
     @BeforeAll
     static void setUp() {
-        MockEnvironment environment = new MockEnvironment()
-                .withProperty("status.max-length", "5")
-                .withProperty("limits.secret-title", "3");
+        MockEnvironment environment =
+                new MockEnvironment().withProperty("status.max-length", "5").withProperty("limits.secret-title", "3");
         var configuration = Validation.byDefaultProvider().configure();
         ConstraintValidatorFactory defaults = configuration.getDefaultConstraintValidatorFactory();
         factory = configuration
@@ -124,8 +125,6 @@ class BoundedTextValidatorTest {
 
     private static <T> Set<String> messages(T bean) {
         Set<ConstraintViolation<T>> violations = validator.validate(bean);
-        return violations.stream()
-                .map(ConstraintViolation::getMessage)
-                .collect(java.util.stream.Collectors.toSet());
+        return violations.stream().map(ConstraintViolation::getMessage).collect(java.util.stream.Collectors.toSet());
     }
 }

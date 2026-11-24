@@ -28,6 +28,9 @@
 	</scm>
 	<properties>
 		<java.version>25</java.version>
+		<archunit.version>1.5.1</archunit.version>
+		<spotless.version>3.12.0</spotless.version>
+		<palantir-java-format.version>2.103.0</palantir-java-format.version>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -116,6 +119,13 @@
 			<artifactId>testcontainers-junit-jupiter</artifactId>
 			<scope>test</scope>
 		</dependency>
+		<!-- Architecture rules from .claude/rules/java-architecture.md, checked by ArchitectureTest. -->
+		<dependency>
+			<groupId>com.tngtech.archunit</groupId>
+			<artifactId>archunit-junit5</artifactId>
+			<version>${archunit.version}</version>
+			<scope>test</scope>
+		</dependency>
 	</dependencies>
 
 	<build>
@@ -131,6 +141,29 @@
 					<!-- Mockito attaches its agent at runtime; JDK 21+ warns unless this is allowed. -->
 					<argLine>-XX:+EnableDynamicAgentLoading</argLine>
 				</configuration>
+			</plugin>
+			<!-- One code format for everyone: `./mvnw spotless:apply` formats, `./mvnw verify` checks. -->
+			<plugin>
+				<groupId>com.diffplug.spotless</groupId>
+				<artifactId>spotless-maven-plugin</artifactId>
+				<version>${spotless.version}</version>
+				<configuration>
+					<!-- Files are LF on disk (.editorconfig), whatever core.autocrlf says. -->
+					<lineEndings>UNIX</lineEndings>
+					<java>
+						<palantirJavaFormat>
+							<version>${palantir-java-format.version}</version>
+						</palantirJavaFormat>
+					</java>
+				</configuration>
+				<executions>
+					<execution>
+						<goals>
+							<goal>check</goal>
+						</goals>
+						<phase>verify</phase>
+					</execution>
+				</executions>
 			</plugin>
 		</plugins>
 	</build>

@@ -1,12 +1,20 @@
 package com.project.lovesecret.common.error;
 
+import com.project.lovesecret.common.error.ConstraintErrorMapping.ConstraintError;
+import com.project.lovesecret.common.web.RequestIdFilter;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Path;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
+import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -20,15 +28,71 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
-/** Turns every exception that reaches a controller into the SPEC §2 error body. */
+/**
+ * Turns every exception that reaches a controller into the SPEC §2 error body. SYSTEM errors keep
+ * their generic message and 5xx bodies carry only a {@code traceId}: details go to the log, never to
+ * the client ({@code .claude/rules/api-design.md}).
+ */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    /** Constraint name (lower case, without table prefix) → business error, from every module. */
+    private final Map<String, ConstraintError> constraintErrors;
+
+    public GlobalExceptionHandler(ObjectProvider<ConstraintErrorMapping> mappings) {
+        Map<String, ConstraintError> all = new HashMap<>();
+        for (ConstraintErrorMapping mapping : mappings.orderedStream().toList()) {
+            mapping.errors().forEach((name, error) -> {
+                if (error.errorCode().category() != ErrorCode.Category.CLIENT) {
+                    throw new IllegalStateException("Constraint " + name + " must map to a CLIENT error code");
+                }
+                if (all.put(name.toLowerCase(Locale.ROOT), error) != null) {
+                    throw new IllegalStateException("Constraint " + name + " is mapped twice");
+                }
+            });
+        }
+        this.constraintErrors = Map.copyOf(all);
+    }
+
     @ExceptionHandler(BusinessException.class)
     ResponseEntity<ApiError> handleBusiness(BusinessException ex) {
-        return respond(ex.errorCode(), ApiError.of(ex.errorCode(), ex.getMessage()));
+        ErrorCode code = ex.errorCode();
+        if (ex.field() != null) {
+            return respond(code, ApiError.withFields(code, ex.getMessage(), Map.of(ex.field(), ex.getMessage())));
+        }
+        return respond(code, ApiError.of(code, ex.getMessage()));
+    }
+
+    /**
+     * The database refused a write. A mapped constraint (e.g. {@code uk_users_email}) is a business
+     * error the user can fix; an unmapped UNIQUE / foreign key violation is a race we did not foresee
+     * ({@code CONFLICT}, "try again"); CHECK / NOT NULL violations are bugs (500). Never echo the
+     * constraint name or SQL to the client.
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ResponseEntity<ApiError> handleDataIntegrity(DataIntegrityViolationException ex) {
+        Optional<org.hibernate.exception.ConstraintViolationException> violation = constraintViolation(ex);
+        String name = violation
+                .map(v -> normalizeConstraintName(v.getConstraintName()))
+                .orElse(null);
+        ConstraintError mapped = name == null ? null : constraintErrors.get(name);
+        if (mapped != null) {
+            ErrorCode code = mapped.errorCode();
+            ApiError body = mapped.field() == null
+                    ? ApiError.of(code)
+                    : ApiError.withFields(code, code.message(), Map.of(mapped.field(), code.message()));
+            return respond(code, body);
+        }
+        ConstraintKind kind = violation
+                .map(org.hibernate.exception.ConstraintViolationException::getKind)
+                .orElse(ConstraintKind.OTHER);
+        if (kind == ConstraintKind.UNIQUE || kind == ConstraintKind.FOREIGN_KEY) {
+            log.warn("Unmapped {} constraint violation: {}", kind, name);
+            return respond(ErrorCode.CONFLICT, ApiError.of(ErrorCode.CONFLICT));
+        }
+        return internalError(ex);
     }
 
     /** {@code @Valid @RequestBody} failed: report every invalid field. */
@@ -94,12 +158,36 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(Exception.class)
     ResponseEntity<ApiError> handleOther(Exception ex) {
-        if (ex instanceof ErrorResponse errorResponse && errorResponse.getStatusCode().is4xxClientError()) {
-            ErrorCode code = ErrorCode.forClientStatus(errorResponse.getStatusCode().value());
+        if (ex instanceof ErrorResponse errorResponse
+                && errorResponse.getStatusCode().is4xxClientError()) {
+            ErrorCode code =
+                    ErrorCode.forClientStatus(errorResponse.getStatusCode().value());
             return ResponseEntity.status(errorResponse.getStatusCode()).body(ApiError.of(code));
         }
-        log.error("Unhandled exception", ex);
-        return respond(ErrorCode.INTERNAL_ERROR, ApiError.of(ErrorCode.INTERNAL_ERROR));
+        return internalError(ex);
+    }
+
+    private static ResponseEntity<ApiError> internalError(Exception ex) {
+        String traceId = RequestIdFilter.currentId();
+        log.error("Unhandled exception (traceId={})", traceId, ex);
+        return respond(ErrorCode.INTERNAL_ERROR, ApiError.withTraceId(ErrorCode.INTERNAL_ERROR, traceId));
+    }
+
+    private static Optional<org.hibernate.exception.ConstraintViolationException> constraintViolation(Throwable ex) {
+        for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+            if (cause instanceof org.hibernate.exception.ConstraintViolationException violation) {
+                return Optional.of(violation);
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** MySQL reports {@code users.uk_users_email}; mappings use the bare {@code uk_users_email}. */
+    static String normalizeConstraintName(String name) {
+        if (name == null) {
+            return null;
+        }
+        return name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
     }
 
     private static void addFieldErrors(Map<String, String> fields, Iterable<FieldError> errors) {
@@ -127,7 +215,7 @@ public class GlobalExceptionHandler {
 
     private static ResponseEntity<ApiError> validationError(Map<String, String> fields) {
         ErrorCode code = ErrorCode.VALIDATION_ERROR;
-        return respond(code, new ApiError(code.name(), code.message(), fields));
+        return respond(code, ApiError.withFields(code, code.message(), fields));
     }
 
     private static ResponseEntity<ApiError> respond(ErrorCode code, ApiError body) {

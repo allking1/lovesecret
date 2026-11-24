@@ -21,8 +21,7 @@ public final class Texts {
     static final String WHITESPACE =
             "\\t\\n\\u000B\\f\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF";
 
-    private static final Pattern EDGE_WHITESPACE =
-            Pattern.compile("^[" + WHITESPACE + "]+|[" + WHITESPACE + "]+$");
+    private static final Pattern EDGE_WHITESPACE = Pattern.compile("^[" + WHITESPACE + "]+|[" + WHITESPACE + "]+$");
 
     private Texts() {}
 

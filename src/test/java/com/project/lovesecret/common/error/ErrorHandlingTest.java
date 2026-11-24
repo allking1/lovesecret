@@ -9,9 +9,12 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.project.lovesecret.common.web.RequestIdFilter;
 import com.project.lovesecret.support.IntegrationTest;
 import jakarta.validation.Path;
 import java.util.Arrays;
@@ -20,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 
 /** SPEC §2: every error is an HTTP status + {"code", "message"} (+ "fields" for validation). */
 @IntegrationTest
@@ -39,7 +43,9 @@ class ErrorHandlingTest {
 
     @Test
     void invalidBody_returnsValidationErrorWithFields() throws Exception {
-        mvc.perform(post("/api/test/validate").with(user("an")).with(csrf())
+        mvc.perform(post("/api/test/validate")
+                        .with(user("an"))
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\": \"   \"}"))
                 .andExpect(status().isBadRequest())
@@ -50,7 +56,9 @@ class ErrorHandlingTest {
     @Test
     void tooLongText_reportsConfiguredLimit() throws Exception {
         String name = "a".repeat(51); // limits.display-name = 50
-        mvc.perform(post("/api/test/validate").with(user("an")).with(csrf())
+        mvc.perform(post("/api/test/validate")
+                        .with(user("an"))
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\": \"" + name + "\"}"))
                 .andExpect(status().isBadRequest())
@@ -59,7 +67,9 @@ class ErrorHandlingTest {
 
     @Test
     void methodValidation_reportsBodyFieldNamesNotParameterName() throws Exception {
-        mvc.perform(post("/api/test/validate/1").with(user("an")).with(csrf())
+        mvc.perform(post("/api/test/validate/1")
+                        .with(user("an"))
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\": \"\"}"))
                 .andExpect(status().isBadRequest())
@@ -70,7 +80,9 @@ class ErrorHandlingTest {
 
     @Test
     void methodValidation_reportsInvalidPathVariable() throws Exception {
-        mvc.perform(post("/api/test/validate/-1").with(user("an")).with(csrf())
+        mvc.perform(post("/api/test/validate/-1")
+                        .with(user("an"))
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\": \"An\"}"))
                 .andExpect(status().isBadRequest())
@@ -86,7 +98,9 @@ class ErrorHandlingTest {
 
     @Test
     void malformedJson_returnsValidationError() throws Exception {
-        mvc.perform(post("/api/test/validate").with(user("an")).with(csrf())
+        mvc.perform(post("/api/test/validate")
+                        .with(user("an"))
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{not json"))
                 .andExpect(status().isBadRequest())
@@ -98,7 +112,63 @@ class ErrorHandlingTest {
         mvc.perform(get("/api/test/unexpected-error").with(user("an")))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
-                .andExpect(jsonPath("$.message").value(not(containsString("secret internal detail"))));
+                .andExpect(jsonPath("$.message").value(ErrorCode.INTERNAL_ERROR.message()))
+                .andExpect(content().string(not(containsString("secret internal detail"))));
+    }
+
+    /** The 5xx body carries the request id found in the log, and nothing else internal. */
+    @Test
+    void serverError_hasTraceIdMatchingRequestIdHeader() throws Exception {
+        MvcResult result = mvc.perform(get("/api/test/unexpected-error").with(user("an")))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.traceId").isNotEmpty())
+                .andReturn();
+        String requestId = result.getResponse().getHeader(RequestIdFilter.HEADER);
+        assertThat(requestId).isNotBlank();
+        assertThat(result.getResponse().getContentAsString()).contains("\"traceId\":\"" + requestId + "\"");
+    }
+
+    @Test
+    void clientError_hasRequestIdHeaderButNoTraceId() throws Exception {
+        mvc.perform(get("/api/test/business-error").with(user("an")))
+                .andExpect(header().exists(RequestIdFilter.HEADER))
+                .andExpect(jsonPath("$.traceId").doesNotExist());
+    }
+
+    @Test
+    void businessExceptionOnField_reportsTheField() throws Exception {
+        mvc.perform(get("/api/test/field-error").with(user("an")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.fields.name").value(ErrorCode.VALIDATION_ERROR.message()));
+    }
+
+    /** A mapped UNIQUE violation becomes the module's business error, without naming the constraint. */
+    @Test
+    void mappedConstraintViolation_becomesBusinessErrorOnField() throws Exception {
+        mvc.perform(get("/api/test/mapped-duplicate").with(user("an")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.fields.name").exists())
+                .andExpect(content().string(not(containsString("uk_test_name"))));
+    }
+
+    @Test
+    void unmappedUniqueViolation_returnsGenericConflict() throws Exception {
+        mvc.perform(get("/api/test/unmapped-duplicate").with(user("an")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONFLICT"))
+                .andExpect(jsonPath("$.message").value(ErrorCode.CONFLICT.message()))
+                .andExpect(content().string(not(containsString("uk_test_other"))));
+    }
+
+    /** CHECK / NOT NULL violations mean a bug in our code: 500, details only in the log. */
+    @Test
+    void checkViolation_returns500() throws Exception {
+        mvc.perform(get("/api/test/check-violation").with(user("an")))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
+                .andExpect(content().string(not(containsString("ck_test_positive"))));
     }
 
     @Test
@@ -108,29 +178,48 @@ class ErrorHandlingTest {
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"));
     }
 
-    /** Framework 4xx other than 400/401/403/404/405/415 keep their real status. */
     @Test
-    void otherClientError_keepsOriginalStatus() throws Exception {
+    void frameworkConflict_returnsConflictCode() throws Exception {
         mvc.perform(get("/api/test/conflict").with(user("an")))
                 .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONFLICT"));
+    }
+
+    /** Framework 4xx without a dedicated code keep their real status. */
+    @Test
+    void otherClientError_keepsOriginalStatus() throws Exception {
+        mvc.perform(get("/api/test/gone").with(user("an")))
+                .andExpect(status().isGone())
                 .andExpect(jsonPath("$.code").value("REQUEST_REJECTED"));
+    }
+
+    @Test
+    void constraintNames_areComparedWithoutTablePrefixOrCase() {
+        assertThat(GlobalExceptionHandler.normalizeConstraintName("users.UK_users_email"))
+                .isEqualTo("uk_users_email");
+        assertThat(GlobalExceptionHandler.normalizeConstraintName("uk_users_email"))
+                .isEqualTo("uk_users_email");
+        assertThat(GlobalExceptionHandler.normalizeConstraintName(null)).isNull();
     }
 
     /** Violation paths: "create.arg0.content" → "content"; a class-level rule ends unnamed. */
     @Test
     void lastNode_usesDeepestNamedNode_andNeverReturnsNull() {
-        assertThat(GlobalExceptionHandler.lastNode(path("create", "arg0", "content"))).isEqualTo("content");
-        assertThat(GlobalExceptionHandler.lastNode(path("create", "arg0", null))).isEqualTo("arg0");
-        assertThat(GlobalExceptionHandler.lastNode(path((String) null)))
-                .isEqualTo(GlobalExceptionHandler.WHOLE_OBJECT);
+        assertThat(GlobalExceptionHandler.lastNode(path("create", "arg0", "content")))
+                .isEqualTo("content");
+        assertThat(GlobalExceptionHandler.lastNode(path("create", "arg0", null)))
+                .isEqualTo("arg0");
+        assertThat(GlobalExceptionHandler.lastNode(path((String) null))).isEqualTo(GlobalExceptionHandler.WHOLE_OBJECT);
     }
 
     private static Path path(String... names) {
-        List<Path.Node> nodes = Arrays.stream(names).map(name -> {
-            Path.Node node = mock(Path.Node.class);
-            when(node.getName()).thenReturn(name);
-            return node;
-        }).toList();
+        List<Path.Node> nodes = Arrays.stream(names)
+                .map(name -> {
+                    Path.Node node = mock(Path.Node.class);
+                    when(node.getName()).thenReturn(name);
+                    return node;
+                })
+                .toList();
         Path path = mock(Path.class);
         when(path.iterator()).thenAnswer(invocation -> nodes.iterator());
         return path;

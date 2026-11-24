@@ -9,6 +9,8 @@ public class ResetClockExtension implements BeforeEachCallback {
 
     @Override
     public void beforeEach(ExtensionContext context) {
-        SpringExtension.getApplicationContext(context).getBean(MutableClock.class).reset();
+        SpringExtension.getApplicationContext(context)
+                .getBean(MutableClock.class)
+                .reset();
     }
 }

@@ -6,6 +6,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -37,13 +38,16 @@ class SecurityConfigTest {
 
     @Test
     void anonymousApiCall_doesNotCreateASession() throws Exception {
-        MvcResult result = mvc.perform(get("/api/anything")).andExpect(status().isUnauthorized()).andReturn();
+        MvcResult result = mvc.perform(get("/api/anything"))
+                .andExpect(status().isUnauthorized())
+                .andReturn();
         assertThat(result.getRequest().getSession(false)).isNull();
     }
 
     @Test
     void writeWithoutCsrfToken_returns403Json() throws Exception {
-        mvc.perform(post("/api/test/validate").with(user("an"))
+        mvc.perform(post("/api/test/validate")
+                        .with(user("an"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\": \"An\"}"))
                 .andExpect(status().isForbidden())
@@ -65,15 +69,19 @@ class SecurityConfigTest {
      */
     @Test
     void rejectedWrite_carriesFreshCookie_whichIsThenAcceptedInHeader() throws Exception {
-        Cookie csrfCookie = mvc.perform(post("/api/test/validate").with(user("an"))
+        Cookie csrfCookie = mvc.perform(post("/api/test/validate")
+                        .with(user("an"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\": \"An\"}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("CSRF_INVALID"))
-                .andReturn().getResponse().getCookie(SecurityConfig.CSRF_COOKIE);
+                .andReturn()
+                .getResponse()
+                .getCookie(SecurityConfig.CSRF_COOKIE);
         assertThat(csrfCookie).isNotNull();
 
-        mvc.perform(post("/api/test/validate").with(user("an"))
+        mvc.perform(post("/api/test/validate")
+                        .with(user("an"))
                         .cookie(csrfCookie)
                         .header(SecurityConfig.CSRF_HEADER, csrfCookie.getValue())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -84,7 +92,8 @@ class SecurityConfigTest {
 
     @Test
     void headerNotMatchingCookie_isRejected() throws Exception {
-        mvc.perform(post("/api/test/validate").with(user("an"))
+        mvc.perform(post("/api/test/validate")
+                        .with(user("an"))
                         .cookie(new Cookie(SecurityConfig.CSRF_COOKIE, "token-a"))
                         .header(SecurityConfig.CSRF_HEADER, "token-b")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -100,7 +109,8 @@ class SecurityConfigTest {
 
     @Test
     void realCsrfHelper_replacesAnExistingCsrfCookie() throws Exception {
-        mvc.perform(post("/api/test/validate").with(user("an"))
+        mvc.perform(post("/api/test/validate")
+                        .with(user("an"))
                         .cookie(new Cookie(SecurityConfig.CSRF_COOKIE, "stale-token"))
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -131,10 +141,29 @@ class SecurityConfigTest {
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 
+    /** Defence in depth against XSS: only scripts served by this app may run (rules/frontend.md). */
+    @Test
+    void securityHeaders_arePresentOnPages() throws Exception {
+        mvc.perform(get("/index.html"))
+                .andExpect(header().string("Content-Security-Policy", SecurityConfig.CONTENT_SECURITY_POLICY))
+                .andExpect(header().string("Referrer-Policy", "same-origin"))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("X-Frame-Options", "DENY"));
+    }
+
+    @Test
+    void contentSecurityPolicy_forbidsInlineScripts() {
+        assertThat(SecurityConfig.CONTENT_SECURITY_POLICY.split(";\\s*"))
+                .contains("script-src 'self'")
+                .noneMatch(directive -> directive.startsWith("script-src") && directive.contains("unsafe"));
+    }
+
     @Test
     void sessionCookieAndEntityValidationSettings() {
-        assertThat(environment.getProperty("server.servlet.session.cookie.name")).isEqualTo("LOVESECRET_SESSION");
-        assertThat(environment.getProperty("server.servlet.session.cookie.http-only")).isEqualTo("true");
+        assertThat(environment.getProperty("server.servlet.session.cookie.name"))
+                .isEqualTo("LOVESECRET_SESSION");
+        assertThat(environment.getProperty("server.servlet.session.cookie.http-only"))
+                .isEqualTo("true");
         assertThat(environment.getProperty("spring.jpa.properties.jakarta.persistence.validation.mode"))
                 .isEqualTo("none");
     }

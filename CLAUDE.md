@@ -17,10 +17,12 @@ Web app riêng tư cho cặp đôi (đồ án Project 1, HCMUS, làm một mình
 ## Lệnh
 - Chạy app: `./mvnw spring-boot:run -Dspring-boot.run.profiles=dev` — chỉ cần Docker đang chạy: Spring Boot tự bật MySQL 8.4 từ `compose.yaml` (container `lovesecret-mysql-1`, giữ lại sau khi tắt app). App ở `http://localhost:8080`.
 - Toàn bộ test: `./mvnw test` — một lớp test: `./mvnw test -Dtest=TenLopTest` (cần Docker; test tự bật MySQL qua Testcontainers).
+- Format code: `./mvnw spotless:apply` (Palantir Java Format). Kiểm tra đầy đủ trước khi báo xong: `./mvnw verify` (test + `spotless:check`).
 - Biến môi trường `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` chỉ cần khi chạy **không** có Docker Compose; `MAIL_USERNAME`, `MAIL_PASSWORD` chỉ cần khi gửi email thật (profile `dev` ghi email ra log).
 
 ## Kiến trúc & quy ước
-- Package gốc `com.project.lovesecret`, chia theo chức năng: `com.project.lovesecret.{auth, pairing, event, diary, status, star, secret, saved, breakup, notification, common}`; trong mỗi package chia `controller / service / repository / entity / dto`.
+- Package gốc `com.project.lovesecret`, chia theo chức năng: `com.project.lovesecret.{auth, pairing, event, diary, status, star, secret, saved, breakup, notification, common}`; trong mỗi package chia `api / controller / service / repository / entity / dto` (`auth` có thêm `security`).
+  - **Module chỉ gọi nhau qua `<module>.api`** (interface + lớp cài đặt package-private chỉ chuyển lời gọi sang service; không trả entity). Chi tiết: `.claude/rules/java-architecture.md`.
   - `pairing` chứa cả `PairRequest` lẫn `Couple`.
   - `saved` chứa `SavedItem`, dùng chung cho nhật ký, Bí mật và `Archive`, nên không đặt trong package nào của ba chức năng đó.
   - `breakup` chứa chia tay, khôi phục, job `ENDED` và `Archive`.
@@ -36,7 +38,7 @@ Web app riêng tư cho cặp đôi (đồ án Project 1, HCMUS, làm một mình
 
 ## Nguyên tắc mở rộng
 Luật ở SPEC còn có thể đổi khi làm tới từng chức năng, nên giữ mỗi loại quyết định ở **một chỗ**:
-- Kiểm tra "người gọi thuộc cặp đôi nào, cặp đôi đang `ACTIVE` hay `PAUSED`, thao tác đọc hay ghi" nằm trong một service dùng chung (`CoupleAccessService` ở `pairing`). Đổi luật `PAUSED` chỉ sửa ở đó.
+- Kiểm tra "người gọi thuộc cặp đôi nào, cặp đôi đang `ACTIVE` hay `PAUSED`, thao tác đọc hay ghi" nằm trong một service dùng chung (`CoupleAccessService` ở `pairing`, công bố cho module khác qua `pairing.api`). Đổi luật `PAUSED` chỉ sửa ở đó.
 - Trạng thái phụ thuộc thời gian (hết hạn lời mời, hết `PAUSED`, 5 phút nhật ký, 24h Status) tính bằng một hàm từ dấu thời gian + `Clock`; job nền chỉ chốt trạng thái, không phải nơi quyết định (SPEC §7.3).
 - `ErrorCode` là một enum tập trung (mã + HTTP status + message tiếng Việt).
 - `Notification` lưu `type` (enum) + nội dung chữ; thêm loại thông báo mới không cần đổi bảng.
@@ -46,6 +48,7 @@ Luật ở SPEC còn có thể đổi khi làm tới từng chức năng, nên g
 - Khi quyết định một điểm mơ hồ với người phát triển: cập nhật luật ở SPEC §5 và thêm một dòng vào **Nhật ký quyết định** (SPEC §10).
 
 ## Cách làm việc
+- Luật code chi tiết ở `.claude/rules/` (kiến trúc, REST API, style, CSDL, test, frontend), được `ArchitectureTest`, `FrontendSafetyTest` và Spotless kiểm tra tự động.
 - Làm theo từng lát dọc ở SPEC §8; mỗi lát một phiên làm việc.
 - Lát nào cũng: lập kế hoạch trước → viết test cho các `BR-…` liên quan (tên test ghi mã BR) → cài đặt → chạy test và **dán kết quả test** trước khi báo xong.
 - Test tích hợp gắn `@IntegrationTest` (`src/test/java/.../support/`): MySQL thật + `MutableClock` (tua thời gian) + MockMvc, mọi lớp dùng chung một context/container — đừng thêm cấu hình riêng cho từng lớp test. Gửi CSRF trong test bằng `RealCsrf.csrf()`, **không** dùng `SecurityMockMvcRequestPostProcessors.csrf()` (nó thay repository CSRF trong filter dùng chung, làm hỏng các test sau).

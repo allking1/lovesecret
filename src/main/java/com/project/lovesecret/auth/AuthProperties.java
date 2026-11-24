@@ -9,4 +9,5 @@ import org.springframework.validation.annotation.Validated;
 /** Login lockout settings (SPEC BR-AC-5). */
 @Validated
 @ConfigurationProperties(prefix = "auth")
-public record AuthProperties(@Positive int maxFailedLogins, @NotNull Duration lockoutDuration) {}
+public record AuthProperties(
+        @Positive int maxFailedLogins, @NotNull Duration lockoutDuration) {}

@@ -19,7 +19,8 @@ class TextLimitsVerifierTest {
 
     @Test
     void allLimitsPresent_passes() {
-        assertThatCode(() -> new TextLimitsVerifier(allLimits()).afterPropertiesSet()).doesNotThrowAnyException();
+        assertThatCode(() -> new TextLimitsVerifier(allLimits()).afterPropertiesSet())
+                .doesNotThrowAnyException();
     }
 
     @Test

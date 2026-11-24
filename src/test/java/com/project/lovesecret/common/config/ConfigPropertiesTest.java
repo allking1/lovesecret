@@ -25,17 +25,38 @@ import org.springframework.core.env.Environment;
 @IntegrationTest
 class ConfigPropertiesTest {
 
-    @Autowired AppProperties app;
-    @Autowired AuthProperties auth;
-    @Autowired PairProperties pair;
-    @Autowired StarProperties star;
-    @Autowired DiaryProperties diary;
-    @Autowired StatusProperties status;
-    @Autowired EventProperties event;
-    @Autowired BreakupProperties breakup;
-    @Autowired NotificationProperties notification;
-    @Autowired LimitsProperties limits;
-    @Autowired Environment environment;
+    @Autowired
+    AppProperties app;
+
+    @Autowired
+    AuthProperties auth;
+
+    @Autowired
+    PairProperties pair;
+
+    @Autowired
+    StarProperties star;
+
+    @Autowired
+    DiaryProperties diary;
+
+    @Autowired
+    StatusProperties status;
+
+    @Autowired
+    EventProperties event;
+
+    @Autowired
+    BreakupProperties breakup;
+
+    @Autowired
+    NotificationProperties notification;
+
+    @Autowired
+    LimitsProperties limits;
+
+    @Autowired
+    Environment environment;
 
     @Test
     void businessValuesMatchSpecSection6() {
