@@ -8,7 +8,7 @@
 
 import { api, ApiError } from './api.js';
 
-const LOGIN_PAGE = '/login.html';
+const LOGIN_PAGE = '/auth/login.html';
 
 /**
  * The signed-in user, or null. An expired session with a remember-me cookie is signed in again by
@@ -53,7 +53,7 @@ export function redirectIfSignedOut(error) {
 
 /**
  * The `next` parameter, only if it is a path on this site; otherwise null (no open redirect).
- * Accepts "/account.html?x=1"; rejects "https://…", "//evil.com", "/\evil.com" and anything with
+ * Accepts "/auth/account.html?x=1"; rejects "https://…", "//evil.com", "/\evil.com" and anything with
  * whitespace or control characters (browsers drop tabs/newlines, so "/\t/evil.com" would become
  * "//evil.com").
  * @param {string | null | undefined} value

@@ -15,10 +15,10 @@ import { el, icon } from './dom.js';
 
 export const NAV_ITEMS = [
   { key: 'home', label: 'Trang chủ', href: '/', icon: 'i-home' },
-  { key: 'diary', label: 'Nhật ký', href: '/diary.html', icon: 'i-diary' },
-  { key: 'events', label: 'Sự kiện', href: '/events.html', icon: 'i-calendar' },
-  { key: 'secret', label: 'Secret', href: '/secret.html', icon: 'i-envelope' },
-  { key: 'saved', label: 'Đã lưu', href: '/saved.html', icon: 'i-bookmark' },
+  { key: 'diary', label: 'Nhật ký', href: '/diary/diary.html', icon: 'i-diary' },
+  { key: 'events', label: 'Sự kiện', href: '/event/events.html', icon: 'i-calendar' },
+  { key: 'secret', label: 'Secret', href: '/secret/secret.html', icon: 'i-envelope' },
+  { key: 'saved', label: 'Đã lưu', href: '/saved/saved.html', icon: 'i-bookmark' },
 ];
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -44,11 +44,11 @@ export function mountShell({ variant = 'app', active, user, nav = true, bell: sh
     bell = showBell
       ? el(
           'a',
-          { class: 'btn btn--icon bell', href: '/notifications.html', 'aria-label': 'Thông báo' },
+          { class: 'btn btn--icon bell', href: '/notification/notifications.html', 'aria-label': 'Thông báo' },
           icon('i-bell', { size: 'lg' }),
         )
       : null;
-    account = el('a', { class: 'avatar', href: '/account.html', 'aria-label': 'Tài khoản' });
+    account = el('a', { class: 'avatar', href: '/auth/account.html', 'aria-label': 'Tài khoản' });
     if (nav) header.append(navigation(active));
     header.append(el('div', { class: 'header-actions' }, bell, account));
   }

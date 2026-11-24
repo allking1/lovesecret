@@ -1,4 +1,4 @@
-// Login page (login.html), SPEC BR-AC-1 / BR-AC-5 / BR-AC-6. Wrong email/password and the lockout
+// Login page (auth/login.html), SPEC BR-AC-1 / BR-AC-5 / BR-AC-6. Wrong email/password and the lockout
 // are one shared message from the server, shown in the banner; empty fields go next to the field.
 // Afterwards: back to `next` (only a path on this site, see safeNext) or the home page.
 

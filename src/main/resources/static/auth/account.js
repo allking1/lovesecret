@@ -1,4 +1,4 @@
-// Account page (account.html), SPEC BR-AC-3 / BR-AC-4: change display name, change password, log out.
+// Account page (auth/account.html), SPEC BR-AC-3 / BR-AC-4: change display name, change password, log out.
 
 import { mountShell } from '/js/shell.js';
 import { api } from '/js/api.js';

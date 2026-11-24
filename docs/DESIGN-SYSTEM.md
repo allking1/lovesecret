@@ -28,7 +28,7 @@ Hướng này được người phát triển chốt ngày 21/11/2026, sau 3 vò
   <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/components.css">
-  <script type="module" src="/js/pages/diary.js"></script>
+  <script type="module" src="/diary/diary.js"></script>
 </head>
 <body>
 <main id="main" class="sheet sheet--branch">
@@ -40,12 +40,13 @@ Hướng này được người phát triển chốt ngày 21/11/2026, sau 3 vò
 ```
 
 ```js
-// js/pages/diary.js
+// diary/diary.js
 import { mountShell } from '/js/shell.js';
 const shell = mountShell({ variant: 'app', active: 'diary', user: { displayName: me.displayName } });
 ```
 
-- Trang đặt phẳng ở thư mục gốc `static/`, vì `SecurityConfig` chỉ mở `/*.html`, `/css/**`, `/js/**`, `/fonts/**`, `/img/**`.
+- Mỗi trang nằm trong thư mục của module backend tương ứng, JS của trang đặt ngay cạnh: `static/auth/login.html` + `static/auth/login.js`, `static/pairing/pair.html` + `pair.js`, `static/diary/diary.html` + `diary.js`… Chỉ `index.html` (JS ở `js/pages/home.js`) và `styleguide.html` ở gốc. CSS, ảnh, font và module JS dùng chung giữ ở `css/`, `img/`, `fonts/`, `js/`; JS của trang import chúng bằng đường dẫn tuyệt đối (`/js/api.js`).
+- `SecurityConfig` chỉ mở `/*.html`, `/*/*.html`, `/*/*.js` (đúng một cấp thư mục), `/css/**`, `/js/**`, `/fonts/**`, `/img/**`; thư mục sâu hơn bị chặn.
 - Trang đăng nhập và đăng ký dùng `variant: 'auth'`: chỉ có logo, không có thanh điều hướng.
 - `index.html` vừa là trang chào (chưa đăng nhập) vừa là trang chủ (đã đăng nhập); `js/pages/home.js` hiện một trong hai.
 - Chưa ghép đôi thì `mountShell({ …, nav: false, bell: false })`: chưa hiện điều hướng tới các trang cần cặp đôi, chưa hiện chuông (trang thông báo đến ở lát 9).
@@ -139,7 +140,7 @@ Quy ước tên: `.khoi`, `.khoi__phan`, `.khoi--bien-the`. HTML mẫu của t�
 | `dialog.js` | `confirmDialog({title, message, confirmLabel, danger, confirmIcon})` trả về `Promise<boolean>` |
 | `toast.js` | `toast(message, {type: 'success'|'error'})` |
 | `shell.js` | `mountShell({variant, active, user, nav, bell})` trả về `{setUnread, setUser}`; `NAV_ITEMS` |
-| `session.js` | `getCurrentUser()` (401 → `null`), `requireUser()` (chưa đăng nhập → `/login.html?next=…`), `redirectIfSignedOut(error)` cho 401 giữa chừng, `safeNext(value)` (chỉ nhận đường dẫn nội bộ) |
+| `session.js` | `getCurrentUser()` (401 → `null`), `requireUser()` (chưa đăng nhập → `/auth/login.html?next=…`), `redirectIfSignedOut(error)` cho 401 giữa chừng, `safeNext(value)` (chỉ nhận đường dẫn nội bộ) |
 
 - **Dữ liệu người dùng chỉ vào trang bằng `textContent`** (qua `el()`). Không dùng `innerHTML`, không đưa dữ liệu người dùng vào `href`/`src`.
 - **Định dạng chỉ để hiển thị:** mọi trạng thái phụ thuộc thời gian vẫn do server quyết định (SPEC §7.3).

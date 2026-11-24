@@ -1,4 +1,4 @@
-// Sign-up page (register.html), SPEC BR-AC-1. A new account is signed in at once; errors from the
+// Sign-up page (auth/register.html), SPEC BR-AC-1. A new account is signed in at once; errors from the
 // server go next to their field (EMAIL_TAKEN included), anything else in the banner.
 
 import { mountShell } from '/js/shell.js';

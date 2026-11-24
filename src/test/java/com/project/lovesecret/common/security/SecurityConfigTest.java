@@ -122,12 +122,13 @@ class SecurityConfigTest {
     void staticFrontend_isPublic() throws Exception {
         mvc.perform(get("/index.html")).andExpect(status().isOk());
         mvc.perform(get("/styleguide.html")).andExpect(status().isOk());
-        mvc.perform(get("/login.html")).andExpect(status().isOk());
-        mvc.perform(get("/register.html")).andExpect(status().isOk());
-        mvc.perform(get("/account.html")).andExpect(status().isOk());
+        mvc.perform(get("/auth/login.html")).andExpect(status().isOk());
+        mvc.perform(get("/auth/register.html")).andExpect(status().isOk());
+        mvc.perform(get("/auth/account.html")).andExpect(status().isOk());
+        mvc.perform(get("/auth/login.js")).andExpect(status().isOk());
         mvc.perform(get("/js/api.js")).andExpect(status().isOk());
         mvc.perform(get("/js/session.js")).andExpect(status().isOk());
-        mvc.perform(get("/js/pages/login.js")).andExpect(status().isOk());
+        mvc.perform(get("/js/pages/home.js")).andExpect(status().isOk());
         mvc.perform(get("/js/shell.js")).andExpect(status().isOk());
         mvc.perform(get("/css/tokens.css")).andExpect(status().isOk());
         mvc.perform(get("/css/components.css")).andExpect(status().isOk());
@@ -144,6 +145,23 @@ class SecurityConfigTest {
         mvc.perform(get("/admin/export").with(user("an")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    /** Module pages are opened one folder deep only, and never for /api paths. */
+    @Test
+    void staticPagePatterns_doNotReachDeeperPathsOrTheApi() throws Exception {
+        mvc.perform(get("/a/b/c.html"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        mvc.perform(get("/a/b/c.js"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        mvc.perform(get("/api/users.js"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        mvc.perform(get("/api/users.html"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
     }
 
     /** Defence in depth against XSS: only scripts served by this app may run (rules/frontend.md). */

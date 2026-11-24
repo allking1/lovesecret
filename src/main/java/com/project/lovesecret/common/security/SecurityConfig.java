@@ -64,9 +64,13 @@ public class SecurityConfig {
             + "style-src-attr 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; "
             + "form-action 'self'; frame-ancestors 'none'";
 
-    /** Static files of the frontend (see src/main/resources/static). */
+    /**
+     * Static files of the frontend (see src/main/resources/static). Pages live at the root or one
+     * folder per module ({@code /auth/login.html} with its {@code /auth/login.js}); deeper paths stay
+     * denied.
+     */
     private static final String[] STATIC_RESOURCES = {
-        "/", "/*.html", "/css/**", "/js/**", "/fonts/**", "/img/**", "/favicon.ico", "/error"
+        "/", "/*.html", "/*/*.html", "/*/*.js", "/css/**", "/js/**", "/fonts/**", "/img/**", "/favicon.ico", "/error"
     };
 
     /** Endpoints callable without a session: register and login (SPEC 5.1). */
@@ -84,12 +88,13 @@ public class SecurityConfig {
         // whatever the original method was; otherwise a 500 would turn into 401/403.
         http.authorizeHttpRequests(auth -> auth.dispatcherTypeMatchers(DispatcherType.ERROR)
                         .permitAll()
-                        .requestMatchers(HttpMethod.GET, STATIC_RESOURCES)
-                        .permitAll()
                         .requestMatchers(HttpMethod.POST, PUBLIC_POST_ENDPOINTS)
                         .permitAll()
+                        // Before the static patterns, so "/*/*.js" can never open an /api path.
                         .requestMatchers("/api/**")
                         .authenticated()
+                        .requestMatchers(HttpMethod.GET, STATIC_RESOURCES)
+                        .permitAll()
                         .anyRequest()
                         .denyAll())
                 .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokenRepository))
