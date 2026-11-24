@@ -2,6 +2,7 @@ package com.project.lovesecret.common.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.project.lovesecret.auth.PairCodeProperties;
 import com.project.lovesecret.pairing.PairProperties;
 import com.project.lovesecret.star.StarProperties;
 import org.junit.jupiter.api.Test;
@@ -15,7 +16,12 @@ import org.springframework.context.annotation.Configuration;
 class ConfigValidationTest {
 
     @Configuration(proxyBeanMethods = false)
-    @EnableConfigurationProperties({StarProperties.class, PairProperties.class, LimitsProperties.class})
+    @EnableConfigurationProperties({
+        StarProperties.class,
+        PairProperties.class,
+        PairCodeProperties.class,
+        LimitsProperties.class
+    })
     static class PropertiesConfig {}
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
@@ -27,6 +33,7 @@ class ConfigValidationTest {
                     "pair.request.ttl=72h",
                     "pair.request.daily-limit=10",
                     "pair.request.resend-cooldown=24h",
+                    "pair.request.expiry-check-interval=10m",
                     "limits.email=254",
                     "limits.password.min=8",
                     "limits.password.max=64",

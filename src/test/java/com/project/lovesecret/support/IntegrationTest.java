@@ -18,7 +18,7 @@ import org.springframework.context.annotation.Import;
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-@SpringBootTest
+@SpringBootTest(properties = "app.scheduling.enabled=false") // jobs are called directly, never by a timer
 @AutoConfigureMockMvc
 @Import({TestcontainersConfiguration.class, MutableClockConfiguration.class})
 @ExtendWith({ResetClockExtension.class, CleanDatabaseExtension.class})

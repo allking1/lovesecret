@@ -34,6 +34,11 @@ public final class Concurrently {
         return run(tasks);
     }
 
+    /** Runs every task of the list once, all started together; results in task order. */
+    public static <T> List<T> runAll(List<Callable<T>> tasks) throws Exception {
+        return run(tasks);
+    }
+
     private static <T> List<T> run(List<Callable<T>> tasks) throws Exception {
         CountDownLatch ready = new CountDownLatch(tasks.size());
         CountDownLatch start = new CountDownLatch(1);

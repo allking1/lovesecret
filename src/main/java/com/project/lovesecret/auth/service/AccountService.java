@@ -19,6 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AccountService {
 
+    static final String NOTHING_TO_UPDATE = "Cần gửi ít nhất một thông tin để cập nhật.";
+
     private final UserRepository users;
     private final RememberMeTokenRepository rememberMeTokens;
     private final PasswordHasher passwordHasher;
@@ -43,11 +45,23 @@ public class AccountService {
         return UserResponse.from(load(userId));
     }
 
-    /** Locks the row first: committing the entity rewrites every column, including the lockout counter. */
+    /**
+     * Partial update: display name (BR-AC-4) and/or the "receive pair requests" switch (BR-PR-13);
+     * {@code null} leaves a field unchanged. Locks the row first: committing the entity rewrites every
+     * column, including the lockout counter and the pair code.
+     */
     @Transactional
-    public UserResponse changeDisplayName(long userId, String displayName) {
+    public UserResponse updateProfile(long userId, String displayName, Boolean acceptPairRequests) {
+        if (displayName == null && acceptPairRequests == null) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR, NOTHING_TO_UPDATE);
+        }
         User user = users.findByIdForUpdate(userId).orElseThrow(AccountService::notFound);
-        user.changeDisplayName(Texts.normalize(displayName));
+        if (displayName != null) {
+            user.changeDisplayName(Texts.normalize(displayName));
+        }
+        if (acceptPairRequests != null) {
+            user.allowPairRequests(acceptPairRequests);
+        }
         return UserResponse.from(user);
     }
 

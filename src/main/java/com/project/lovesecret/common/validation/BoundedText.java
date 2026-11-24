@@ -26,6 +26,12 @@ public @interface BoundedText {
     /** When {@code true}, {@code null} or blank is accepted (e.g. the optional Secret title). */
     boolean optional() default false;
 
+    /**
+     * When {@code true}, {@code null} is accepted but a blank value is not: for {@code PATCH} bodies,
+     * where a missing field means "leave unchanged" and an empty one is still a mistake.
+     */
+    boolean omittable() default false;
+
     String message() default "Nội dung không hợp lệ.";
 
     Class<?>[] groups() default {};

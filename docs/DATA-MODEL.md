@@ -230,6 +230,8 @@ erDiagram
 - Đổi mã (BR-PC-2) chỉ ghi đè `pair_code`, không lưu lịch sử. Mã mới trùng (cực hiếm) thì bị UNIQUE chặn → sinh lại.
 - **Mọi transaction ghi vào dòng `users` lấy khóa dòng (`SELECT … FOR UPDATE`) làm lệnh đọc đầu tiên** (đăng nhập, đổi tên, đổi mật khẩu; lát 3: đổi mã, ghép đôi). Lý do: Hibernate ghi lại **mọi cột** của entity khi commit, nên "đổi tên" và "đếm lần sai" chạy song song sẽ xóa mất thay đổi của nhau dù sửa hai cột khác nhau. Chi tiết các tình huống đồng thời của tài khoản: §3.16.
 - Khóa đăng nhập trả `LOGIN_LOCKED` (đã chốt 24/11/2026), nên không cần bảng đếm lần sai theo email.
+- **`auth.api.UserApi` là đường duy nhất `pairing` chạm vào `users`** (lát 3): tra chủ mã, khóa hai dòng, gán `current_couple_id`, lấy tên hiển thị. Hai method khóa/ghi có `@Transactional(propagation = MANDATORY)`: khóa dòng chỉ có nghĩa khi được giữ tới lúc transaction ghép đôi commit, nên gọi ngoài transaction là lỗi ngay. Method khóa trả **projection** (đọc bằng native `SELECT … FOR UPDATE`), không trả entity: entity `User` đã nằm trong persistence context sẽ không được làm mới khi bị khóa, còn projection luôn mang giá trị vừa đọc dưới khóa.
+- `current_couple_id` chỉ được ghi bằng câu UPDATE có điều kiện (entity khai báo cột này `insertable = false, updatable = false`), nên không lần lưu entity nào ghi đè được giá trị cũ lên nó.
 
 ### 3.2. `pair_request` (`pairing`, lát 3)
 
@@ -242,8 +244,9 @@ erDiagram
 | `resolved_at` | DATETIME(6) | Thời điểm rời `PENDING`. CHECK `(status = 'PENDING') = (resolved_at IS NULL)` |
 
 Index:
-- `(sender_id, status)`: kiểm tra BR-PR-2.
-- `(receiver_id, status)`: kiểm tra BR-PR-3 và danh sách lời mời đến.
+- `(sender_id)`, `(receiver_id)`: **chỉ để làm index của hai khóa ngoại**, khai báo trước các index khác để InnoDB chọn chúng. Lý do (phát hiện bằng test đồng thời ở lát 3): InnoDB kiểm tra lại khóa ngoại, tức lấy khóa đọc trên dòng `users`, mỗi khi một `UPDATE` đổi bất kỳ cột nào của index đang đỡ khóa ngoại đó. Nếu index đỡ khóa ngoại là `(sender_id, status, …)` thì mọi lần đổi `status` sẽ ngầm khóa dòng `users` *sau* dòng `pair_request`, ngược thứ tự của "đồng ý" (khóa `users` trước) → đồng ý ↔ hủy / từ chối / hết hạn bị deadlock.
+- `(sender_id, status, created_at, id)`: kiểm tra BR-PR-2 và danh sách lời mời đi (phân trang con trỏ đọc thẳng index).
+- `(receiver_id, status, created_at, id)`: kiểm tra BR-PR-3 và danh sách lời mời đến.
 - `(sender_id, receiver_id, status, resolved_at)`: thời gian chờ sau khi bị từ chối (BR-PR-12).
 - `(status, created_at)`: job hết hạn.
 
@@ -403,6 +406,7 @@ Index:
 - Đếm sao bằng bảng riêng chứ không `SUM(star_gift.amount)`, vì hai transaction cùng tính SUM sẽ cùng thấy "còn đủ" (đọc snapshot). Số sao còn tặng hôm nay = `limit − used` (BR-SG-7).
 - **Bẫy rollback (BR-PR-6):** lần gửi lời mời **thất bại** vẫn phải được đếm. Nếu tăng bộ đếm trong cùng transaction với nghiệp vụ, exception của BR-PR-4 sẽ rollback luôn phần đã đếm, và kẻ dò mã được dò vô hạn. Vì vậy bước tiêu quota của `PAIR_REQUEST` chạy trong **transaction riêng, trước** transaction gửi lời mời. Ngược lại, `PAIR_CODE_CHANGE` và `STAR_GIFT` chỉ đếm khi thành công, nên nằm chung transaction để rollback cùng nhau.
 - Dòng của những ngày đã qua không còn dùng tới. Có thể dọn định kỳ, nhưng không bắt buộc.
+- **Cài đặt (lát 3):** `common.quota.DailyQuota`, hai câu lệnh viết bằng `JdbcClient`, không có entity. Lớp này **không** `@Transactional`: nó tham gia transaction của nơi gọi, nên nơi gọi quyết định đếm chung (đổi mã, tặng sao) hay riêng transaction (gửi lời mời).
 
 ### 3.11. `secret` (`secret`, lát 8)
 

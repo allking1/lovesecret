@@ -17,6 +17,7 @@ public class BoundedTextValidator implements ConstraintValidator<BoundedText, St
     private final Environment environment;
     private TextLimit limit;
     private boolean optional;
+    private boolean omittable;
 
     public BoundedTextValidator(Environment environment) {
         this.environment = environment;
@@ -26,10 +27,14 @@ public class BoundedTextValidator implements ConstraintValidator<BoundedText, St
     public void initialize(BoundedText annotation) {
         this.limit = annotation.value();
         this.optional = annotation.optional();
+        this.omittable = annotation.omittable();
     }
 
     @Override
     public boolean isValid(String value, ConstraintValidatorContext context) {
+        if (value == null && omittable) {
+            return true;
+        }
         int length = Texts.length(value); // normalizes once; 0 means null or whitespace only
         if (length == 0) {
             return optional || reject(context, "Không được để trống.");

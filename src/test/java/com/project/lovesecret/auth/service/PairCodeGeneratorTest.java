@@ -2,6 +2,7 @@ package com.project.lovesecret.auth.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.project.lovesecret.common.validation.PairCodeFormat;
 import java.util.HashSet;
 import java.util.Random;
 import java.util.Set;
@@ -15,8 +16,8 @@ class PairCodeGeneratorTest {
 
     @Test
     void BR_AC_2_alphabetHas31SymbolsWithoutConfusableOnes() {
-        assertThat(PairCodeGenerator.ALPHABET).hasSize(31).doesNotContain("0", "O", "1", "I", "L");
-        assertThat(PairCodeGenerator.ALPHABET.chars().distinct().count()).isEqualTo(31);
+        assertThat(PairCodeFormat.ALPHABET).hasSize(31).doesNotContain("0", "O", "1", "I", "L");
+        assertThat(PairCodeFormat.ALPHABET.chars().distinct().count()).isEqualTo(31);
     }
 
     @Test

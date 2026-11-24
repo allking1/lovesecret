@@ -24,6 +24,10 @@ class BoundedTextValidatorTest {
             @BoundedText(value = TextLimit.SECRET_TITLE, optional = true)
             String title) {}
 
+    record PatchName(
+            @BoundedText(value = TextLimit.STATUS_TEXT, omittable = true)
+            String name) {}
+
     private static ValidatorFactory factory;
     private static Validator validator;
 
@@ -52,6 +56,14 @@ class BoundedTextValidatorTest {
     @AfterAll
     static void tearDown() {
         factory.close();
+    }
+
+    /** PATCH: a field that was not sent is fine; a field sent blank is still a mistake. */
+    @Test
+    void omittable_acceptsNullButNotBlank() {
+        assertThat(validator.validate(new PatchName(null))).isEmpty();
+        assertThat(messages(new PatchName(" "))).containsExactly("Không được để trống.");
+        assertThat(messages(new PatchName("toolong"))).containsExactly("Tối đa 5 ký tự.");
     }
 
     @Test

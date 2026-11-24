@@ -37,6 +37,10 @@ public class User {
     @Column(name = "pair_code", nullable = false, length = 8, columnDefinition = "char(8)")
     private String pairCode;
 
+    /** BR-PR-13: "receive pair requests" switch, on for new accounts. */
+    @Column(name = "accept_pair_requests", nullable = false)
+    private boolean acceptPairRequests;
+
     @Column(name = "failed_login_count", nullable = false)
     private int failedLoginCount;
 
@@ -45,6 +49,13 @@ public class User {
 
     @Column(name = "credentials_version", nullable = false)
     private int credentialsVersion;
+
+    /**
+     * Read-only here: written only by the conditional {@code UPDATE … AND current_couple_id IS NULL}
+     * of the pairing slice, so saving this entity can never write back a stale value (DATA-MODEL §3.1).
+     */
+    @Column(name = "current_couple_id", insertable = false, updatable = false)
+    private Long currentCoupleId;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -58,6 +69,7 @@ public class User {
         this.passwordHash = passwordHash;
         this.displayName = displayName;
         this.pairCode = pairCode;
+        this.acceptPairRequests = true;
         this.createdAt = createdAt;
     }
 
@@ -106,6 +118,16 @@ public class User {
         this.credentialsVersion++;
     }
 
+    /** BR-PC-2: the old code stops working at once; pending requests are linked to users, not codes. */
+    public void changePairCode(String pairCode) {
+        this.pairCode = pairCode;
+    }
+
+    /** BR-PR-13: off makes every new request to this code fail; pending ones are not affected. */
+    public void allowPairRequests(boolean allow) {
+        this.acceptPairRequests = allow;
+    }
+
     public Long getId() {
         return id;
     }
@@ -124,6 +146,14 @@ public class User {
 
     public String getPairCode() {
         return pairCode;
+    }
+
+    public boolean isAcceptingPairRequests() {
+        return acceptPairRequests;
+    }
+
+    public Long getCurrentCoupleId() {
+        return currentCoupleId;
     }
 
     public int getFailedLoginCount() {

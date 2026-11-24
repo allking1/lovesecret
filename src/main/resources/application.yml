@@ -78,6 +78,7 @@ pair:
     ttl: 72h
     daily-limit: 10
     resend-cooldown: 24h
+    expiry-check-interval: 10m     # job that records EXPIRED; the rule itself never waits for it
 
 star:
   daily-limit: 10

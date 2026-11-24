@@ -56,9 +56,9 @@ Response thành công trả thẳng dữ liệu (không bọc `{success, data}`)
 | 401 | Chưa đăng nhập, phiên đã hết hiệu lực, sai email/mật khẩu | `UNAUTHENTICATED`, `BAD_CREDENTIALS` |
 | 403 | Đã đăng nhập, thấy được dữ liệu nhưng không được làm thao tác này | `NOT_IN_COUPLE`, `NOT_AUTHOR` |
 | 404 | Dữ liệu không tồn tại **hoặc** người gọi không được phép thấy (không phân biệt hai trường hợp, xem §7.1) | `NOT_FOUND` |
-| 409 | Thao tác hợp lệ nhưng xung đột với trạng thái hiện tại hoặc dữ liệu đã có | `EMAIL_TAKEN`, `COUPLE_PAUSED`, `SECRET_PRICE_CHANGED`, `DIARY_EDIT_WINDOW_CLOSED`, `CONFLICT` |
+| 409 | Thao tác hợp lệ nhưng xung đột với trạng thái hiện tại hoặc dữ liệu đã có | `EMAIL_TAKEN`, `ALREADY_PAIRED`, `PAIR_REQUEST_NOT_PENDING`, `COUPLE_PAUSED`, `SECRET_PRICE_CHANGED`, `DIARY_EDIT_WINDOW_CLOSED`, `CONFLICT` |
 | 422 | Vi phạm luật nghiệp vụ không thuộc các nhóm trên | `PAIR_REQUEST_REJECTED` (BR-PR-5) |
-| 429 | Vượt giới hạn tần suất / giới hạn theo ngày | `STAR_DAILY_LIMIT`, `PAIR_REQUEST_DAILY_LIMIT`, `LOGIN_LOCKED` |
+| 429 | Vượt giới hạn tần suất / giới hạn theo ngày | `STAR_DAILY_LIMIT`, `PAIR_REQUEST_DAILY_LIMIT`, `PAIR_CODE_CHANGE_DAILY_LIMIT`, `LOGIN_LOCKED` |
 
 Danh sách `code` cụ thể được bổ sung dần theo từng lát, tập trung trong một enum `ErrorCode`.
 
@@ -164,17 +164,17 @@ Người không thuộc cặp đôi gọi API cần cặp đôi → `NOT_IN_COUP
 - **BR-PR-3** Người gửi không có `PairRequest` gửi đến mình nào đang `PENDING` (phải xử lý hết trước; có nút **"Từ chối tất cả"**).
 - **BR-PR-4** Mã tồn tại, không phải mã của chính mình, chủ mã không thuộc `Couple` `ACTIVE`/`PAUSED`, chủ mã đang **bật nhận yêu cầu** (BR-PR-13), và người gửi không đang trong thời gian chờ với chủ mã (BR-PR-12).
 - **BR-PR-5** Khi BR-PR-4 thất bại, chỉ trả về một thông báo chung **"Không thể gửi yêu cầu tới mã này"**, để không lộ việc mã có tồn tại, người đó đã có cặp, hay đã tắt nhận yêu cầu.
-- **BR-PR-6** Giới hạn số lần gửi yêu cầu mỗi ngày cho mỗi người (cấu hình `pair.request.daily-limit`), chống dò mã. Đếm **mọi lần gửi** đã qua kiểm tra định dạng mã, **kể cả lần thất bại** do BR-PR-4 (nếu chỉ đếm lần thành công thì vẫn dò mã được vô hạn).
+- **BR-PR-6** Giới hạn số lần gửi yêu cầu mỗi ngày cho mỗi người (cấu hình `pair.request.daily-limit`), chống dò mã. Đếm **mọi lần gửi** đã qua kiểm tra định dạng mã, **kể cả lần thất bại** do BR-PR-4 (nếu chỉ đếm lần thành công thì vẫn dò mã được vô hạn). Thứ tự kiểm tra: mã sai định dạng → `VALIDATION_ERROR` (400), **không đếm**; người gửi vi phạm BR-PR-1/2/3 → lỗi riêng của luật đó (409), **không đếm** (lỗi này chỉ nói về chính người gửi, không lộ gì về mã); sau đó mới trừ lượt, rồi mới kiểm tra BR-PR-4/12/13. Hết lượt → `PAIR_REQUEST_DAILY_LIMIT` (429), lần đó không trừ thêm. Trường hợp hiếm: trạng thái của người gửi đổi ngay giữa lúc gửi (vd. vừa có lời mời tới) thì lần gửi bị từ chối với lỗi BR-PR-1/2/3 nhưng **vẫn bị đếm**, vì lượt đã trừ trước khi kiểm tra lại dưới khóa.
 
 **Xử lý yêu cầu**
 - **BR-PR-7** Người gửi được **hủy** yêu cầu `PENDING` của mình.
-- **BR-PR-8** Yêu cầu `PENDING` quá `pair.request.ttl` (72 giờ) kể từ lúc tạo → `EXPIRED`. Yêu cầu đã quá hạn được coi là `EXPIRED` ngay cả khi job chưa chạy: không đồng ý được, và không còn tính vào BR-PR-2/BR-PR-3.
+- **BR-PR-8** Yêu cầu `PENDING` quá `pair.request.ttl` (72 giờ) kể từ lúc tạo → `EXPIRED`. Yêu cầu đã quá hạn được coi là `EXPIRED` ngay cả khi job chưa chạy: không đồng ý được, và không còn tính vào BR-PR-2/BR-PR-3. Mọi API trả lời mời `PENDING` quá hạn với trạng thái `EXPIRED`; danh sách lời mời chỉ gồm lời mời **đang chờ và chưa quá hạn**. Job chốt `EXPIRED` chạy mỗi `pair.request.expiry-check-interval`.
 - **BR-PR-9** Người chưa có cặp có thể nhận **nhiều** yêu cầu cùng lúc; đồng ý hoặc từ chối từng cái.
 - **BR-PR-10** Đồng ý → tạo `Couple` `ACTIVE`; **mọi `PairRequest` `PENDING` khác liên quan đến một trong hai người** (gửi đi hoặc gửi đến) chuyển `CANCELLED`.
 - **BR-PR-11** Lúc đồng ý, kiểm tra lại toàn bộ điều kiện trong cùng transaction: yêu cầu vẫn `PENDING` và chưa quá hạn (BR-PR-8), cả hai người vẫn chưa có cặp.
-- **BR-PR-12** Khi B **từ chối** yêu cầu của A, A không gửi được yêu cầu mới cho B trong `pair.request.resend-cooldown` kể từ lúc bị từ chối (thất bại theo BR-PR-5). Chống gửi lại liên tục.
+- **BR-PR-12** Khi B **từ chối** yêu cầu của A, A không gửi được yêu cầu mới cho B trong `pair.request.resend-cooldown` kể từ lúc bị từ chối (thất bại theo BR-PR-5). Chống gửi lại liên tục. **"Từ chối tất cả"** là từ chối từng lời mời, nên mỗi người gửi đều bị chờ. Người gửi tự **hủy** thì không bị chờ.
 - **BR-PR-13** Mỗi người có công tắc **"Nhận yêu cầu ghép đôi"** (mặc định bật). Khi tắt, mọi yêu cầu gửi tới mã của người đó thất bại theo BR-PR-5; các yêu cầu đang `PENDING` gửi tới người đó không bị ảnh hưởng.
-- **BR-PR-14** Người nhận chỉ thấy **tên hiển thị** của người gửi, không bao giờ thấy email.
+- **BR-PR-14** Người nhận chỉ thấy **tên hiển thị** của người gửi, không bao giờ thấy email. Áp dụng cả chiều ngược lại: gửi **thành công** thì người gửi thấy tên hiển thị của người nhận (họ đã có mã của người đó), không bao giờ thấy email.
 
 **Hoàn thành khi:**
 - [ ] Hai tài khoản mới ghép đôi được qua mã; mỗi người thuộc đúng một `Couple`.
@@ -332,6 +332,7 @@ Các giá trị dưới đây đặt trong `application.yml` (hoặc tương đ�
 | `pair.request.ttl` | 72 giờ | BR-PR-8 |
 | `pair.request.daily-limit` | 10 | BR-PR-6 |
 | `pair.request.resend-cooldown` | 24 giờ | BR-PR-12 |
+| `pair.request.expiry-check-interval` | 10 phút | BR-PR-8 (chu kỳ job chốt `EXPIRED`) |
 | `pair.code-change-daily-limit` | 5 | BR-PC-3 |
 | `auth.max-failed-logins` | 5 | BR-AC-5 |
 | `auth.lockout-duration` | 15 phút | BR-AC-5 |
@@ -455,3 +456,4 @@ Ghi lại các quyết định đã chốt với người phát triển (dùng c
 | 24/11/2026 | Duy trì đăng nhập | Không dùng refresh token kiểu JWT; giữ session cookie 30 phút không hoạt động + "ghi nhớ đăng nhập" 30 ngày bằng token xoay vòng, lưu băm, phát hiện dùng lại | BR-AC-6, §6 |
 | 24/11/2026 | Quy ước API | URL REST (`/api/users`, `/api/sessions`); module gọi nhau qua `<module>.api`; lỗi chia hai nhóm message, `fields` cho mọi lỗi gắn ô nhập, `traceId` cho 5xx; danh sách phân trang bằng con trỏ; không bọc response thành công | §2 |
 | 24/11/2026 | Giới hạn độ dài ở giao diện | Frontend ghi thẳng giới hạn (`data-max`, câu gợi ý) trong HTML, không có API cấu hình công khai; server là nơi quyết định, giao diện lệch thì vẫn bị chặn đúng ở server | §6, BR-AC-3 |
+| 24/11/2026 | Ghép đôi (lát 3) | Lần gửi sai định dạng hoặc bị chặn vì trạng thái của chính người gửi (BR-PR-1/2/3) không tính vào giới hạn ngày; "Từ chối tất cả" = từ chối từng lời mời (đều bị chờ 24h); người gửi thấy tên người nhận khi gửi thành công, không ai thấy email; lời mời quá hạn trả về `EXPIRED`, danh sách chỉ gồm lời mời còn hạn; job chốt `EXPIRED` mỗi 10 phút; thông báo ghép đôi nối vào ở lát 9; lần gửi mà trạng thái người gửi đổi ngay giữa chừng vẫn bị đếm (race hiếm, chấp nhận) | BR-PR-6, BR-PR-8, BR-PR-12, BR-PR-14, §6 |

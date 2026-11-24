@@ -3,6 +3,7 @@ package com.project.lovesecret.common.config;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.project.lovesecret.auth.AuthProperties;
+import com.project.lovesecret.auth.PairCodeProperties;
 import com.project.lovesecret.breakup.BreakupProperties;
 import com.project.lovesecret.common.validation.TextLimit;
 import com.project.lovesecret.diary.DiaryProperties;
@@ -33,6 +34,9 @@ class ConfigPropertiesTest {
 
     @Autowired
     PairProperties pair;
+
+    @Autowired
+    PairCodeProperties pairCode;
 
     @Autowired
     StarProperties star;
@@ -67,10 +71,11 @@ class ConfigPropertiesTest {
         assertThat(auth.rememberMe().duration()).isEqualTo(Duration.ofDays(30));
         assertThat(auth.rememberMe().rotationGrace()).isEqualTo(Duration.ofMinutes(1));
 
-        assertThat(pair.codeChangeDailyLimit()).isEqualTo(5);
+        assertThat(pairCode.codeChangeDailyLimit()).isEqualTo(5);
         assertThat(pair.request().ttl()).isEqualTo(Duration.ofHours(72));
         assertThat(pair.request().dailyLimit()).isEqualTo(10);
         assertThat(pair.request().resendCooldown()).isEqualTo(Duration.ofHours(24));
+        assertThat(pair.request().expiryCheckInterval()).isEqualTo(Duration.ofMinutes(10));
 
         assertThat(star.dailyLimit()).isEqualTo(10);
         assertThat(diary.editWindow()).isEqualTo(Duration.ofMinutes(5));

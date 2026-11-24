@@ -32,7 +32,33 @@ public enum ErrorCode {
     BAD_CREDENTIALS(HttpStatus.UNAUTHORIZED, SYSTEM, "Email hoặc mật khẩu không đúng."),
     /** The service puts the remaining minutes into the message. */
     LOGIN_LOCKED(HttpStatus.TOO_MANY_REQUESTS, CLIENT, "Bạn đã nhập sai quá nhiều lần. Hãy thử lại sau ít phút."),
-    CURRENT_PASSWORD_INCORRECT(HttpStatus.BAD_REQUEST, CLIENT, "Mật khẩu hiện tại không đúng.");
+    CURRENT_PASSWORD_INCORRECT(HttpStatus.BAD_REQUEST, CLIENT, "Mật khẩu hiện tại không đúng."),
+
+    // --- Pairing (SPEC 5.1) ---
+    /** BR-PR-1 (sender already in a couple) and BR-PR-11 (receiver paired before accepting). */
+    ALREADY_PAIRED(HttpStatus.CONFLICT, CLIENT, "Bạn đã ghép đôi rồi."),
+    /** BR-PR-2. */
+    OUTGOING_PAIR_REQUEST_PENDING(
+            HttpStatus.CONFLICT,
+            CLIENT,
+            "Bạn đang có một lời mời chờ trả lời. Hủy lời mời đó trước khi gửi lời mời mới."),
+    /** BR-PR-3. */
+    INCOMING_PAIR_REQUESTS_PENDING(
+            HttpStatus.CONFLICT, CLIENT, "Bạn còn lời mời chưa trả lời. Hãy đồng ý hoặc từ chối trước."),
+    /** BR-PR-4 / BR-PR-5: one answer whatever the reason, so nothing about the code leaks. */
+    PAIR_REQUEST_REJECTED(HttpStatus.UNPROCESSABLE_CONTENT, CLIENT, "Không thể gửi yêu cầu tới mã này."),
+    /** BR-PR-6. */
+    PAIR_REQUEST_DAILY_LIMIT(
+            HttpStatus.TOO_MANY_REQUESTS, CLIENT, "Hôm nay bạn đã gửi đủ lời mời. Hãy thử lại vào ngày mai."),
+    /** BR-PC-3. */
+    PAIR_CODE_CHANGE_DAILY_LIMIT(
+            HttpStatus.TOO_MANY_REQUESTS, CLIENT, "Hôm nay bạn đã đổi mã đủ số lần. Hãy thử lại vào ngày mai."),
+    /** Accepted, declined, cancelled or overdue already (BR-PR-8, BR-PR-11). */
+    PAIR_REQUEST_NOT_PENDING(HttpStatus.CONFLICT, CLIENT, "Lời mời này không còn hiệu lực."),
+    /** A feature that needs a couple, called by someone without one (SPEC 5). A 403, hence SYSTEM. */
+    NOT_IN_COUPLE(HttpStatus.FORBIDDEN, SYSTEM, "Bạn chưa ghép đôi."),
+    /** A write while the couple is PAUSED (BR-BR-2). */
+    COUPLE_PAUSED(HttpStatus.CONFLICT, CLIENT, "Cặp đôi đang tạm ngưng nên không thể thay đổi dữ liệu.");
 
     /**
      * Who can act on the error, which decides how much the message may say

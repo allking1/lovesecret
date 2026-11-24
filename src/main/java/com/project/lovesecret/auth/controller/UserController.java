@@ -1,6 +1,7 @@
 package com.project.lovesecret.auth.controller;
 
 import com.project.lovesecret.auth.dto.ChangePasswordRequest;
+import com.project.lovesecret.auth.dto.PairCodeResponse;
 import com.project.lovesecret.auth.dto.RegisterRequest;
 import com.project.lovesecret.auth.dto.UpdateUserRequest;
 import com.project.lovesecret.auth.dto.UserResponse;
@@ -8,6 +9,7 @@ import com.project.lovesecret.auth.security.BrowserSignIn;
 import com.project.lovesecret.auth.security.RememberMeLoginServices;
 import com.project.lovesecret.auth.service.AccountService;
 import com.project.lovesecret.auth.service.AuthErrors;
+import com.project.lovesecret.auth.service.PairCodeService;
 import com.project.lovesecret.auth.service.PasswordChangeOutcome;
 import com.project.lovesecret.auth.service.RegistrationService;
 import com.project.lovesecret.auth.service.SignedInUser;
@@ -34,19 +36,23 @@ import org.springframework.web.bind.annotation.RestController;
 public class UserController {
 
     private static final URI ME = URI.create("/api/users/me");
+    private static final URI PAIR_CODE = URI.create("/api/users/me/pair-code");
 
     private final RegistrationService registrationService;
     private final AccountService accountService;
+    private final PairCodeService pairCodeService;
     private final BrowserSignIn browserSignIn;
     private final RememberMeLoginServices rememberMe;
 
     public UserController(
             RegistrationService registrationService,
             AccountService accountService,
+            PairCodeService pairCodeService,
             BrowserSignIn browserSignIn,
             RememberMeLoginServices rememberMe) {
         this.registrationService = registrationService;
         this.accountService = accountService;
+        this.pairCodeService = pairCodeService;
         this.browserSignIn = browserSignIn;
         this.rememberMe = rememberMe;
     }
@@ -68,7 +74,19 @@ public class UserController {
     @PatchMapping("/me")
     public UserResponse update(
             @AuthenticationPrincipal AuthenticatedUser me, @Valid @RequestBody UpdateUserRequest body) {
-        return accountService.changeDisplayName(me.id(), body.displayName());
+        return accountService.updateProfile(me.id(), body.displayName(), body.acceptPairRequests());
+    }
+
+    /** BR-PC-1: the caller's code and how many changes are left today. */
+    @GetMapping("/me/pair-code")
+    public PairCodeResponse pairCode(@AuthenticationPrincipal AuthenticatedUser me) {
+        return pairCodeService.current(me.id());
+    }
+
+    /** BR-PC-2/3: a new code replaces the old one (not idempotent, hence POST, not PUT). */
+    @PostMapping("/me/pair-code")
+    public ResponseEntity<PairCodeResponse> regeneratePairCode(@AuthenticationPrincipal AuthenticatedUser me) {
+        return ResponseEntity.created(PAIR_CODE).body(pairCodeService.regenerate(me.id()));
     }
 
     /** BR-AC-4: this browser stays signed in; every other session and remember-me browser ends. */
