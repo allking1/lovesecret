@@ -1,4 +1,4 @@
-# Ghép đôi (lát 3, SPEC §5.1 BR-PC-1…3, BR-PR-1…14) — IntelliJ HTTP Client.
+# Ghép đôi (lát 3, SPEC §5.1 BR-PC-1…3, BR-PR-1…15) — IntelliJ HTTP Client.
 #
 # Chạy app trước: ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 # Chạy cả file từ trên xuống ("Run All Requests in File"). Mỗi lần chạy đăng ký 4 email ngẫu nhiên mới,
@@ -260,7 +260,7 @@ X-XSRF-TOKEN: {{xsrf}}
     });
 %}
 
-### 18. Lỗi: hủy lần nữa — 409 PAIR_REQUEST_NOT_PENDING
+### 18. Lỗi: hủy lần nữa — 409 PAIR_REQUEST_NOT_PENDING "Lời mời này đã bị hủy." (BR-PR-15)
 POST {{baseUrl}}/api/pair-requests/{{minhFirstId}}/cancel
 X-XSRF-TOKEN: {{xsrf}}
 
@@ -268,6 +268,7 @@ X-XSRF-TOKEN: {{xsrf}}
     client.test("409 PAIR_REQUEST_NOT_PENDING", () => {
         client.assert(response.status === 409, "status " + response.status);
         client.assert(response.body.code === "PAIR_REQUEST_NOT_PENDING", "code " + response.body.code);
+        client.assert(response.body.message === "Lời mời này đã bị hủy.", "message " + response.body.message);
     });
 %}
 
@@ -431,7 +432,7 @@ X-XSRF-TOKEN: {{xsrf}}
     });
 %}
 
-### 32. Lỗi: từ chối lần nữa — 409 PAIR_REQUEST_NOT_PENDING
+### 32. Lỗi: từ chối lần nữa — 409 PAIR_REQUEST_NOT_PENDING "Lời mời này đã bị từ chối." (BR-PR-15)
 POST {{baseUrl}}/api/pair-requests/{{minhId}}/decline
 X-XSRF-TOKEN: {{xsrf}}
 
@@ -439,10 +440,11 @@ X-XSRF-TOKEN: {{xsrf}}
     client.test("409 PAIR_REQUEST_NOT_PENDING", () => {
         client.assert(response.status === 409, "status " + response.status);
         client.assert(response.body.code === "PAIR_REQUEST_NOT_PENDING", "code " + response.body.code);
+        client.assert(response.body.message === "Lời mời này đã bị từ chối.", "message " + response.body.message);
     });
 %}
 
-### 33. Lỗi: đồng ý lời mời đã bị từ chối — 409 PAIR_REQUEST_NOT_PENDING (BR-PR-11)
+### 33. Lỗi: đồng ý lời mời đã bị từ chối — 409 PAIR_REQUEST_NOT_PENDING "Lời mời này đã bị từ chối." (BR-PR-11, BR-PR-15)
 POST {{baseUrl}}/api/pair-requests/{{minhId}}/accept
 X-XSRF-TOKEN: {{xsrf}}
 
@@ -450,6 +452,7 @@ X-XSRF-TOKEN: {{xsrf}}
     client.test("409 PAIR_REQUEST_NOT_PENDING", () => {
         client.assert(response.status === 409, "status " + response.status);
         client.assert(response.body.code === "PAIR_REQUEST_NOT_PENDING", "code " + response.body.code);
+        client.assert(response.body.message === "Lời mời này đã bị từ chối.", "message " + response.body.message);
     });
 %}
 

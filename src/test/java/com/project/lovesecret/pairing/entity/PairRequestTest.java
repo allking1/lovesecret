@@ -32,6 +32,22 @@ class PairRequestTest {
         assertThat(request.effectiveStatus(SENT.plus(TTL).plus(MICRO), TTL)).isEqualTo(PairRequestStatus.EXPIRED);
     }
 
+    /** BR-PR-15: a status read after loading still turns into EXPIRED only while PENDING and overdue. */
+    @Test
+    void BR_PR_15_effectiveStatusOfALaterReadStatus() {
+        Instant before = SENT.plus(TTL).minus(MICRO);
+        Instant atDeadline = SENT.plus(TTL);
+
+        assertThat(request.effectiveStatusOf(PairRequestStatus.PENDING, before, TTL))
+                .isEqualTo(PairRequestStatus.PENDING);
+        assertThat(request.effectiveStatusOf(PairRequestStatus.PENDING, atDeadline, TTL))
+                .isEqualTo(PairRequestStatus.EXPIRED);
+        assertThat(request.effectiveStatusOf(PairRequestStatus.CANCELLED, atDeadline, TTL))
+                .isEqualTo(PairRequestStatus.CANCELLED);
+        assertThat(request.effectiveStatusOf(PairRequestStatus.DECLINED, before, TTL))
+                .isEqualTo(PairRequestStatus.DECLINED);
+    }
+
     @Test
     void counterpartOf_seenFromEitherSide() {
         assertThat(request.counterpartOf(1)).isEqualTo(2);

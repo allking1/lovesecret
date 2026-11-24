@@ -31,6 +31,7 @@ Web app riêng tư cho cặp đôi (đồ án Project 1, HCMUS, làm một mình
 - Tên entity, enum, trạng thái dùng đúng cột "Tên code" ở SPEC §3.
 - API nhận/trả DTO (Java `record`); entity JPA chỉ nằm ở tầng service/repository.
 - Validate đầu vào bằng `jakarta.validation`. Lỗi nghiệp vụ → exception riêng → `@RestControllerAdvice` trả `{"code", "message"}` (SPEC §2).
+- Thông báo lỗi cho người dùng phải nói đúng trường hợp đang xảy ra, nêu đủ điều kiện và cách sửa. Chỉ gộp nhiều trường hợp vào một câu chung khi một luật bảo mật hoặc riêng tư ở SPEC yêu cầu (chi tiết: `.claude/rules/api-design.md` mục "Message cho người dùng").
 - Mọi con số nghiệp vụ đọc từ `@ConfigurationProperties` (SPEC §6).
 - Thời gian: inject `java.time.Clock` (múi giờ `Asia/Ho_Chi_Minh`) thay vì gọi `LocalDate.now()` / `Instant.now()` trực tiếp, để test được cửa sổ 5 phút, 24h, 3 ngày.
 - Mọi endpoint kiểm tra người gọi thuộc cặp đôi sở hữu dữ liệu và được phép thấy dữ liệu đó.

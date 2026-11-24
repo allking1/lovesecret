@@ -68,7 +68,15 @@ public class PairRequest {
 
     /** The stored status, with an overdue PENDING request reported as EXPIRED (SPEC §7.3). */
     public PairRequestStatus effectiveStatus(Instant now, Duration ttl) {
-        return status == PairRequestStatus.PENDING && isOverdue(now, ttl) ? PairRequestStatus.EXPIRED : status;
+        return effectiveStatusOf(status, now, ttl);
+    }
+
+    /**
+     * Same, for a status read from the database after this entity was loaded (it may be newer than
+     * {@code status}). {@code createdAt} never changes, so this entity still knows the deadline.
+     */
+    public PairRequestStatus effectiveStatusOf(PairRequestStatus latest, Instant now, Duration ttl) {
+        return latest == PairRequestStatus.PENDING && isOverdue(now, ttl) ? PairRequestStatus.EXPIRED : latest;
     }
 
     public Instant expiresAt(Duration ttl) {

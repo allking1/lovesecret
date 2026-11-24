@@ -32,6 +32,12 @@ class PairRequestLifecycleTest {
     private static final Duration TTL = Duration.ofHours(72);
     private static final Duration MICRO = Duration.ofNanos(1_000);
 
+    // BR-PR-15: what a 409 PAIR_REQUEST_NOT_PENDING says, one text per current status.
+    private static final String WAS_ACCEPTED = "Lời mời này đã được đồng ý.";
+    private static final String WAS_DECLINED = "Lời mời này đã bị từ chối.";
+    private static final String WAS_CANCELLED = "Lời mời này đã bị hủy.";
+    private static final String HAS_EXPIRED = "Lời mời này đã hết hạn.";
+
     @Autowired
     MockMvc mvc;
 
@@ -351,6 +357,79 @@ class PairRequestLifecycleTest {
         TestPairing.send(mvc, lan, TestPairing.pairCode(mvc, khoa)).andExpect(status().isCreated());
     }
 
+    // ---------------------------------------------------------------- BR-PR-15
+
+    @Test
+    void BR_PR_15_actingOnAnAcceptedRequest_saysAccepted() throws Exception {
+        long requestId = TestPairing.sendTo(mvc, lan, khoa);
+        TestPairing.act(mvc, khoa, requestId, "accept").andExpect(status().isOk());
+
+        expectNotPending(TestPairing.act(mvc, lan, requestId, "cancel"), WAS_ACCEPTED);
+        expectNotPending(TestPairing.act(mvc, khoa, requestId, "decline"), WAS_ACCEPTED);
+    }
+
+    @Test
+    void BR_PR_15_actingOnADeclinedRequest_saysDeclined() throws Exception {
+        long requestId = TestPairing.sendTo(mvc, lan, khoa);
+        TestPairing.act(mvc, khoa, requestId, "decline").andExpect(status().isOk());
+
+        expectNotPending(TestPairing.act(mvc, khoa, requestId, "accept"), WAS_DECLINED);
+        expectNotPending(TestPairing.act(mvc, khoa, requestId, "decline"), WAS_DECLINED);
+        expectNotPending(TestPairing.act(mvc, lan, requestId, "cancel"), WAS_DECLINED);
+    }
+
+    @Test
+    void BR_PR_15_actingOnACancelledRequest_saysCancelled() throws Exception {
+        long requestId = TestPairing.sendTo(mvc, lan, khoa);
+        TestPairing.act(mvc, lan, requestId, "cancel").andExpect(status().isOk());
+
+        expectNotPending(TestPairing.act(mvc, khoa, requestId, "accept"), WAS_CANCELLED);
+        expectNotPending(TestPairing.act(mvc, khoa, requestId, "decline"), WAS_CANCELLED);
+        expectNotPending(TestPairing.act(mvc, lan, requestId, "cancel"), WAS_CANCELLED);
+    }
+
+    /**
+     * Privacy: a request cancelled because its sender paired with someone else (BR-PR-10) is answered
+     * byte for byte like one the sender cancelled (BR-PR-7), so the receiver never learns the sender
+     * has a partner now.
+     */
+    @Test
+    void BR_PR_15_cancelledBecauseTheSenderPaired_answeredExactlyLikeASenderCancel() throws Exception {
+        Browser minh = TestPairing.register(mvc, "minh@mail.com", "Minh");
+        Browser tu = TestPairing.register(mvc, "tu@mail.com", "Tú");
+        long fromLan = TestPairing.sendTo(mvc, lan, khoa);
+        long fromTu = TestPairing.sendTo(mvc, tu, khoa);
+        long minhToLan = TestPairing.sendTo(mvc, minh, lan);
+        TestPairing.act(mvc, lan, minhToLan, "accept").andExpect(status().isOk()); // cancels Lan → Khoa
+        TestPairing.act(mvc, tu, fromTu, "cancel").andExpect(status().isOk());
+
+        List<String> bodies = new ArrayList<>();
+        for (long id : List.of(fromLan, fromTu)) {
+            for (String action : List.of("accept", "decline")) {
+                bodies.add(expectNotPending(TestPairing.act(mvc, khoa, id, action), WAS_CANCELLED)
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString());
+            }
+        }
+        assertThat(bodies).containsOnly(bodies.getFirst());
+    }
+
+    /** Overdue counts as expired whether the job recorded it yet or not (BR-PR-8). */
+    @Test
+    void BR_PR_15_actingOnAnOverdueRequest_saysExpired_beforeAndAfterTheJob() throws Exception {
+        long requestId = TestPairing.sendTo(mvc, lan, khoa);
+        clock.advance(TTL);
+
+        for (int run = 0; run < 2; run++) {
+            expectNotPending(TestPairing.act(mvc, khoa, requestId, "accept"), HAS_EXPIRED);
+            expectNotPending(TestPairing.act(mvc, khoa, requestId, "decline"), HAS_EXPIRED);
+            expectNotPending(TestPairing.act(mvc, lan, requestId, "cancel"), HAS_EXPIRED);
+            assertThat(expiryJob.expireOverdue()).isEqualTo(run == 0 ? 1 : 0);
+        }
+        assertThat(TestPairing.statusOf(jdbc, requestId)).isEqualTo("EXPIRED");
+    }
+
     // ---------------------------------------------------------------- BR-PR-14
 
     @Test
@@ -388,6 +467,13 @@ class PairRequestLifecycleTest {
 
     private ResultActions couple(Browser browser) throws Exception {
         return mvc.perform(browser.apply(get("/api/couples/current")));
+    }
+
+    /** BR-PR-15: 409 PAIR_REQUEST_NOT_PENDING with the text for the request's current status. */
+    private static ResultActions expectNotPending(ResultActions actions, String message) throws Exception {
+        return actions.andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PAIR_REQUEST_NOT_PENDING"))
+                .andExpect(jsonPath("$.message").value(message));
     }
 
     private static String body(ResultActions actions) throws Exception {

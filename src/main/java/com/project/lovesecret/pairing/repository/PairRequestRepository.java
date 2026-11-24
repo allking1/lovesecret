@@ -61,6 +61,13 @@ public interface PairRequestRepository extends JpaRepository<PairRequest, Long> 
             @Param("now") Instant now,
             @Param("cutoff") Instant cutoff);
 
+    /**
+     * BR-PR-15: the stored status as of now. A scalar query reads the row itself, never the copy the
+     * persistence context may still hold from before a concurrent change.
+     */
+    @Query("select r.status from PairRequest r where r.id = :id")
+    PairRequestStatus findStatusById(@Param("id") long id);
+
     /** "Decline all" (BR-PR-3): every live request to {@code receiverId}; each counts for BR-PR-12. */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""

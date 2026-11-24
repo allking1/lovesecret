@@ -93,7 +93,10 @@ class PairingConcurrencyTest {
         assertCoupleMembersAgree();
     }
 
-    /** 3. Accept while the sender cancels: exactly one of the two happens. */
+    /**
+     * 3. Accept while the sender cancels: exactly one of the two happens. The loser's message names
+     * what the winner did (BR-PR-15), read after the change committed, not from an older snapshot.
+     */
     @RepeatedTest(5)
     void BR_PR_11_acceptWhileSenderCancels_oneOutcome() throws Exception {
         long a = user("A");
@@ -101,13 +104,15 @@ class PairingConcurrencyTest {
         long request = sent(a, b);
 
         List<String> outcomes = Concurrently.run(
-                outcome(() -> requests.accept(b, request)), outcome(() -> requests.cancel(a, request)));
+                outcomeWithMessage(() -> requests.accept(b, request)),
+                outcomeWithMessage(() -> requests.cancel(a, request)));
 
-        assertThat(outcomes).containsExactlyInAnyOrder(OK, "PAIR_REQUEST_NOT_PENDING");
         if (status(request).equals("ACCEPTED")) {
+            assertThat(outcomes).containsExactly(OK, "PAIR_REQUEST_NOT_PENDING: Lời mời này đã được đồng ý.");
             assertThat(count("SELECT COUNT(*) FROM couple")).isEqualTo(1);
         } else {
             assertThat(status(request)).isEqualTo("CANCELLED");
+            assertThat(outcomes).containsExactly("PAIR_REQUEST_NOT_PENDING: Lời mời này đã bị hủy.", OK);
             assertThat(count("SELECT COUNT(*) FROM couple")).isZero();
         }
         assertCoupleMembersAgree();
@@ -322,6 +327,18 @@ class PairingConcurrencyTest {
                 return OK;
             } catch (BusinessException refused) {
                 return refused.errorCode().name();
+            }
+        };
+    }
+
+    /** Like {@link #outcome}, with the message: {@code "CODE: message"}. */
+    private static Callable<String> outcomeWithMessage(Callable<?> action) {
+        return () -> {
+            try {
+                action.call();
+                return OK;
+            } catch (BusinessException refused) {
+                return refused.errorCode().name() + ": " + refused.getMessage();
             }
         };
     }

@@ -139,11 +139,11 @@ public class PairRequestService {
             throw new BusinessException(ErrorCode.ALREADY_PAIRED);
         }
         if (locked.stream().anyMatch(p -> p.id() == senderId && p.isPaired())) {
-            throw new BusinessException(ErrorCode.PAIR_REQUEST_NOT_PENDING);
+            throw notPending(request, now); // the sender's pairing cancelled this request (BR-PR-10)
         }
         Instant cutoff = cutoff(now);
         if (requests.resolve(requestId, PairRequestStatus.ACCEPTED, now, cutoff) == 0) {
-            throw new BusinessException(ErrorCode.PAIR_REQUEST_NOT_PENDING); // cancelled, declined or overdue
+            throw notPending(request, now); // cancelled, declined or overdue
         }
         Couple couple = couples.saveAndFlush(Couple.create(senderId, me, now));
         if (users.assignCouple(couple.getId(), senderId, me) != COUPLE_SIZE) {
@@ -155,14 +155,19 @@ public class PairRequestService {
         return coupleService.toResponse(couple, me, now);
     }
 
-    /** BR-PR-9: the receiver declines one request. Starts the BR-PR-12 cooldown. */
-    @Transactional
+    /**
+     * BR-PR-9: the receiver declines one request. Starts the BR-PR-12 cooldown. {@code READ_COMMITTED}
+     * like {@link #accept}: when the conditional update finds the request no longer pending, the
+     * BR-PR-15 message must name what happened <i>meanwhile</i>, which a REPEATABLE READ snapshot taken
+     * at the first read would hide.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public PairRequestResponse decline(long me, long requestId) {
         return resolveAs(me, requestId, PairRequestStatus.DECLINED, false);
     }
 
-    /** BR-PR-7: the sender cancels their request. No cooldown. */
-    @Transactional
+    /** BR-PR-7: the sender cancels their request. No cooldown. {@code READ_COMMITTED}: see {@link #decline}. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public PairRequestResponse cancel(long me, long requestId) {
         return resolveAs(me, requestId, PairRequestStatus.CANCELLED, true);
     }
@@ -218,9 +223,18 @@ public class PairRequestService {
             throw new BusinessException(ErrorCode.FORBIDDEN); // visible, but the other side's action
         }
         if (requests.resolve(requestId, target, now, cutoff(now)) == 0) {
-            throw new BusinessException(ErrorCode.PAIR_REQUEST_NOT_PENDING);
+            throw notPending(request, now);
         }
         return view(request, me, target);
+    }
+
+    /**
+     * BR-PR-15: the error naming the request's status now. Read again rather than taken from
+     * {@code request}, which was loaded before the change that made it fail.
+     */
+    private BusinessException notPending(PairRequest request, Instant now) {
+        PairRequestStatus latest = requests.findStatusById(request.getId());
+        return PairRequestErrors.notPending(request.effectiveStatusOf(latest, now, ttl()));
     }
 
     /** §7.1: someone else's request is answered exactly like a missing one. */

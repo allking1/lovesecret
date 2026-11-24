@@ -53,8 +53,11 @@ public enum ErrorCode {
     /** BR-PC-3. */
     PAIR_CODE_CHANGE_DAILY_LIMIT(
             HttpStatus.TOO_MANY_REQUESTS, CLIENT, "Hôm nay bạn đã đổi mã đủ số lần. Hãy thử lại vào ngày mai."),
-    /** Accepted, declined, cancelled or overdue already (BR-PR-8, BR-PR-11). */
-    PAIR_REQUEST_NOT_PENDING(HttpStatus.CONFLICT, CLIENT, "Lời mời này không còn hiệu lực."),
+    /**
+     * Accepted, declined, cancelled or overdue already (BR-PR-8, BR-PR-11). The pairing module puts the
+     * request's current status into the message (BR-PR-15); this text is only the fallback.
+     */
+    PAIR_REQUEST_NOT_PENDING(HttpStatus.CONFLICT, CLIENT, "Lời mời này vừa thay đổi. Hãy tải lại trang."),
     /** A feature that needs a couple, called by someone without one (SPEC 5). A 403, hence SYSTEM. */
     NOT_IN_COUPLE(HttpStatus.FORBIDDEN, SYSTEM, "Bạn chưa ghép đôi."),
     /** A write while the couple is PAUSED (BR-BR-2). */
