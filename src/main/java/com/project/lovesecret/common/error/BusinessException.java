@@ -35,6 +35,11 @@ public class BusinessException extends RuntimeException {
         return new BusinessException(errorCode, field, errorCode.message());
     }
 
+    /** Same, with a more precise message (CLIENT codes only). */
+    public static BusinessException onField(ErrorCode errorCode, String field, String message) {
+        return new BusinessException(errorCode, field, message);
+    }
+
     public ErrorCode errorCode() {
         return errorCode;
     }

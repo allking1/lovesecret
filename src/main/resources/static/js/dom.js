@@ -19,7 +19,9 @@ export function el(tag, props = {}, ...children) {
     if (key === 'class') node.className = value;
     else if (key === 'text') node.textContent = value;
     else if (key === 'dataset') Object.assign(node.dataset, value);
-    else if (key.startsWith('on') && typeof value === 'function') {
+    else if (key.toLowerCase().startsWith('on')) {
+      // Handlers must be functions: a string would become an inline handler, i.e. code from data.
+      if (typeof value !== 'function') throw new TypeError(`el(): ${key} must be a function`);
       node.addEventListener(key.slice(2).toLowerCase(), value);
     } else if (value === true) node.setAttribute(key, '');
     else node.setAttribute(key, String(value));

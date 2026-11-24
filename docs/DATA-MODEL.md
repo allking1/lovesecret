@@ -34,6 +34,7 @@ erDiagram
     users ||--o{ daily_quota : "đếm theo ngày"
     users ||--o{ notification : "nhận"
     users ||--o{ archive : "sở hữu (owner_id)"
+    users ||--o{ remember_me_token : "ghi nhớ đăng nhập"
     couple ||--o{ archive : "sinh ra khi ENDED (2 bản)"
     archive ||--o{ archive_item : "gồm"
 
@@ -46,7 +47,18 @@ erDiagram
         boolean accept_pair_requests
         int failed_login_count
         datetime locked_until
+        int credentials_version
         bigint current_couple_id FK
+        datetime created_at
+    }
+    remember_me_token {
+        bigint id PK
+        bigint user_id FK
+        char series UK
+        char token_hash
+        char previous_token_hash
+        datetime rotated_at
+        datetime expires_at
         datetime created_at
     }
     pair_request {
@@ -193,18 +205,19 @@ erDiagram
 
 ## 3. Chi tiết từng bảng
 
-### 3.1. `users` (package `auth`, lát 2; `current_couple_id` thêm ở lát 3)
+### 3.1. `users` (package `auth`, lát 2; `accept_pair_requests`, `current_couple_id` thêm ở lát 3)
 
 | Cột | Kiểu | Ràng buộc / ghi chú |
 |---|---|---|
 | `id` | BIGINT | PK |
 | `email` | VARCHAR(254) `utf8mb4_bin` | NOT NULL, **UNIQUE**. Đã trim + chữ thường (BR-AC-3) |
-| `password_hash` | VARCHAR(100) | NOT NULL. BCrypt (60 ký tự, để dư cho thuật toán khác) |
+| `password_hash` | VARCHAR(100) | NOT NULL. `{bcrypt}…` của `DelegatingPasswordEncoder` (68 ký tự), để dư cho thuật toán khác |
 | `display_name` | VARCHAR(50) | NOT NULL |
-| `pair_code` | CHAR(8) `utf8mb4_bin` | NOT NULL, **UNIQUE**. Lưu dạng in hoa, không gạch (`K7M2QX9P`); dấu gạch chỉ thêm khi hiển thị (BR-PC-1) |
+| `pair_code` | CHAR(8) `utf8mb4_bin` | NOT NULL, **UNIQUE**. Lưu dạng in hoa, không gạch (`K7M2QX9P`); dấu gạch chỉ thêm khi hiển thị (BR-PC-1). CHECK `REGEXP '^[2-9ABCDEFGHJKMNPQRSTUVWXYZ]{8}$'` (31 ký tự, bỏ `0 O 1 I L`) |
 | `accept_pair_requests` | BOOLEAN | NOT NULL DEFAULT TRUE (BR-PR-13) |
-| `failed_login_count` | INT | NOT NULL DEFAULT 0 (BR-AC-5) |
+| `failed_login_count` | INT | NOT NULL DEFAULT 0, CHECK `ck_users_failed_login_count` ≥ 0 (BR-AC-5) |
 | `locked_until` | DATETIME(6) | NULL. Đang khóa ⇔ `locked_until > now` (suy ra) |
+| `credentials_version` | INT | NOT NULL DEFAULT 0, CHECK `ck_users_credentials_version` ≥ 0. Tăng mỗi lần đổi mật khẩu hoặc phát hiện token ghi nhớ bị đánh cắp. Mỗi phiên lưu số này lúc đăng nhập; request mang số cũ thì phiên bị hủy (BR-AC-4, BR-AC-6) |
 | `current_couple_id` | BIGINT | NULL, FK → `couple`. Cặp `ACTIVE`/`PAUSED` hiện tại; NULL khi chưa có cặp hoặc cặp đã `ENDED` |
 | `created_at` | DATETIME(6) | NOT NULL |
 
@@ -215,7 +228,8 @@ erDiagram
 
   Nhờ vậy người dùng ghép đôi lại được ngay khi hết 72h (BR-BR-6), không phụ thuộc lúc job chạy.
 - Đổi mã (BR-PC-2) chỉ ghi đè `pair_code`, không lưu lịch sử. Mã mới trùng (cực hiếm) thì bị UNIQUE chặn → sinh lại.
-- *Chờ quyết ở lát 2:* khóa đăng nhập có thể làm lộ email có tồn tại hay không (memory slice2). Nếu chọn đếm cả lần sai với email không tồn tại thì cần thêm bảng đếm theo email. Thiết kế ở đây chưa có bảng đó.
+- **Mọi transaction ghi vào dòng `users` lấy khóa dòng (`SELECT … FOR UPDATE`) làm lệnh đọc đầu tiên** (đăng nhập, đổi tên, đổi mật khẩu; lát 3: đổi mã, ghép đôi). Lý do: Hibernate ghi lại **mọi cột** của entity khi commit, nên "đổi tên" và "đếm lần sai" chạy song song sẽ xóa mất thay đổi của nhau dù sửa hai cột khác nhau. Chi tiết các tình huống đồng thời của tài khoản: §3.16.
+- Khóa đăng nhập trả `LOGIN_LOCKED` (đã chốt 24/11/2026), nên không cần bảng đếm lần sai theo email.
 
 ### 3.2. `pair_request` (`pairing`, lát 3)
 
@@ -483,6 +497,41 @@ Index:
 - **Không có `couple_id` và không trỏ tới dữ liệu gốc** (BR-NT-4): thông báo thuộc về người dùng, còn lại sau `ENDED`, đọc được dù bản gốc đã bị xóa.
 - Không cần khóa chống trùng riêng. Thông báo do job tạo chỉ được tạo bởi bên **thắng** UPDATE có điều kiện (hết hạn, `ENDED`) hoặc chèn được `event_reminder`, nên job chạy lại cũng không tạo trùng (§7.3).
 
+### 3.16. `remember_me_token` (`auth`, lát 2) và đồng thời của tài khoản
+
+| Cột | Kiểu | Ràng buộc / ghi chú |
+|---|---|---|
+| `id` | BIGINT | PK |
+| `user_id` | BIGINT | NOT NULL, FK → `users`. Index `idx_remember_me_token_user` |
+| `series` | CHAR(43) `ascii_bin` | NOT NULL, **UNIQUE**. 32 byte ngẫu nhiên (base64url), cố định suốt đời token, xác định "thiết bị" |
+| `token_hash` | CHAR(64) `ascii_bin` | NOT NULL. SHA-256 (hex) của token hiện tại |
+| `previous_token_hash` | CHAR(64) `ascii_bin` | NULL. Token ngay trước lần xoay gần nhất, cho cửa sổ ân hạn |
+| `rotated_at` | DATETIME(6) | NULL. Lúc xoay gần nhất. CHECK `ck_remember_me_token_rotation`: `previous_token_hash` và `rotated_at` cùng NULL hoặc cùng có |
+| `expires_at` | DATETIME(6) | NOT NULL. `lần dùng cuối + auth.remember-me.duration` |
+| `created_at` | DATETIME(6) | NOT NULL |
+
+- Cookie `LOVESECRET_REMEMBER` (HttpOnly, SameSite=Lax) chứa `series:token`. CSDL chỉ giữ **băm**: lộ CSDL không đăng nhập được. Token 256 bit ngẫu nhiên nên SHA-256 là đủ (BCrypt chỉ cần cho mật khẩu do người đặt, dễ đoán).
+- **Thứ tự khóa: dòng `users` trước, rồi mới tới dòng token**, ở mọi thao tác: đổi mật khẩu, phát token (`issue`), tự đăng nhập lại (`autoLogin`, kể cả nhánh phát hiện đánh cắp). Nhờ vậy các thao tác này chỉ xếp hàng, không bao giờ deadlock.
+- **Phát token kiểm tra lại version:** đăng nhập gồm hai transaction (kiểm tra mật khẩu, rồi phát token). `issue` khóa dòng `users` và chỉ phát token nếu `credentials_version` vẫn bằng giá trị lúc kiểm tra mật khẩu. Nếu không, một lần đổi mật khẩu chen vào giữa sẽ xóa hết token, rồi token mới vẫn được tạo sau đó và sống sót.
+- **Xoay mỗi lần dùng** bằng UPDATE có điều kiện: `… SET token_hash = H(mới), previous_token_hash = H(cũ), rotated_at = :now, expires_at = :now + duration WHERE series = ? AND token_hash = H(cũ) AND expires_at > :now`.
+
+**Các tình huống đồng thời của lát 2:**
+
+| Tình huống | Không có hàng rào thì | Cơ chế |
+|---|---|---|
+| Hai người đăng ký cùng email | Cả hai `existsByEmail` (đọc snapshot) thấy chưa có, cả hai chèn | `UNIQUE(email)`: INSERT thứ hai chờ khóa của INSERT đầu, rồi nhận lỗi trùng. `GlobalExceptionHandler` (ngoài transaction, tránh bẫy rollback-only) tra `ConstraintErrorMapping` → `409 EMAIL_TAKEN` + `fields.email`. `existsByEmail` chỉ để báo sớm |
+| Trùng `pair_code` khi đăng ký | Lỗi 500 | Mỗi lần thử là một transaction mới (`TransactionTemplate`), trùng thì sinh mã khác, tối đa 3 lần |
+| Nhiều lần đăng nhập sai song song | Hai transaction cùng đọc `count = 3`, cùng ghi `4`: mất lần đếm, kẻ dò thử quá 5 lần | `SELECT … FOR UPDATE` theo email **là lệnh đọc đầu tiên**, `READ_COMMITTED` (không gap lock khi email không tồn tại). Kết quả trả về dạng `LoginOutcome` để lần sai được commit; ném exception thì rollback mất lần đếm |
+| Đổi tên đúng lúc có lần đăng nhập sai | Đổi tên ghi lại `failed_login_count` cũ | Luật "ghi `users` thì khóa dòng trước" (§3.1) |
+| Hai tab cùng đổi mật khẩu | Cả hai thấy mật khẩu cũ đúng, lần ghi sau thắng âm thầm | Khóa dòng: lần thứ hai đọc hash mới → `CURRENT_PASSWORD_INCORRECT` |
+| Đổi mật khẩu đúng lúc kẻ gian đăng nhập bằng mật khẩu cũ | Nếu hủy phiên bằng danh sách phiên: phiên vừa tạo chưa kịp vào danh sách nên sống sót. Nếu có "ghi nhớ": token được phát **sau** lần đổi mật khẩu thì sống sót 30 ngày | `credentials_version` đọc/tăng dưới khóa dòng `users`; phiên mang số cũ bị hủy ở request kế tiếp. Token chỉ được phát nếu version chưa đổi (khóa `users` trước). Chỉ hai kết cục: đăng nhập trước rồi bị hủy cả phiên lẫn token, hoặc mật khẩu cũ đã sai |
+| Hai tab dùng cùng token ghi nhớ | Tab thứ hai thấy token không khớp, tưởng bị đánh cắp, đăng xuất người dùng | UPDATE có điều kiện: tab thứ hai được 0 dòng, nhưng token của nó khớp `previous_token_hash` trong cửa sổ ân hạn → vẫn đăng nhập, không xoay thêm |
+| Token ghi nhớ bị đánh cắp | Kẻ gian dùng mãi | Token cũ được dùng lại sau cửa sổ ân hạn → xóa mọi token của người dùng + tăng `credentials_version` |
+| Phát hiện đánh cắp đúng lúc đổi mật khẩu / phát token đúng lúc đổi mật khẩu | Hai bên khóa `users` và token theo thứ tự ngược nhau: deadlock, một bên nhận 500 | Mọi thao tác khóa `users` trước (xem trên) |
+| Đăng xuất / đổi mật khẩu đúng lúc token đang xoay | Còn sót phiên hợp lệ với mật khẩu cũ | Cùng chạm một dòng nên xếp hàng; xóa trước thì xoay được 0 dòng (cookie vô hiệu, không coi là đánh cắp); xoay trước thì phiên mới mang `credentials_version` cũ và bị hủy |
+
+**Rủi ro đã chấp nhận:** nếu trình duyệt mất response đúng lúc token vừa được xoay (mất mạng, đóng tab), nó vẫn giữ token cũ. Quá cửa sổ ân hạn, lần dùng token cũ đó bị coi là đánh cắp: mọi phiên và mọi thiết bị của người dùng bị đăng xuất, phải đăng nhập lại. Đây là giới hạn cố hữu của remember-me xoay vòng; đổi lại, token bị đánh cắp được phát hiện.
+
 ## 4. Dữ liệu suy ra, không lưu
 
 | Khái niệm | Suy ra từ |
@@ -551,7 +600,7 @@ Chạy lại sau khi đã commit thì bước 1 trả `0` dòng, nên không có
 
 | Bảng | Package | Lát tạo bảng |
 |---|---|---|
-| `users` | `auth` | 2 (thêm `current_couple_id` ở lát 3) |
+| `users`, `remember_me_token` | `auth` | 2 (thêm `accept_pair_requests`, `current_couple_id` ở lát 3) |
 | `pair_request`, `couple` | `pairing` | 3 |
 | `daily_quota` | `common` (chỉ là cơ chế đếm, luật nằm ở nơi gọi) | 3 |
 | `status` | `status` | 4 |
@@ -567,7 +616,8 @@ Chạy lại sau khi đã commit thì bước 1 trả `0` dòng, nên không có
 
 | Luật | Bảng / cột |
 |---|---|
-| BR-AC-1…5 | `users` (email UK, password_hash, display_name, failed_login_count, locked_until) |
+| BR-AC-1…5 | `users` (email UK, password_hash, display_name, failed_login_count, locked_until, credentials_version) |
+| BR-AC-6 | `remember_me_token` (series UK, token_hash, previous_token_hash, expires_at); `users.credentials_version` |
 | BR-PC-1…3 | `users.pair_code` UK; `daily_quota` `PAIR_CODE_CHANGE` |
 | BR-PR-1…14 | `pair_request`; `users.current_couple_id`, `accept_pair_requests`; `daily_quota` `PAIR_REQUEST` |
 | BR-EV-1…9 | `event`; `event_reminder` UK |

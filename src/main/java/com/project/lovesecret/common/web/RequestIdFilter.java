@@ -29,11 +29,15 @@ public class RequestIdFilter extends OncePerRequestFilter {
     /** MDC key; also read by {@code GlobalExceptionHandler} for the error body. */
     public static final String MDC_KEY = "traceId";
 
+    /** Request attribute with the same id; the MDC is already cleared when the container forwards to /error. */
+    public static final String ATTRIBUTE = RequestIdFilter.class.getName() + ".id";
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         String id = UUID.randomUUID().toString().replace("-", "").substring(0, 16);
         MDC.put(MDC_KEY, id);
+        request.setAttribute(ATTRIBUTE, id); // still readable in the later /error dispatch
         response.setHeader(HEADER, id);
         try {
             chain.doFilter(request, response);

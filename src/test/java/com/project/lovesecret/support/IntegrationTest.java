@@ -13,12 +13,13 @@ import org.springframework.context.annotation.Import;
  * Full application on a real MySQL (Testcontainers) with a {@link MutableClock} and MockMvc.
  * Keep every integration test on exactly this annotation so they all share one cached Spring
  * context and one MySQL container; adding per-class configuration would start another one.
- * The clock is reset to {@link MutableClockConfiguration#DEFAULT_NOW} before each test.
+ * Before each test the clock is reset to {@link MutableClockConfiguration#DEFAULT_NOW} and every
+ * table is emptied ({@link CleanDatabaseExtension}).
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import({TestcontainersConfiguration.class, MutableClockConfiguration.class})
-@ExtendWith(ResetClockExtension.class)
+@ExtendWith({ResetClockExtension.class, CleanDatabaseExtension.class})
 public @interface IntegrationTest {}

@@ -148,7 +148,7 @@
 				<artifactId>spotless-maven-plugin</artifactId>
 				<version>${spotless.version}</version>
 				<configuration>
-					<!-- Files are LF on disk (.editorconfig), whatever core.autocrlf says. -->
+					<!-- LF everywhere: .gitattributes (eol=lf) keeps working-tree files LF even with core.autocrlf. -->
 					<lineEndings>UNIX</lineEndings>
 					<java>
 						<palantirJavaFormat>

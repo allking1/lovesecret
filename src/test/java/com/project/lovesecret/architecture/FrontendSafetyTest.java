@@ -30,7 +30,8 @@ class FrontendSafetyTest {
             "eval", Pattern.compile("(?<![\\w.])eval\\s*\\("),
             "new Function", Pattern.compile("new\\s+Function\\s*\\("),
             "string timer", Pattern.compile("set(Timeout|Interval)\\s*\\(\\s*['\"`]"),
-            "createContextualFragment", Pattern.compile("createContextualFragment\\s*\\("));
+            "createContextualFragment", Pattern.compile("createContextualFragment\\s*\\("),
+            "javascript: URL", Pattern.compile("javascript:", Pattern.CASE_INSENSITIVE));
 
     private static final Map<String, Pattern> FORBIDDEN_IN_HTML = Map.of(
             "inline <script> (blocked by CSP; use a module file)",
@@ -64,6 +65,8 @@ class FrontendSafetyTest {
                 .isFalse();
         assertThat(matches(FORBIDDEN_IN_HTML, "<button onclick=\"go()\">")).isTrue();
         assertThat(matches(FORBIDDEN_IN_HTML, "<a href=\"/online.html\">")).isFalse();
+        assertThat(matches(FORBIDDEN_IN_JS, "link.href = 'javascript:alert(1)';"))
+                .isTrue();
     }
 
     private static List<String> violations(String extension, Pattern comments, Map<String, Pattern> rules)

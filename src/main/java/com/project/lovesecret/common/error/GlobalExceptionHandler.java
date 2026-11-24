@@ -9,7 +9,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -73,10 +72,7 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(DataIntegrityViolationException.class)
     ResponseEntity<ApiError> handleDataIntegrity(DataIntegrityViolationException ex) {
-        Optional<org.hibernate.exception.ConstraintViolationException> violation = constraintViolation(ex);
-        String name = violation
-                .map(v -> normalizeConstraintName(v.getConstraintName()))
-                .orElse(null);
+        String name = DatabaseConstraints.violatedConstraint(ex).orElse(null);
         ConstraintError mapped = name == null ? null : constraintErrors.get(name);
         if (mapped != null) {
             ErrorCode code = mapped.errorCode();
@@ -85,9 +81,7 @@ public class GlobalExceptionHandler {
                     : ApiError.withFields(code, code.message(), Map.of(mapped.field(), code.message()));
             return respond(code, body);
         }
-        ConstraintKind kind = violation
-                .map(org.hibernate.exception.ConstraintViolationException::getKind)
-                .orElse(ConstraintKind.OTHER);
+        ConstraintKind kind = DatabaseConstraints.kind(ex);
         if (kind == ConstraintKind.UNIQUE || kind == ConstraintKind.FOREIGN_KEY) {
             log.warn("Unmapped {} constraint violation: {}", kind, name);
             return respond(ErrorCode.CONFLICT, ApiError.of(ErrorCode.CONFLICT));
@@ -171,23 +165,6 @@ public class GlobalExceptionHandler {
         String traceId = RequestIdFilter.currentId();
         log.error("Unhandled exception (traceId={})", traceId, ex);
         return respond(ErrorCode.INTERNAL_ERROR, ApiError.withTraceId(ErrorCode.INTERNAL_ERROR, traceId));
-    }
-
-    private static Optional<org.hibernate.exception.ConstraintViolationException> constraintViolation(Throwable ex) {
-        for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
-            if (cause instanceof org.hibernate.exception.ConstraintViolationException violation) {
-                return Optional.of(violation);
-            }
-        }
-        return Optional.empty();
-    }
-
-    /** MySQL reports {@code users.uk_users_email}; mappings use the bare {@code uk_users_email}. */
-    static String normalizeConstraintName(String name) {
-        if (name == null) {
-            return null;
-        }
-        return name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
     }
 
     private static void addFieldErrors(Map<String, String> fields, Iterable<FieldError> errors) {

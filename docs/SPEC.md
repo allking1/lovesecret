@@ -42,15 +42,21 @@ Các con số nghiệp vụ nằm ở **cấu hình** (mục 6), không viết c
 - Hibernate 7, Spring Security 7, Jakarta EE 11 (`jakarta.*`).
 - Test: dùng `@MockitoBean` thay cho `@MockBean`.
 
-**Định dạng lỗi API** thống nhất, để frontend hiển thị được: HTTP status phù hợp + body `{"code": "SECRET_PRICE_CHANGED", "message": "<câu tiếng Việt cho người dùng>"}`. `code` là hằng số ổn định cho từng lỗi nghiệp vụ. Riêng `VALIDATION_ERROR` có thêm trường tùy chọn `fields`: `{"tênTrường": "<lỗi tiếng Việt>"}`.
+**Định dạng lỗi API** thống nhất, để frontend hiển thị được: HTTP status phù hợp + body `{"code": "SECRET_PRICE_CHANGED", "message": "<câu tiếng Việt cho người dùng>"}`. `code` là hằng số ổn định cho từng lỗi nghiệp vụ. Hai trường tùy chọn:
+- `fields`: `{"tênTrường": "<lỗi tiếng Việt>"}` cho lỗi gắn với một ô nhập (`VALIDATION_ERROR`, `EMAIL_TAKEN`, `CURRENT_PASSWORD_INCORRECT`…), để giao diện hiện lỗi ngay dưới ô đó.
+- `traceId`: chỉ có ở lỗi 5xx, trùng với id request trong log (header `X-Request-Id`).
+
+Mỗi `code` thuộc một trong hai nhóm: **người dùng sửa được** (message cụ thể, nói cách sửa) hoặc **hệ thống / bảo mật** (401, 403, 404, 5xx, xung đột không lường trước: message chung). Response lỗi không bao giờ chứa chi tiết nội bộ (tên bảng, ràng buộc, câu SQL, stack trace).
+
+Response thành công trả thẳng dữ liệu (không bọc `{success, data}`); mọi danh sách có dạng `{items, nextCursor, hasMore}` (phân trang bằng con trỏ).
 
 | HTTP status | Khi nào | Ví dụ `code` |
 |---|---|---|
-| 400 | Dữ liệu đầu vào sai định dạng / vi phạm giới hạn độ dài | `VALIDATION_ERROR` |
-| 401 | Chưa đăng nhập, sai email/mật khẩu | `UNAUTHENTICATED`, `BAD_CREDENTIALS` |
+| 400 | Dữ liệu đầu vào sai định dạng / vi phạm giới hạn độ dài | `VALIDATION_ERROR`, `CURRENT_PASSWORD_INCORRECT` |
+| 401 | Chưa đăng nhập, phiên đã hết hiệu lực, sai email/mật khẩu | `UNAUTHENTICATED`, `BAD_CREDENTIALS` |
 | 403 | Đã đăng nhập, thấy được dữ liệu nhưng không được làm thao tác này | `NOT_IN_COUPLE`, `NOT_AUTHOR` |
 | 404 | Dữ liệu không tồn tại **hoặc** người gọi không được phép thấy (không phân biệt hai trường hợp, xem §7.1) | `NOT_FOUND` |
-| 409 | Thao tác hợp lệ nhưng xung đột với trạng thái hiện tại | `COUPLE_PAUSED`, `SECRET_PRICE_CHANGED`, `DIARY_EDIT_WINDOW_CLOSED` |
+| 409 | Thao tác hợp lệ nhưng xung đột với trạng thái hiện tại hoặc dữ liệu đã có | `EMAIL_TAKEN`, `COUPLE_PAUSED`, `SECRET_PRICE_CHANGED`, `DIARY_EDIT_WINDOW_CLOSED`, `CONFLICT` |
 | 422 | Vi phạm luật nghiệp vụ không thuộc các nhóm trên | `PAIR_REQUEST_REJECTED` (BR-PR-5) |
 | 429 | Vượt giới hạn tần suất / giới hạn theo ngày | `STAR_DAILY_LIMIT`, `PAIR_REQUEST_DAILY_LIMIT`, `LOGIN_LOCKED` |
 
@@ -133,11 +139,19 @@ Người không thuộc cặp đôi gọi API cần cặp đôi → `NOT_IN_COUP
 ### 5.1. Tài khoản & ghép đôi
 
 **Tài khoản**
-- **BR-AC-1** Đăng ký bằng email + mật khẩu + tên hiển thị; đăng nhập bằng email + mật khẩu. Email là duy nhất (cần cho email nhắc sự kiện).
+- **BR-AC-1** Đăng ký bằng email + mật khẩu + tên hiển thị; đăng nhập bằng email + mật khẩu. Email là duy nhất (cần cho email nhắc sự kiện): email đã dùng → `EMAIL_TAKEN` (409), kể cả khi hai người đăng ký cùng email cùng lúc. Đăng ký thành công thì **đăng nhập luôn**.
 - **BR-AC-2** Khi tạo tài khoản, sinh `pairCode`.
-- **BR-AC-3** Validate: email được bỏ khoảng trắng hai đầu và chuyển chữ thường trước khi lưu/so sánh, đúng định dạng, tối đa `limits.email` ký tự; mật khẩu dài `limits.password` (8–64) ký tự; tên hiển thị theo `limits.display-name`. Email **không được xác minh** ở bản này (§9).
-- **BR-AC-4** Người dùng được **đăng xuất**, **đổi tên hiển thị**, **đổi mật khẩu** (phải nhập đúng mật khẩu cũ).
-- **BR-AC-5** Đăng nhập sai liên tiếp `auth.max-failed-logins` lần → tài khoản bị khóa đăng nhập trong `auth.lockout-duration`. Đăng nhập thành công đặt lại bộ đếm. Thông báo sai luôn chung: **"Email hoặc mật khẩu không đúng"** (không lộ email có tồn tại hay không).
+- **BR-AC-3** Validate:
+  - **Email:** bỏ khoảng trắng hai đầu và chuyển chữ thường trước khi lưu/so sánh; định dạng ASCII `phần-tên@tên-miền.đuôi` (phần tên tối đa 64 ký tự), tối đa `limits.email` ký tự. Email **không được xác minh** ở bản này (§9).
+  - **Mật khẩu:** dài `limits.password` (8–64) ký tự **và tối đa 72 byte UTF-8** (giới hạn của BCrypt; chữ có dấu và emoji chiếm nhiều byte hơn). Mật khẩu **không** bỏ khoảng trắng hai đầu, được chuẩn hóa NFC trước khi băm và khi so sánh.
+  - **Tên hiển thị:** theo `limits.display-name`.
+- **BR-AC-4** Người dùng được **đăng xuất**, **đổi tên hiển thị**, **đổi mật khẩu**:
+  - Đổi mật khẩu phải nhập đúng mật khẩu cũ; sai → `CURRENT_PASSWORD_INCORRECT` và **tính vào bộ đếm BR-AC-5**; tài khoản đang bị khóa → `LOGIN_LOCKED`. Đổi thành công thì đặt lại bộ đếm. Mật khẩu mới phải khác mật khẩu cũ.
+  - Đổi mật khẩu xong, **mọi phiên và mọi thiết bị "ghi nhớ đăng nhập" khác** của tài khoản bị đăng xuất; thiết bị đang dùng giữ đăng nhập.
+- **BR-AC-5** Đăng nhập sai liên tiếp `auth.max-failed-logins` lần → tài khoản bị khóa đăng nhập trong `auth.lockout-duration`. Đăng nhập thành công đặt lại bộ đếm. Thông báo sai luôn chung: **"Email hoặc mật khẩu không đúng"** (email không tồn tại cũng mất thời gian phản hồi như sai mật khẩu).
+  - Lần sai thứ `auth.max-failed-logins` khóa ngay; bộ đếm về 0, khóa tới `now + lockout-duration`.
+  - Đang khóa → `LOGIN_LOCKED` (429) kèm số phút còn lại; không kiểm tra mật khẩu, không đếm, không kéo dài khóa. Hết khóa đúng tại thời điểm `locked_until`.
+- **BR-AC-6** **Duy trì đăng nhập:** phiên hết hạn sau 30 phút không hoạt động (mỗi request gia hạn). Khi đăng nhập/đăng ký có thể chọn **"Ghi nhớ đăng nhập"** (mặc định bật: request không gửi `rememberMe` thì coi là bật): trình duyệt giữ một token dài hạn, sống `auth.remember-me.duration` kể từ lần dùng cuối, đổi token mới mỗi lần dùng. Phiên hết hạn mà token còn hợp lệ thì server tự đăng nhập lại, người dùng không thấy gì. Token cũ bị dùng lại sau `auth.remember-me.rotation-grace` (dấu hiệu bị đánh cắp) → mọi phiên và token của tài khoản bị thu hồi.
 
 **Mã ghép đôi**
 - **BR-PC-1** `pairCode` gồm 8 ký tự lấy từ bảng chữ in hoa + số, **bỏ các ký tự dễ nhầm** `0 O 1 I L`; sinh bằng `SecureRandom`; duy nhất toàn hệ thống. Hiển thị dạng `K7M2-QX9P`; khi nhập, chấp nhận có/không dấu gạch, không phân biệt hoa thường.
@@ -321,6 +335,9 @@ Các giá trị dưới đây đặt trong `application.yml` (hoặc tương đ�
 | `pair.code-change-daily-limit` | 5 | BR-PC-3 |
 | `auth.max-failed-logins` | 5 | BR-AC-5 |
 | `auth.lockout-duration` | 15 phút | BR-AC-5 |
+| `auth.remember-me.duration` | 30 ngày | BR-AC-6 |
+| `auth.remember-me.rotation-grace` | 1 phút | BR-AC-6 |
+| `server.servlet.session.timeout` | 30 phút | BR-AC-6 |
 | `breakup.pause-duration` | 72 giờ | BR-BR-3 |
 | `event.reminder-days-before` | 3, 1 | BR-EV-7 |
 | `event.reminder-time` | 08:00 | BR-EV-9 |
@@ -339,7 +356,7 @@ Các giá trị dưới đây đặt trong `application.yml` (hoặc tương đ�
 | `limits.secret-max-price` | 1000 | BR-SC-2 |
 | `limits.page-size` | 20 | BR-DI-6, BR-NT-5 và mọi danh sách |
 
-Độ dài `pairCode` (8) **không** nằm trong cấu hình vì là một phần của định dạng mã (BR-PC-1).
+Độ dài `pairCode` (8) **không** nằm trong cấu hình vì là một phần của định dạng mã (BR-PC-1). Giới hạn 72 byte của mật khẩu cũng vậy, vì là giới hạn của thuật toán BCrypt (BR-AC-3).
 
 Mọi nội dung văn bản bắt buộc phải khác rỗng (sau khi bỏ khoảng trắng hai đầu) và không vượt giới hạn trên; kiểm tra ở cả frontend lẫn backend (backend là nơi quyết định). **Cách đếm độ dài:** bỏ khoảng trắng hai đầu (gồm cả khoảng trắng Unicode như NBSP), chuẩn hóa chuỗi về dạng **NFC** rồi đếm theo **code point**: chữ tiếng Việt gõ dạng tổ hợp không bị đếm thừa; emoji đơn (😀) tính 1 ký tự, emoji ghép (❤️, 👍🏽, 👨‍👩‍👧…) có thể tính nhiều ký tự. Frontend và backend đếm giống nhau. CSDL dùng bộ ký tự `utf8mb4`.
 
@@ -434,3 +451,6 @@ Ghi lại các quyết định đã chốt với người phát triển (dùng c
 | 17/11/2026 | Đếm emoji | Giữ cách đếm theo code point; emoji ghép có thể tính nhiều ký tự (không đếm theo grapheme) | §6 |
 | 17/11/2026 | Giao diện | Làm hệ thống thiết kế một lần (bước 1b); mỗi lát: API + test → file `.http` → giao diện hoàn chỉnh dùng component chung | §8 |
 | 21/11/2026 | Mô hình dữ liệu | Thêm bước 1a (`docs/DATA-MODEL.md`). `Archive` sao chép nội dung, không tham chiếu bản gốc; rút lại Bí mật thì xóa giá; `SavedItem`/`Archive` lưu tác giả theo id, hiển thị tên hiện tại; ba giới hạn theo ngày dùng chung bảng đếm `daily_quota` | §8, BR-SC-5, BR-SV-1, BR-BR-4, BR-PR-6, BR-PC-3, BR-SG-2 |
+| 24/11/2026 | Tài khoản (lát 2) | Đang khóa trả `LOGIN_LOCKED` kèm số phút (chấp nhận lộ email có tồn tại vì đăng ký vốn đã lộ; chấp nhận rủi ro người kia cố tình khóa 15 phút); mật khẩu ≤ 72 byte, không trim, NFC; email ASCII; đăng ký xong đăng nhập luôn; đổi mật khẩu đăng xuất mọi phiên/thiết bị khác, sai mật khẩu cũ tính vào bộ đếm khóa | BR-AC-1, BR-AC-3…5 |
+| 24/11/2026 | Duy trì đăng nhập | Không dùng refresh token kiểu JWT; giữ session cookie 30 phút không hoạt động + "ghi nhớ đăng nhập" 30 ngày bằng token xoay vòng, lưu băm, phát hiện dùng lại | BR-AC-6, §6 |
+| 24/11/2026 | Quy ước API | URL REST (`/api/users`, `/api/sessions`); module gọi nhau qua `<module>.api`; lỗi chia hai nhóm message, `fields` cho mọi lỗi gắn ô nhập, `traceId` cho 5xx; danh sách phân trang bằng con trỏ; không bọc response thành công | §2 |

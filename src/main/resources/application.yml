@@ -45,10 +45,15 @@ spring:
 logging:
   pattern:
     level: "%5p [%X{traceId:-}]"   # request id from RequestIdFilter, also returned as X-Request-Id
+  level:
+    # Hibernate logs every constraint violation at WARN with the offending values (e-mails, pair codes).
+    # GlobalExceptionHandler already logs what matters, without personal data.
+    org.hibernate.orm.jdbc.error: ERROR
 
 server:
   servlet:
     session:
+      timeout: 30m                 # idle timeout, extended by every request (SPEC BR-AC-6)
       cookie:
         name: LOVESECRET_SESSION   # not the default JSESSIONID, so other localhost apps don't clash
         http-only: true
@@ -63,6 +68,9 @@ app:
 auth:
   max-failed-logins: 5
   lockout-duration: 15m
+  remember-me:
+    duration: 30d
+    rotation-grace: 1m
 
 pair:
   code-change-daily-limit: 5

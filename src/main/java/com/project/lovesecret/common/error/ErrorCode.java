@@ -24,7 +24,15 @@ public enum ErrorCode {
     CONFLICT(HttpStatus.CONFLICT, SYSTEM, "Dữ liệu vừa thay đổi, vui lòng thử lại."),
     /** Any other client error raised by the framework (406, 413…); the original status is kept. */
     REQUEST_REJECTED(HttpStatus.BAD_REQUEST, SYSTEM, "Yêu cầu không hợp lệ."),
-    INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, SYSTEM, "Đã có lỗi xảy ra, vui lòng thử lại sau.");
+    INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, SYSTEM, "Đã có lỗi xảy ra, vui lòng thử lại sau."),
+
+    // --- Accounts (SPEC 5.1) ---
+    EMAIL_TAKEN(HttpStatus.CONFLICT, CLIENT, "Email này đã được dùng cho một tài khoản khác."),
+    /** Same text whether the e-mail exists or the password is wrong (BR-AC-5). */
+    BAD_CREDENTIALS(HttpStatus.UNAUTHORIZED, SYSTEM, "Email hoặc mật khẩu không đúng."),
+    /** The service puts the remaining minutes into the message. */
+    LOGIN_LOCKED(HttpStatus.TOO_MANY_REQUESTS, CLIENT, "Bạn đã nhập sai quá nhiều lần. Hãy thử lại sau ít phút."),
+    CURRENT_PASSWORD_INCORRECT(HttpStatus.BAD_REQUEST, CLIENT, "Mật khẩu hiện tại không đúng.");
 
     /**
      * Who can act on the error, which decides how much the message may say

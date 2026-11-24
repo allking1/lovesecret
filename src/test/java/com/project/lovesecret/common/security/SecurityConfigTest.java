@@ -164,6 +164,7 @@ class SecurityConfigTest {
                 .isEqualTo("LOVESECRET_SESSION");
         assertThat(environment.getProperty("server.servlet.session.cookie.http-only"))
                 .isEqualTo("true");
+        assertThat(environment.getProperty("server.servlet.session.timeout")).isEqualTo("30m"); // BR-AC-6
         assertThat(environment.getProperty("spring.jpa.properties.jakarta.persistence.validation.mode"))
                 .isEqualTo("none");
     }

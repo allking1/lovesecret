@@ -16,6 +16,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.project.lovesecret.common.web.RequestIdFilter;
 import com.project.lovesecret.support.IntegrationTest;
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.RequestDispatcher;
 import jakarta.validation.Path;
 import java.util.Arrays;
 import java.util.List;
@@ -24,6 +26,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 /** SPEC §2: every error is an HTTP status + {"code", "message"} (+ "fields" for validation). */
 @IntegrationTest
@@ -178,6 +181,46 @@ class ErrorHandlingTest {
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"));
     }
 
+    /**
+     * An exception that escapes a security filter is forwarded by the container to /error, keeping the
+     * original method. It must come back as ApiError 500 with the request's traceId, not as 401/403.
+     */
+    @Test
+    void errorDispatchOfAWrite_returnsApiError500WithTraceId() throws Exception {
+        mvc.perform(post("/error").with(errorDispatch(500, new IllegalStateException("db down at host x"))))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
+                .andExpect(jsonPath("$.traceId").value("trace-1"))
+                .andExpect(content().string(not(containsString("db down"))));
+    }
+
+    @Test
+    void errorDispatchOfAClientError_keepsTheStatus() throws Exception {
+        mvc.perform(get("/error").with(errorDispatch(404, null)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"))
+                .andExpect(jsonPath("$.traceId").doesNotExist());
+    }
+
+    @Test
+    void openingErrorDirectly_isNotFound() throws Exception {
+        mvc.perform(get("/error"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    }
+
+    private static RequestPostProcessor errorDispatch(int status, Throwable failure) {
+        return request -> {
+            // What the container sets when it forwards a failed request to /error.
+            request.setDispatcherType(DispatcherType.ERROR);
+            request.setAttribute(RequestDispatcher.ERROR_REQUEST_URI, "/api/users/me");
+            request.setAttribute(RequestDispatcher.ERROR_STATUS_CODE, status);
+            request.setAttribute(RequestDispatcher.ERROR_EXCEPTION, failure);
+            request.setAttribute(RequestIdFilter.ATTRIBUTE, "trace-1");
+            return request;
+        };
+    }
+
     @Test
     void frameworkConflict_returnsConflictCode() throws Exception {
         mvc.perform(get("/api/test/conflict").with(user("an")))
@@ -195,11 +238,9 @@ class ErrorHandlingTest {
 
     @Test
     void constraintNames_areComparedWithoutTablePrefixOrCase() {
-        assertThat(GlobalExceptionHandler.normalizeConstraintName("users.UK_users_email"))
-                .isEqualTo("uk_users_email");
-        assertThat(GlobalExceptionHandler.normalizeConstraintName("uk_users_email"))
-                .isEqualTo("uk_users_email");
-        assertThat(GlobalExceptionHandler.normalizeConstraintName(null)).isNull();
+        assertThat(DatabaseConstraints.normalizeName("users.UK_users_email")).isEqualTo("uk_users_email");
+        assertThat(DatabaseConstraints.normalizeName("uk_users_email")).isEqualTo("uk_users_email");
+        assertThat(DatabaseConstraints.normalizeName(null)).isNull();
     }
 
     /** Violation paths: "create.arg0.content" → "content"; a class-level rule ends unnamed. */

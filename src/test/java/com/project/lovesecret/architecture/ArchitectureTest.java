@@ -2,16 +2,22 @@ package com.project.lovesecret.architecture;
 
 import static com.tngtech.archunit.core.domain.JavaCall.Predicates.target;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.assignableTo;
+import static com.tngtech.archunit.core.domain.properties.HasName.Predicates.nameMatching;
 import static com.tngtech.archunit.core.domain.properties.HasOwner.Predicates.With.owner;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noCodeUnits;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMethods;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
+import com.project.lovesecret.common.time.ClockConfig;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.Dependency;
+import com.tngtech.archunit.core.domain.JavaCall;
 import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaCodeUnit;
 import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
@@ -22,14 +28,18 @@ import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import com.tngtech.archunit.library.GeneralCodingRules;
 import jakarta.persistence.Entity;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.data.repository.Repository;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.RestController;
@@ -162,24 +172,18 @@ class ArchitectureTest {
 
     /** "Now" comes only from the injected Clock, so tests can move time (CLAUDE.md). */
     @ArchTest
-    static final ArchRule timeComesFromTheClock = noClasses()
-            .should()
-            .callMethod(Instant.class, "now")
-            .orShould()
-            .callMethod(LocalDate.class, "now")
-            .orShould()
-            .callMethod(LocalDateTime.class, "now")
-            .orShould()
-            .callMethod(LocalTime.class, "now")
-            .orShould()
-            .callMethod(ZonedDateTime.class, "now")
-            .orShould()
-            .callMethod(OffsetDateTime.class, "now")
-            .orShould()
-            .callMethod(System.class, "currentTimeMillis")
-            .orShould()
-            .callConstructor(Date.class)
+    static final ArchRule timeComesFromTheClock = classes()
+            .should(notReadTheSystemTime())
             .as("read the time with an injected Clock, e.g. Instant.now(clock)");
+
+    /** Only ClockConfig creates the system clock; everything else gets it injected. */
+    @ArchTest
+    static final ArchRule onlyClockConfigCreatesTheSystemClock = noClasses()
+            .that()
+            .doNotHaveFullyQualifiedName(ClockConfig.class.getName())
+            .should()
+            .callMethodWhere(target(owner(assignableTo(Clock.class))).and(target(nameMatching("system.*"))))
+            .as("inject Clock instead of Clock.system*()");
 
     @ArchTest
     static final ArchRule noFieldInjection = GeneralCodingRules.NO_CLASSES_SHOULD_USE_FIELD_INJECTION;
@@ -206,8 +210,13 @@ class ArchitectureTest {
             .because("Spring's own subclasses may still be handled, but our code never creates one");
 
     @ArchTest
-    static final ArchRule optionalIsOnlyAReturnType =
-            noMethods().should().haveRawParameterTypes(Optional.class).as("Optional is only used as a return type");
+    static final ArchRule optionalIsNeverAParameter = noCodeUnits()
+            .should(haveAParameterOfType(Optional.class))
+            .as("Optional is only used as a return type, never as a parameter");
+
+    @ArchTest
+    static final ArchRule optionalIsNeverAField =
+            noFields().should().haveRawType(Optional.class).as("Optional is never a field");
 
     @ArchTest
     static final ArchRule noOptionalGet =
@@ -222,7 +231,78 @@ class ArchitectureTest {
             .notHaveRawReturnType(entityClasses())
             .allowEmptyShould(true);
 
+    /** {@code security} packages exist only in {@code common} and {@code auth} (java-architecture.md). */
+    @ArchTest
+    static final ArchRule securityPackagesOnlyInCommonAndAuth = classes()
+            .that()
+            .resideInAPackage("..security..")
+            .should()
+            .resideInAnyPackage(BASE + ".common.security..", BASE + ".auth.security..");
+
+    /** Services hand DTOs or results to controllers; entities never leave the service layer. */
+    @ArchTest
+    static final ArchRule publicServiceMethodsReturnNoEntity = methods()
+            .that()
+            .areDeclaredInClassesThat()
+            .resideInAPackage("..service..")
+            .and()
+            .arePublic()
+            .should()
+            .notHaveRawReturnType(entityClasses())
+            .allowEmptyShould(true);
+
     // ---------------------------------------------------------------- helpers
+
+    /**
+     * Reports {@code now()} / {@code now(ZoneId)} of java.time, {@code currentTimeMillis()} and
+     * {@code new Date()}. Used with {@code classes().should(...)}: under {@code noClasses()} a custom
+     * condition is inverted, and one that only reports violations would then never fail.
+     */
+    private static ArchCondition<JavaClass> notReadTheSystemTime() {
+        Set<Class<?>> timeTypes = Set.of(
+                Instant.class,
+                LocalDate.class,
+                LocalDateTime.class,
+                LocalTime.class,
+                ZonedDateTime.class,
+                OffsetDateTime.class);
+        return new ArchCondition<>("not read the system time") {
+            @Override
+            public void check(JavaClass origin, ConditionEvents events) {
+                for (JavaCall<?> call : allCalls(origin)) {
+                    var target = call.getTarget();
+                    boolean systemNow = target.getName().equals("now")
+                            && timeTypes.stream()
+                                    .anyMatch(t -> target.getOwner().isEquivalentTo(t))
+                            && target.getRawParameterTypes().stream().noneMatch(p -> p.isAssignableTo(Clock.class));
+                    boolean millis = target.getOwner().isEquivalentTo(System.class)
+                            && target.getName().equals("currentTimeMillis");
+                    boolean newDate = target.getOwner().isEquivalentTo(Date.class)
+                            && target.getName().equals("<init>")
+                            && target.getRawParameterTypes().isEmpty();
+                    if (systemNow || millis || newDate) {
+                        events.add(SimpleConditionEvent.violated(call, call.getDescription()));
+                    }
+                }
+            }
+        };
+    }
+
+    private static List<JavaCall<?>> allCalls(JavaClass origin) {
+        List<JavaCall<?>> calls = new ArrayList<>(origin.getMethodCallsFromSelf());
+        calls.addAll(origin.getConstructorCallsFromSelf());
+        return calls;
+    }
+
+    private static ArchCondition<JavaCodeUnit> haveAParameterOfType(Class<?> type) {
+        return new ArchCondition<>("have a parameter of type " + type.getSimpleName()) {
+            @Override
+            public void check(JavaCodeUnit unit, ConditionEvents events) {
+                boolean has = unit.getRawParameterTypes().stream().anyMatch(p -> p.isEquivalentTo(type));
+                events.add(new SimpleConditionEvent(unit, has, unit.getDescription()));
+            }
+        };
+    }
 
     /** First package segment after {@link #BASE}, e.g. "auth"; empty for the application class. */
     static String moduleOf(JavaClass javaClass) {

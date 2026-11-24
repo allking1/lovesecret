@@ -1,2 +1,14 @@
-/mvnw text eol=lf
+# Every text file is LF in the repository AND in the working tree, whatever core.autocrlf says,
+# so Spotless (lineEndings UNIX) passes on any machine and any fresh clone.
+* text=auto eol=lf
+
+# Windows scripts need CRLF to run.
 *.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Binary assets: never touch.
+*.woff2 binary
+*.png binary
+*.jpg binary
+*.ico binary
+*.jar binary

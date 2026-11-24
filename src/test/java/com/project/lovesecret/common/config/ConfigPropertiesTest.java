@@ -64,6 +64,8 @@ class ConfigPropertiesTest {
 
         assertThat(auth.maxFailedLogins()).isEqualTo(5);
         assertThat(auth.lockoutDuration()).isEqualTo(Duration.ofMinutes(15));
+        assertThat(auth.rememberMe().duration()).isEqualTo(Duration.ofDays(30));
+        assertThat(auth.rememberMe().rotationGrace()).isEqualTo(Duration.ofMinutes(1));
 
         assertThat(pair.codeChangeDailyLimit()).isEqualTo(5);
         assertThat(pair.request().ttl()).isEqualTo(Duration.ofHours(72));
