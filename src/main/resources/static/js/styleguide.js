@@ -6,7 +6,9 @@ import { el, icon, $, $$ } from './dom.js';
 import { attachCounters, attachPasswordToggles, showFieldErrors, clearFieldErrors, withBusy } from './form.js';
 import { confirmDialog } from './dialog.js';
 import { toast } from './toast.js';
-import { formatPairCode, normalizePairCode } from './format.js';
+import { PAIR_CODE_ALPHABET, formatPairCode } from './format.js';
+import { attachPairCodeInput } from './pair-code-input.js';
+import { attachInviteCopy } from './invite-card.js';
 import { ApiError } from './api.js';
 
 const shell = mountShell({ variant: 'app', user: { displayName: 'Linh' } });
@@ -91,23 +93,55 @@ $$('[data-step]').forEach((button) =>
   }),
 );
 
-$('#sg-copy')?.addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText($('#sg-code-value').textContent);
-    toast('Đã sao chép mã ghép đôi.');
-  } catch {
-    toast('Không sao chép được. Hãy chọn mã rồi sao chép thủ công.', { type: 'error' });
-  }
-});
-
-$('#sg-code-input')?.addEventListener('blur', (event) => {
-  event.target.value = formatPairCode(normalizePairCode(event.target.value));
-});
-
 $('#sg-busy')?.addEventListener('click', (event) =>
   withBusy(event.currentTarget, 'Đang tặng', () => new Promise((r) => setTimeout(r, 1500)))
     .then(() => toast('Đã tặng 3 sao cho Khoa.')),
 );
+
+// ---- Pairing ----
+const invite = $('#sg-invite');
+if (invite) {
+  const copyButton = $('.invite-card__copy', invite);
+  const changeButton = $('[data-change-code]', invite);
+  attachInviteCopy(invite, () => $('[data-code-text]', invite).textContent);
+
+  changeButton.addEventListener('click', async () => {
+    invite.classList.add('invite-card--busy');
+    invite.setAttribute('aria-busy', 'true');
+    copyButton.disabled = changeButton.disabled = true;
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    const code = Array.from({ length: 8 }, () => PAIR_CODE_ALPHABET[Math.floor(Math.random() * PAIR_CODE_ALPHABET.length)]).join('');
+    const [left, right] = $$('.invite-card__half', invite);
+    left.textContent = code.slice(0, 4);
+    right.textContent = code.slice(4);
+    $('[data-code-text]', invite).textContent = formatPairCode(code);
+    invite.classList.remove('invite-card--busy');
+    invite.removeAttribute('aria-busy');
+    copyButton.disabled = changeButton.disabled = false;
+    toast('Đã đổi mã ghép đôi.');
+  });
+}
+
+$$('.code-entry__input').forEach((input) => attachPairCodeInput(input));
+
+const letters = $('#sg-letters');
+const letterTemplates = letters ? $$('.letter', letters).map((letter) => letter.cloneNode(true)) : [];
+letters?.addEventListener('click', (event) => {
+  const letter = event.target.closest('[data-answer]')?.closest('.letter');
+  if (!letter) return;
+  letter.classList.add('letter--leaving');
+  letter.addEventListener('animationend', () => letter.remove(), { once: true });
+});
+$('#sg-restore-letters')?.addEventListener('click', () =>
+  letters.replaceChildren(...letterTemplates.map((letter) => letter.cloneNode(true))),
+);
+
+$('#sg-replay-seal')?.addEventListener('click', () => {
+  const seal = $('#sg-couple');
+  seal.classList.remove('couple-seal--just-paired');
+  void seal.offsetWidth; // restart the animation
+  seal.classList.add('couple-seal--just-paired');
+});
 
 // ---- Feedback ----
 $('#sg-toast')?.addEventListener('click', () => toast('Đã lưu trang nhật ký.'));

@@ -129,6 +129,11 @@ class SecurityConfigTest {
         mvc.perform(get("/js/api.js")).andExpect(status().isOk());
         mvc.perform(get("/js/session.js")).andExpect(status().isOk());
         mvc.perform(get("/js/pages/home.js")).andExpect(status().isOk());
+        mvc.perform(get("/pairing/pair.html")).andExpect(status().isOk());
+        mvc.perform(get("/pairing/pair.js")).andExpect(status().isOk());
+        mvc.perform(get("/js/pair-code-input.js")).andExpect(status().isOk());
+        mvc.perform(get("/js/refresh.js")).andExpect(status().isOk());
+        mvc.perform(get("/js/invite-card.js")).andExpect(status().isOk());
         mvc.perform(get("/js/shell.js")).andExpect(status().isOk());
         mvc.perform(get("/css/tokens.css")).andExpect(status().isOk());
         mvc.perform(get("/css/components.css")).andExpect(status().isOk());

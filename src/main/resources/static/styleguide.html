@@ -19,7 +19,7 @@
     <p class="prose text-muted">Mọi trang của LoveSecret chỉ ghép từ token và component trên trang này. Luật dùng: <code>docs/DESIGN-SYSTEM.md</code>.</p>
     <nav class="sg-toc" aria-label="Mục lục">
       <a href="#mau">Màu</a><a href="#chu">Chữ</a><a href="#khoang-cach">Khoảng cách</a><a href="#icon">Icon</a>
-      <a href="#nut">Nút</a><a href="#form">Form</a><a href="#noi-dung">Nội dung</a>
+      <a href="#nut">Nút</a><a href="#form">Form</a><a href="#noi-dung">Nội dung</a><a href="#ghep-doi">Ghép đôi</a>
       <a href="#thong-bao">Thông báo</a><a href="#dieu-huong">Điều hướng</a><a href="#trang-thai">Trạng thái</a>
     </nav>
   </header>
@@ -56,6 +56,8 @@
       <div class="sg-swatch" data-token="--color-branch"><div class="sg-swatch__chip"></div><div class="sg-swatch__body"><span class="sg-swatch__name">--color-branch</span><span class="sg-swatch__value"></span><span class="text-muted">Cành hoa</span></div></div>
       <div class="sg-swatch" data-token="--color-wax"><div class="sg-swatch__chip"></div><div class="sg-swatch__body"><span class="sg-swatch__name">--color-wax</span><span class="sg-swatch__value"></span><span class="text-muted">Dấu sáp, mở được</span></div></div>
       <div class="sg-swatch" data-token="--color-wax-dim"><div class="sg-swatch__chip"></div><div class="sg-swatch__body"><span class="sg-swatch__name">--color-wax-dim</span><span class="sg-swatch__value"></span><span class="text-muted">Dấu sáp, chưa đủ sao</span></div></div>
+      <div class="sg-swatch" data-token="--color-star"><div class="sg-swatch__chip"></div><div class="sg-swatch__body"><span class="sg-swatch__name">--color-star</span><span class="sg-swatch__value"></span><span class="text-muted">Sao vàng (cùng <code>--color-star-light</code>, <code>-deep</code>)</span></div></div>
+      <div class="sg-swatch" data-token="--color-star-edge"><div class="sg-swatch__chip"></div><div class="sg-swatch__body"><span class="sg-swatch__name">--color-star-edge</span><span class="sg-swatch__value"></span><span class="text-muted">Viền sao (≥ 3 : 1)</span></div></div>
     </div>
   </section>
 
@@ -109,7 +111,7 @@
     <h2 class="section-title" id="icon"><svg class="section-title__petal" aria-hidden="true"><use href="/img/icons.svg#petal"></use></svg>Icon</h2>
     <p class="sg-note">Tự vẽ trên lưới 24, nét 1.6, màu theo chữ (<code>currentColor</code>). Icon luôn có <code>aria-hidden="true"</code>; nút chỉ có icon phải có <code>aria-label</code>. Trong JS dùng <code>icon('i-bell')</code> từ <code>js/dom.js</code>.</p>
     <div class="sg-example">
-      <svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-star"></use></svg>
+      <svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-bell"></use></svg>
     </div>
     <ul class="sg-icons" id="sg-icons" aria-label="Danh sách icon"></ul>
     <h3 class="subheading sg-sub">Motif nhiều màu</h3>
@@ -118,6 +120,8 @@
       <svg class="section-title__petal" aria-hidden="true"><use href="/img/icons.svg#petal"></use></svg>
       <svg class="envelope__seal" style="position: static; margin: 0" aria-hidden="true"><use href="/img/icons.svg#seal"></use></svg>
       <svg class="stamp__sprig" style="position: static" aria-hidden="true"><use href="/img/icons.svg#sprig"></use></svg>
+      <svg class="stamp__icon" aria-hidden="true"><use href="/img/icons.svg#star"></use></svg>
+      <svg class="couple-seal__emblem" aria-hidden="true"><use href="/img/icons.svg#couple"></use></svg>
       <img src="/img/empty-envelope.svg" alt="" width="110">
     </div>
   </section>
@@ -138,7 +142,7 @@
     <div class="sg-example">
       <div class="cluster">
         <button type="button" class="btn" disabled>40 sao, cần thêm 16 sao</button>
-        <button type="button" class="btn btn--primary" id="sg-busy"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-star"></use></svg>Tặng 3 sao</button>
+        <button type="button" class="btn btn--primary" id="sg-busy"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#star"></use></svg>Tặng 3 sao</button>
       </div>
     </div>
     <p class="sg-note">Bấm "Tặng 3 sao" để xem trạng thái đang gửi (<code>withBusy()</code> trong <code>js/form.js</code>).</p>
@@ -212,20 +216,7 @@
           <button type="button" class="stepper__btn" data-step="1" aria-label="Thêm một sao"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-plus"></use></svg></button>
         </div>
         <span class="text-sm text-muted">Hôm nay còn tặng được 7 sao</span>
-        <button type="button" class="btn btn--primary push" id="sg-give"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-star"></use></svg>Tặng 3 sao</button>
-      </div>
-    </div>
-    <h3 class="subheading sg-sub">Mã ghép đôi</h3>
-    <div class="sg-example">
-      <div class="cluster" style="--cluster-gap: var(--space-6); align-items: flex-end">
-        <div class="stack stack--sm">
-          <span class="field__label">Mã của bạn</span>
-          <div class="pair-code"><span class="pair-code__value" id="sg-code-value">K7M2-QX9P</span><button type="button" class="btn btn--icon" id="sg-copy" aria-label="Sao chép mã ghép đôi"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-copy"></use></svg></button></div>
-        </div>
-        <div class="field">
-          <label class="field__label" for="sg-code-input">Mã của người ấy</label>
-          <input class="input code-input" id="sg-code-input" name="pairCode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7M2-QX9P">
-        </div>
+        <button type="button" class="btn btn--primary push" id="sg-give"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#star"></use></svg>Tặng 3 sao</button>
       </div>
     </div>
     <h3 class="subheading sg-sub">Bị khóa khi tạm ngưng</h3>
@@ -294,7 +285,7 @@
           <div class="stamp__inner">
             <svg class="stamp__sprig" aria-hidden="true"><use href="/img/icons.svg#sprig"></use></svg>
             <span class="stamp__value" aria-hidden="true">24</span>
-            <svg class="stamp__icon" aria-hidden="true"><use href="/img/icons.svg#i-star"></use></svg>
+            <svg class="stamp__icon" aria-hidden="true"><use href="/img/icons.svg#star"></use></svg>
             <span class="stamp__label" aria-hidden="true">sao trong ví</span>
           </div>
         </div>
@@ -303,7 +294,7 @@
             <svg class="envelope__seal" aria-hidden="true"><use href="/img/icons.svg#seal"></use></svg>
             <span class="meta"><svg class="icon icon--sm" aria-hidden="true"><use href="/img/icons.svg#i-lock"></use></svg>Còn niêm phong</span>
             <span class="envelope__title">Chuyện hôm sinh nhật</span>
-            <button type="button" class="btn btn--primary"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-star"></use></svg>Mở bằng 15 sao</button>
+            <button type="button" class="btn btn--primary"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#star"></use></svg>Mở bằng 15 sao</button>
           </div>
           <div class="envelope envelope--locked">
             <svg class="envelope__seal" aria-hidden="true"><use href="/img/icons.svg#seal"></use></svg>
@@ -318,6 +309,191 @@
     <h3 class="subheading sg-sub">Thẻ</h3>
     <div class="sg-example">
       <div class="card stack stack--sm"><span class="subheading">Tặng sao cho Khoa</span><span class="text-sm text-muted">Thẻ nổi trên tờ thư, cho form hoặc nhóm nội dung cần tách riêng.</span></div>
+    </div>
+  </section>
+
+  <!-- ===================== Ghép đôi ===================== -->
+  <section class="section" aria-labelledby="ghep-doi">
+    <h2 class="section-title" id="ghep-doi"><svg class="section-title__petal" aria-hidden="true"><use href="/img/icons.svg#petal"></use></svg>Ghép đôi</h2>
+    <h3 class="subheading">Vé mời: mã của mình</h3>
+    <p class="sg-note">Mã chia hai nửa như tấm vé xé đôi. Nút sao chép đổi thành dấu tích 2 giây và báo qua vùng <code>role="status"</code>. Đang đổi mã: <code>--busy</code> + <code>aria-busy</code>, nút tắt. <code>--compact</code> cho trang chủ.</p>
+    <div class="sg-example">
+      <div class="invite-card" id="sg-invite">
+        <div class="invite-card__ticket">
+          <p class="invite-card__code">
+            <span class="visually-hidden">Mã ghép đôi của bạn: <span data-code-text>K7M2-QX9P</span></span>
+            <span class="invite-card__half" aria-hidden="true">K7M2</span>
+            <span class="invite-card__perforation" aria-hidden="true"></span>
+            <span class="invite-card__half" aria-hidden="true">QX9P</span>
+          </p>
+        </div>
+        <div class="invite-card__footer">
+          <button type="button" class="btn btn--icon invite-card__copy" aria-label="Sao chép mã"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-copy"></use></svg></button>
+          <button type="button" class="btn btn--quiet" data-change-code>Đổi mã</button>
+          <span class="invite-card__quota">Còn 4 lần hôm nay</span>
+        </div>
+        <p class="visually-hidden" role="status" data-status></p>
+      </div>
+    </div>
+    <div class="sg-example">
+      <div class="grid-auto">
+        <div class="invite-card invite-card--copied">
+          <div class="invite-card__ticket">
+            <p class="invite-card__code">
+              <span class="visually-hidden">Mã ghép đôi của bạn: K7M2-QX9P</span>
+              <span class="invite-card__half" aria-hidden="true">K7M2</span>
+              <span class="invite-card__perforation" aria-hidden="true"></span>
+              <span class="invite-card__half" aria-hidden="true">QX9P</span>
+            </p>
+          </div>
+          <div class="invite-card__footer">
+            <button type="button" class="btn btn--icon invite-card__copy" aria-label="Sao chép mã"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-check"></use></svg></button>
+            <button type="button" class="btn btn--quiet">Đổi mã</button>
+            <span class="invite-card__quota">Còn 4 lần hôm nay</span>
+          </div>
+        </div>
+        <div class="invite-card invite-card--busy" aria-busy="true">
+          <div class="invite-card__ticket">
+            <p class="invite-card__code">
+              <span class="visually-hidden">Đang đổi mã</span>
+              <span class="invite-card__half" aria-hidden="true">K7M2</span>
+              <span class="invite-card__perforation" aria-hidden="true"></span>
+              <span class="invite-card__half" aria-hidden="true">QX9P</span>
+            </p>
+          </div>
+          <div class="invite-card__footer">
+            <button type="button" class="btn btn--icon invite-card__copy" aria-label="Sao chép mã" disabled><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-copy"></use></svg></button>
+            <button type="button" class="btn btn--quiet" disabled>Đổi mã</button>
+            <span class="invite-card__quota">Còn 4 lần hôm nay</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="sg-example">
+      <div class="invite-card invite-card--compact">
+        <div class="invite-card__ticket">
+          <p class="invite-card__code">
+            <span class="visually-hidden">Mã ghép đôi của bạn: K7M2-QX9P</span>
+            <span class="invite-card__half" aria-hidden="true">K7M2</span>
+            <span class="invite-card__perforation" aria-hidden="true"></span>
+            <span class="invite-card__half" aria-hidden="true">QX9P</span>
+          </p>
+        </div>
+        <div class="invite-card__footer">
+          <button type="button" class="btn btn--icon invite-card__copy" aria-label="Sao chép mã"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-copy"></use></svg></button>
+        </div>
+      </div>
+    </div>
+
+    <h3 class="subheading sg-sub">Ô nhập mã của người ấy</h3>
+    <p class="sg-note"><code>attachPairCodeInput(input)</code> trong <code>js/pair-code-input.js</code>: tự in hoa, tự chèn gạch, bỏ khoảng trắng, dấu gạch và dấu câu (giữ mọi chữ và số để server báo lỗi định dạng), nhận cả "k7m2 qx9p" khi dán; 8 chấm cánh hoa tô dần theo số ký tự hợp lệ. Lỗi từ server hiện qua <code>.field__error</code> như mọi ô khác.</p>
+    <div class="sg-example">
+      <div class="grid-auto">
+        <div class="field">
+          <label class="field__label center-text" for="sg-code-empty">Mã của người ấy</label>
+          <div class="code-entry">
+            <input class="input code-entry__input" id="sg-code-empty" name="pairCode">
+            <div class="code-entry__progress" aria-hidden="true"></div>
+          </div>
+        </div>
+        <div class="field">
+          <label class="field__label center-text" for="sg-code-half">Đang gõ</label>
+          <div class="code-entry">
+            <input class="input code-entry__input" id="sg-code-half" name="pairCode" value="K7M2Q">
+            <div class="code-entry__progress" aria-hidden="true"></div>
+          </div>
+        </div>
+        <div class="field">
+          <label class="field__label center-text" for="sg-code-full">Đủ 8 ký tự</label>
+          <div class="code-entry">
+            <input class="input code-entry__input" id="sg-code-full" name="pairCode" value="K7M2QX9P">
+            <div class="code-entry__progress" aria-hidden="true"></div>
+          </div>
+        </div>
+        <div class="field">
+          <label class="field__label center-text" for="sg-code-error">Lỗi từ server</label>
+          <div class="code-entry">
+            <input class="input code-entry__input" id="sg-code-error" name="pairCode" value="H4TN8RWE" aria-invalid="true" aria-describedby="sg-code-error-msg">
+            <div class="code-entry__progress" aria-hidden="true"></div>
+            <span class="field__error" id="sg-code-error-msg"><svg class="icon icon--sm" aria-hidden="true"><use href="/img/icons.svg#i-alert"></use></svg>Không thể gửi yêu cầu tới mã này.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <h3 class="subheading sg-sub">Thư máy bay: lời mời đang gửi</h3>
+    <div class="sg-example">
+      <div class="airmail">
+        <div class="airmail__body">
+          <span class="airmail__to">Gửi tới</span>
+          <span class="airmail__name">Minh Thư</span>
+          <div class="airmail__footer">
+            <span class="expiry"><svg class="icon icon--sm" aria-hidden="true"><use href="/img/icons.svg#i-clock"></use></svg>Còn 2 ngày 23 giờ</span>
+            <button type="button" class="btn btn--quiet">Hủy lời mời</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <h3 class="subheading sg-sub">Thư niêm sáp: lời mời đến</h3>
+    <p class="sg-note">Dấu sáp in chữ cái đầu tên người gửi. Nhiều thư xếp thành <code>.letter-stack</code>, lệch nhẹ xen kẽ (thẳng lại trên điện thoại). Thư vừa trả lời nhận <code>--leaving</code> rồi được gỡ khi <code>animationend</code>. <code>.expiry--soon</code> khi còn dưới 12 giờ.</p>
+    <div class="sg-example">
+      <div class="letter-stack" id="sg-letters">
+        <article class="letter" aria-label="Lời mời từ Khoa">
+          <span class="letter__seal" aria-hidden="true">K</span>
+          <div class="letter__body">
+            <span class="letter__name">Khoa</span>
+            <span class="expiry"><svg class="icon icon--sm" aria-hidden="true"><use href="/img/icons.svg#i-clock"></use></svg>Còn 2 ngày 5 giờ</span>
+          </div>
+          <div class="letter__footer">
+            <button type="button" class="btn btn--quiet" data-answer>Từ chối<span class="visually-hidden"> lời mời của Khoa</span></button>
+            <button type="button" class="btn btn--secondary" data-answer><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-link"></use></svg>Ghép đôi<span class="visually-hidden"> với Khoa</span></button>
+          </div>
+        </article>
+        <article class="letter" aria-label="Lời mời từ Bảo Ngọc">
+          <span class="letter__seal" aria-hidden="true">B</span>
+          <div class="letter__body">
+            <span class="letter__name">Bảo Ngọc</span>
+            <span class="expiry"><svg class="icon icon--sm" aria-hidden="true"><use href="/img/icons.svg#i-clock"></use></svg>Còn 1 ngày 2 giờ</span>
+          </div>
+          <div class="letter__footer">
+            <button type="button" class="btn btn--quiet" data-answer>Từ chối<span class="visually-hidden"> lời mời của Bảo Ngọc</span></button>
+            <button type="button" class="btn btn--secondary" data-answer><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-link"></use></svg>Ghép đôi<span class="visually-hidden"> với Bảo Ngọc</span></button>
+          </div>
+        </article>
+        <article class="letter" aria-label="Lời mời từ Đăng">
+          <span class="letter__seal" aria-hidden="true">Đ</span>
+          <div class="letter__body">
+            <span class="letter__name">Đăng</span>
+            <span class="expiry expiry--soon"><svg class="icon icon--sm" aria-hidden="true"><use href="/img/icons.svg#i-clock"></use></svg>Còn 9 giờ</span>
+          </div>
+          <div class="letter__footer">
+            <button type="button" class="btn btn--quiet" data-answer>Từ chối<span class="visually-hidden"> lời mời của Đăng</span></button>
+            <button type="button" class="btn btn--secondary" data-answer><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-link"></use></svg>Ghép đôi<span class="visually-hidden"> với Đăng</span></button>
+          </div>
+        </article>
+      </div>
+    </div>
+
+    <h3 class="subheading sg-sub">Dấu cặp đôi</h3>
+    <p class="sg-note">Hai tên nối bằng ruy băng vào hình đôi nam nữ sắp hôn nhau (symbol <code>couple</code>). <code>--just-paired</code> chỉ một lần, ngay sau khi bấm "Ghép đôi": hình hiện ra và nảy nhẹ (tắt khi <code>prefers-reduced-motion</code>).</p>
+    <div class="sg-example">
+      <div class="couple-seal" id="sg-couple">
+        <p class="couple-seal__names">
+          <span class="couple-seal__name">Linh</span>
+          <span class="couple-seal__ribbon" aria-hidden="true"></span>
+          <svg class="couple-seal__emblem" aria-hidden="true"><use href="/img/icons.svg#couple"></use></svg>
+          <span class="visually-hidden">và</span>
+          <span class="couple-seal__ribbon" aria-hidden="true"></span>
+          <span class="couple-seal__name">Khoa</span>
+        </p>
+        <p class="couple-seal__day">Ngày thứ 12</p>
+        <p class="couple-seal__since">từ 13/11/2026</p>
+      </div>
+    </div>
+    <div class="cluster">
+      <button type="button" class="btn btn--secondary" id="sg-replay-seal"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-refresh"></use></svg>Xem lại lúc ghép đôi</button>
+      <button type="button" class="btn btn--secondary" id="sg-restore-letters">Đặt lại xấp thư</button>
     </div>
   </section>
 

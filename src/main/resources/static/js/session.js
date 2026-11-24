@@ -2,6 +2,7 @@
 //
 //   const me = await requireUser();          // pages that need login: redirects, never returns null
 //   const me = await getCurrentUser();       // pages for both: null when nobody is signed in
+//   const couple = await getCurrentCouple(); // null when not paired yet
 //   catch (e) { if (redirectIfSignedOut(e)) return; … }   // a later call found the session gone
 //
 // The 401 redirect lives here, not in api.js: the login page itself gets 401 BAD_CREDENTIALS.
@@ -20,6 +21,27 @@ export async function getCurrentUser() {
     return await api('GET', '/api/users/me');
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) return null;
+    throw error;
+  }
+}
+
+/**
+ * sessionStorage key set by the pairing page right after the couple is formed, so the home page
+ * plays the couple seal's one-time animation (.couple-seal--just-paired) and then removes it.
+ */
+export const JUST_PAIRED_KEY = 'lovesecret.justPaired';
+
+/**
+ * The caller's couple, or null when not paired (403 NOT_IN_COUPLE). Other failures, including 401,
+ * are thrown (use redirectIfSignedOut).
+ * @returns {Promise<{id: number, partner: {displayName: string}, status: 'ACTIVE'|'PAUSED',
+ *   startedOn: string, dayNumber: number} | null>}
+ */
+export async function getCurrentCouple() {
+  try {
+    return await api('GET', '/api/couples/current');
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'NOT_IN_COUPLE') return null;
     throw error;
   }
 }

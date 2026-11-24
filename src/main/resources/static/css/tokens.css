@@ -95,6 +95,11 @@
   --color-branch: #7A5560;
   --color-wax: #B23A62;
   --color-wax-dim: #DDA6B7;
+  /* Sao vàng bóng (symbol star trong img/icons.svg dùng đúng các màu này). */
+  --color-star-light: #FFE07A;
+  --color-star: #F6C445;
+  --color-star-deep: #E3A030;
+  --color-star-edge: #B9771A; /* viền sao: 3.2 trên giấy (WCAG 1.4.11) */
 
   /* ---------- Chữ ---------- */
   --font-script: 'Dancing Script', 'Segoe Script', cursive; /* chỉ cho tên, tiêu đề, con số ngắn */
@@ -156,6 +161,7 @@
   /* ---------- Chuyển động ---------- */
   --duration-fast: 150ms;
   --duration-base: 250ms;
+  --duration-slow: 600ms; /* khoảnh khắc một lần: dấu sáp đóng xuống khi vừa ghép đôi */
   --ease: cubic-bezier(0.2, 0, 0, 1);
 
   /* ---------- Mốc màn hình ----------

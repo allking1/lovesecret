@@ -27,14 +27,16 @@
   <div class="stack stack--xl" id="dashboard" hidden>
     <h1 class="display-title" id="greeting">Chào bạn,</h1>
 
-    <section class="summary" aria-labelledby="pair-title">
+    <!-- Đã ghép đôi: dấu cặp đôi (home.js dựng). -->
+    <div id="couple" hidden></div>
+
+    <!-- Chưa ghép đôi: tóm tắt, trang đầy đủ ở pairing/pair.html. -->
+    <section class="summary" aria-labelledby="pair-title" id="pair-summary" hidden>
       <div class="summary__header">
         <h2 class="section-title" id="pair-title"><svg class="section-title__petal" aria-hidden="true"><use href="/img/icons.svg#petal"></use></svg>Ghép đôi</h2>
+        <a class="summary__more" href="/pairing/pair.html">Mở trang ghép đôi<svg class="icon icon--sm" aria-hidden="true"><use href="/img/icons.svg#i-chevron-right"></use></svg></a>
       </div>
-      <div class="empty">
-        <img class="empty__art" src="/img/empty-envelope.svg" alt="">
-        <p class="empty__title">Chưa ghép đôi</p>
-      </div>
+      <div class="cluster" style="--cluster-gap: var(--space-4) var(--space-6)" id="pair-summary-body"></div>
     </section>
   </div>
 </main>

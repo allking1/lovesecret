@@ -807,35 +807,6 @@ button.avatar { cursor: pointer; padding: 0; }
   font-variant-numeric: tabular-nums;
 }
 
-/* Mã ghép đôi: hiển thị + nút sao chép, và ô nhập mã. */
-.pair-code {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-5);
-  border: var(--border-thin) dashed var(--color-ink);
-  border-radius: var(--radius-button);
-  background: var(--color-surface);
-}
-
-.pair-code__value {
-  font-size: var(--text-3xl);
-  font-weight: var(--weight-semibold);
-  letter-spacing: 0.18em;
-  font-variant-numeric: tabular-nums;
-  color: var(--color-ink);
-}
-
-.code-input {
-  max-width: 16rem;
-  font-size: var(--text-xl);
-  font-weight: var(--weight-semibold);
-  letter-spacing: 0.22em;
-  text-align: center;
-  text-transform: uppercase;
-  font-variant-numeric: tabular-nums;
-}
-
 /* Form bị khóa khi cặp đôi đang PAUSED: <fieldset class="lockable" disabled> + .locked-note. */
 .lockable {
   margin: 0;
@@ -1142,7 +1113,401 @@ button.avatar { cursor: pointer; padding: 0; }
 }
 
 /* =========================================================
-   9. Thông báo và hộp thoại
+   9. Ghép đôi: thư từ qua lại
+   Mã của mình là tấm vé mời, lời mời đi là thư máy bay, lời mời đến là thư niêm sáp,
+   ghép xong là hai cái tên chung một con dấu.
+   ========================================================= */
+
+/* ---- Tấm vé mời: mã ghép đôi chia hai nửa, mỗi người giữ một nửa tấm vé ---- */
+.invite-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* Bóng đặt ở lớp ngoài: lớp trong bị mask cắt mép nên không tự đổ bóng được. */
+.invite-card__ticket {
+  width: min(100%, 26rem);
+  filter: drop-shadow(var(--shadow-stamp));
+}
+
+.invite-card__code {
+  --ticket-pad: var(--space-6);
+  --notch: 11px;   /* khuyết nửa tròn ở hai đầu đường xé */
+  --scallop: 4px;  /* răng cưa ở mép trái/phải */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  padding: var(--ticket-pad) var(--space-4);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+  letter-spacing: 0.16em;
+  font-variant-numeric: tabular-nums;
+  /* Mask chỉ dùng độ trong suốt: "black" là phần giữ lại, không phải màu hiển thị. */
+  mask:
+    radial-gradient(circle at 0 50%, transparent var(--scallop), black calc(var(--scallop) + 0.5px)) 0 0 / 100% 12px repeat-y,
+    radial-gradient(circle at 100% 50%, transparent var(--scallop), black calc(var(--scallop) + 0.5px)) 0 0 / 100% 12px repeat-y,
+    radial-gradient(circle at 50% 0, transparent var(--notch), black calc(var(--notch) + 0.5px)),
+    radial-gradient(circle at 50% 100%, transparent var(--notch), black calc(var(--notch) + 0.5px));
+  mask-composite: intersect;
+}
+
+/* text-indent bù khoảng giãn chữ sau ký tự cuối, để mã nằm đúng giữa. */
+.invite-card__half {
+  text-align: center;
+  text-indent: 0.16em;
+}
+
+/* Đường xé đục lỗ, chạy từ khuyết trên xuống khuyết dưới. */
+.invite-card__perforation {
+  align-self: stretch;
+  width: 0;
+  margin: calc(var(--notch) + var(--space-1) - var(--ticket-pad)) var(--space-3);
+  border-left: 2px dashed var(--color-border);
+}
+
+.invite-card__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.invite-card__quota {
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--color-text-muted);
+}
+
+/* Vừa sao chép: nút đổi thành dấu tích (JS đổi icon, báo qua vùng aria-live). */
+.invite-card--copied .invite-card__copy {
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+  color: var(--color-on-ink);
+}
+
+/* Đang đổi mã: hai nửa thành khung xương (xem .skeleton). */
+.invite-card--busy .invite-card__half { color: transparent; }
+
+/* Thu gọn một dòng, cho trang chủ. */
+.invite-card--compact {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+.invite-card--compact .invite-card__ticket { width: auto; }
+
+.invite-card--compact .invite-card__code {
+  --ticket-pad: var(--space-3);
+  --notch: 7px;
+  --scallop: 3px;
+  font-size: var(--text-xl);
+}
+
+.invite-card--compact .invite-card__perforation { margin-inline: var(--space-2); }
+
+@media (max-width: 640px) {
+  .invite-card__code { padding-inline: var(--space-3); font-size: var(--text-2xl); }
+  .invite-card__perforation { margin-inline: var(--space-2); }
+}
+
+/* ---- Ô nhập mã của người ấy, với 8 chấm cánh hoa đếm ký tự hợp lệ (nhóm 4 + 4) ---- */
+.code-entry {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* Dùng cùng .input.
+   - Rộng như tấm vé mời (.invite-card__ticket): tràn cột, mép trái thẳng với tiêu đề phía trên.
+   - Chiều cao cố định, không đệm trên/dưới, dòng chữ thấp: trình duyệt tự canh giữa dòng chữ theo
+     chiều dọc, không phụ thuộc vào số đo của font (kể cả font dự phòng lúc Lora chưa tải xong). */
+.code-entry__input {
+  max-width: 26rem;
+  height: calc(var(--tap) + var(--space-3));
+  padding-block: 0;
+  line-height: var(--leading-tight);
+  color: var(--color-ink);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.16em;
+  text-indent: 0.16em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.code-entry--complete .code-entry__input:not([aria-invalid="true"]) {
+  border-color: var(--color-ink);
+  box-shadow: 0 0 0 1px var(--color-ink);
+}
+
+.code-entry__progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.code-entry__dot {
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--color-border-field);
+  border-radius: 50% 0 50% 50%;
+  transform: rotate(-45deg);
+  transition: background-color var(--duration-fast) var(--ease), border-color var(--duration-fast) var(--ease);
+}
+
+.code-entry__dot:nth-child(4) { margin-right: var(--space-3); }
+
+.code-entry__dot--filled {
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+}
+
+/* ---- Thời gian còn lại của lời mời ---- */
+.expiry {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Còn dưới 12 giờ. */
+.expiry--soon {
+  color: var(--color-danger);
+  font-weight: var(--weight-semibold);
+}
+
+/* ---- Thư máy bay: lời mời mình đang gửi ---- */
+.airmail {
+  padding: var(--space-2);
+  /* Sọc mực mảnh, sọc ruy băng rộng: viền dịu, không tranh chú ý với tấm vé mời. */
+  border-radius: var(--radius-envelope);
+  background: repeating-linear-gradient(
+    135deg,
+    var(--color-ink) 0 7px,
+    var(--color-surface) 7px 13px,
+    var(--color-ribbon) 13px 27px,
+    var(--color-surface) 27px 33px
+  );
+}
+
+.airmail__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-paper);
+  background: var(--color-surface);
+}
+
+.airmail__to {
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--color-text-muted);
+}
+
+.airmail__name {
+  font-family: var(--font-script);
+  font-weight: var(--weight-bold);
+  font-size: var(--text-3xl);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+
+.airmail__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+/* ---- Thư niêm sáp: một lời mời gửi đến mình ---- */
+.letter {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-5) var(--space-7) var(--space-5) var(--space-5);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-envelope);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-stamp);
+}
+
+/* Góc gấp trên bên phải của lá thư. */
+.letter::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 28px;
+  height: 28px;
+  border-bottom-left-radius: var(--radius-paper);
+  background: linear-gradient(225deg, var(--color-paper) 50%, var(--color-envelope) 50%);
+  box-shadow: -1px 1px 0 var(--color-border);
+}
+
+/* Dấu sáp in chữ cái đầu tên người gửi. */
+.letter__seal {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 48% 52% 46% 54% / 53% 47% 55% 45%;
+  background: var(--color-wax);
+  box-shadow: inset 0 0 0 5px var(--color-wax), inset 0 0 0 6.5px var(--color-wax-dim), var(--shadow-stamp);
+  color: var(--color-on-ink);
+  font-family: var(--font-script);
+  font-weight: var(--weight-bold);
+  font-size: var(--text-2xl);
+  line-height: 1;
+  transform: rotate(-8deg);
+}
+
+.letter__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.letter__name {
+  max-width: 100%;
+  font-family: var(--font-script);
+  font-weight: var(--weight-bold);
+  font-size: var(--text-3xl);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+
+.letter__footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* Thư vừa được trả lời trượt ra (chỉ khi người dùng bấm). JS gỡ thư khi animationend. */
+.letter--leaving {
+  pointer-events: none;
+  animation: letter-leave var(--duration-base) var(--ease) forwards;
+}
+
+@keyframes letter-leave {
+  to { opacity: 0; transform: translateX(var(--space-6)) rotate(2deg); }
+}
+
+/* Xấp thư: lệch nhẹ xen kẽ như thư đặt chồng trên bàn. */
+.letter-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.letter-stack > .letter:nth-child(odd) { transform: rotate(-0.5deg); }
+.letter-stack > .letter:nth-child(even) { transform: rotate(0.5deg); }
+
+/* Điện thoại: nút xuống hàng riêng dưới tên. */
+@media (max-width: 640px) {
+  .letter { grid-template-columns: auto minmax(0, 1fr); padding: var(--space-4) var(--space-6) var(--space-4) var(--space-4); }
+  .letter__footer { grid-column: 1 / -1; margin-right: calc(var(--space-4) - var(--space-6)); }
+  .letter-stack > .letter:nth-child(n) { transform: none; }
+}
+
+/* ---- Dấu cặp đôi: hai tên nối bằng ruy băng vào hình đôi nam nữ sắp hôn nhau (symbol couple) ---- */
+.couple-seal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: center;
+}
+
+.couple-seal__names {
+  display: grid;
+  grid-template-columns:
+    minmax(0, max-content) minmax(var(--space-5), 1fr) auto minmax(var(--space-5), 1fr) minmax(0, max-content);
+  align-items: center;
+  gap: var(--space-2);
+  width: min(100%, 36rem); /* ruy băng ngắn, hai tên đứng gần hình cặp đôi */
+}
+
+.couple-seal__name {
+  font-family: var(--font-script);
+  font-weight: var(--weight-bold);
+  font-size: var(--text-4xl);
+  line-height: var(--leading-tight);
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+.couple-seal__name:first-child { text-align: right; }
+.couple-seal__name:last-child { text-align: left; }
+
+.couple-seal__ribbon {
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--color-ribbon);
+}
+
+.couple-seal__emblem {
+  width: 150px;
+  height: 147px; /* theo tỉ lệ viewBox 226 : 222 */
+}
+
+.couple-seal__day {
+  margin-top: var(--space-2);
+  font-family: var(--font-script);
+  font-weight: var(--weight-bold);
+  font-size: var(--text-3xl);
+  line-height: var(--leading-tight);
+  color: var(--color-ink);
+}
+
+.couple-seal__since {
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--color-text-muted);
+}
+
+/* Một lần duy nhất, ngay sau khi đồng ý ghép đôi: hình cặp đôi hiện ra và nảy nhẹ. */
+.couple-seal--just-paired .couple-seal__emblem {
+  animation: couple-join var(--duration-slow) var(--ease) both;
+}
+
+@keyframes couple-join {
+  0% { opacity: 0; transform: scale(0.4); }
+  55% { opacity: 1; transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+/* Điện thoại: tên trên, ruy băng + hình cặp đôi giữa, tên dưới; tên dài không bị bẻ từng chữ một dòng. */
+@media (max-width: 640px) {
+  .couple-seal__names { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); row-gap: var(--space-1); }
+  .couple-seal__name { grid-column: 1 / -1; font-size: var(--text-3xl); }
+  .couple-seal__name:first-child,
+  .couple-seal__name:last-child { text-align: center; }
+  .couple-seal__emblem { width: 112px; height: 110px; }
+  .couple-seal__day { margin-top: var(--space-3); font-size: var(--text-2xl); }
+}
+
+/* =========================================================
+   10. Thông báo và hộp thoại
    ========================================================= */
 
 /* Banner trong trang. .banner--paused cho cặp đôi đang tạm ngưng. */
@@ -1279,7 +1644,7 @@ button.avatar { cursor: pointer; padding: 0; }
 }
 
 /* =========================================================
-   10. Trạng thái chung: rỗng, đang tải, lỗi
+   11. Trạng thái chung: rỗng, đang tải, lỗi
    ========================================================= */
 
 .empty {
@@ -1318,7 +1683,8 @@ button.avatar { cursor: pointer; padding: 0; }
 .empty .btn { margin-top: var(--space-3); }
 
 /* Khung xương khi đang tải: đặt aria-busy="true" trên vùng chứa. */
-.skeleton {
+.skeleton,
+.invite-card--busy .invite-card__half {
   display: block;
   border-radius: var(--radius-field);
   background: linear-gradient(90deg, var(--color-petal-light) 0%, var(--color-envelope) 50%, var(--color-petal-light) 100%) 0 0 / 200% 100%;

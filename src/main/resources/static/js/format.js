@@ -2,7 +2,10 @@
 // These functions only format; the server decides every time-based state (SPEC §7.3).
 
 export const TIME_ZONE = 'Asia/Ho_Chi_Minh';
-const PAIR_CODE_LENGTH = 8; // part of the code format (BR-PC-1), not configuration
+// Part of the code format (BR-PC-1), not configuration; same as PairCodeFormat on the server.
+export const PAIR_CODE_LENGTH = 8;
+/** Upper-case letters and digits without the look-alikes 0 O 1 I L (BR-PC-1). */
+export const PAIR_CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 
 const dateFormat = new Intl.DateTimeFormat('vi-VN', {
   timeZone: TIME_ZONE, day: '2-digit', month: '2-digit', year: 'numeric',
