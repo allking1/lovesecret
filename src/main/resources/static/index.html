@@ -11,23 +11,31 @@
   <script type="module" src="/js/pages/home.js"></script>
 </head>
 <body>
-<!-- Trang chào khi chưa đăng nhập. Đăng nhập và tạo tài khoản đến ở lát 2 (SPEC §8). -->
-<main id="main" class="sheet sheet--branch">
+<!-- Hai phần, js/pages/home.js chỉ hiện một: trang chào (chưa đăng nhập) hoặc trang chủ (đã đăng nhập). -->
+<main id="main" class="sheet sheet--branch" aria-busy="true">
   <img class="sheet__branch" src="/img/branch.svg" alt="">
-  <div class="stack stack--xl stack--center center-text">
-    <div class="stack stack--center">
-      <h1 class="display-title">Chỉ hai người thôi</h1>
-      <p class="prose">Một góc riêng để cùng viết nhật ký, nhớ những ngày quan trọng, tặng nhau sao vì những điều tốt, và cất những lá thư chỉ mở khi người kia muốn.</p>
-    </div>
-    <ul class="stack stack--sm text-left">
-      <li class="cluster cluster--nowrap"><svg class="icon icon--lg text-ink" aria-hidden="true"><use href="/img/icons.svg#i-diary"></use></svg><span>Nhật ký chung: viết rồi là giữ mãi, chỉ có 5 phút để sửa.</span></li>
-      <li class="cluster cluster--nowrap"><svg class="icon icon--lg text-ink" aria-hidden="true"><use href="/img/icons.svg#i-star"></use></svg><span>Sao chỉ để tặng, không bao giờ bị trừ.</span></li>
-      <li class="cluster cluster--nowrap"><svg class="icon icon--lg text-ink" aria-hidden="true"><use href="/img/icons.svg#i-envelope"></use></svg><span>Bí mật niêm phong, mở bằng sao người kia tặng.</span></li>
-    </ul>
+
+  <div class="stack stack--xl stack--center" id="welcome" hidden>
+    <h1 class="visually-hidden">LoveSecret</h1>
+    <img class="illustration" src="/img/romeo-juliet.svg" width="400" height="340" alt="Romeo đứng dưới ban công với tay lên, Juliet nghiêng người với xuống dưới trăng.">
     <div class="cluster cluster--center">
       <a class="btn btn--primary" href="/login.html">Đăng nhập</a>
       <a class="btn btn--secondary" href="/register.html">Tạo tài khoản</a>
     </div>
+  </div>
+
+  <div class="stack stack--xl" id="dashboard" hidden>
+    <h1 class="display-title" id="greeting">Chào bạn,</h1>
+
+    <section class="summary" aria-labelledby="pair-title">
+      <div class="summary__header">
+        <h2 class="section-title" id="pair-title"><svg class="section-title__petal" aria-hidden="true"><use href="/img/icons.svg#petal"></use></svg>Ghép đôi</h2>
+      </div>
+      <div class="empty">
+        <img class="empty__art" src="/img/empty-envelope.svg" alt="">
+        <p class="empty__title">Chưa ghép đôi</p>
+      </div>
+    </section>
   </div>
 </main>
 </body>

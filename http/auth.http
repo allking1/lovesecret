@@ -1,0 +1,352 @@
+# Tài khoản (lát 2, SPEC §5.1 BR-AC-1…6) — IntelliJ HTTP Client.
+#
+# Chạy app trước: ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+# Chạy cả file từ trên xuống ("Run All Requests in File"): mỗi lần chạy đăng ký một email ngẫu nhiên mới,
+# nên chạy lại bao nhiêu lần cũng được. Muốn chạy lẻ một request thì chạy request 0 trước để có token CSRF.
+#
+# CSRF (SPEC §2): server gửi token trong cookie LOVESECRET_XSRF; mọi POST/PUT/PATCH/DELETE phải gửi lại
+# token đó trong header X-XSRF-TOKEN. Token đổi sau đăng ký, đăng nhập, đổi mật khẩu và đăng xuất, nên
+# response handler của các request đó lưu lại token mới vào biến {{xsrf}}. Cookie phiên LOVESECRET_SESSION
+# do cookie jar của HTTP Client tự giữ.
+# Gặp 403 CSRF_INVALID (vd. mở lại IDE: biến {{xsrf}} mất nhưng cookie còn): xóa cookie của localhost
+# (file .idea/httpRequests/http-client.cookies) rồi chạy lại từ request 0.
+
+@baseUrl = http://localhost:8080
+@password = matkhau-cu-123
+@newPassword = matkhau-moi-456
+
+### 0. Lấy token CSRF (bất kỳ GET nào cũng được; server đặt cookie LOVESECRET_XSRF)
+GET {{baseUrl}}/index.html
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.test("có token CSRF", () => client.assert(!!client.global.get("xsrf"), "chưa có token CSRF"));
+%}
+
+### 1. Đăng ký — 201, Location /api/users/me, đã đăng nhập luôn (BR-AC-1). rememberMe bỏ trống = bật.
+POST {{baseUrl}}/api/users
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{$random.uuid}}@mail.com",
+  "password": "{{password}}",
+  "displayName": "Minh Anh"
+}
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.global.set("email", response.body.email);
+    client.test("201 Created", () => {
+        client.assert(response.status === 201, "status " + response.status);
+        client.assert(response.headers.valueOf("Location") === "/api/users/me", "thiếu Location");
+        client.assert(response.body.displayName === "Minh Anh", "sai tên hiển thị");
+    });
+%}
+
+### 2. Người đang đăng nhập — 200 {email, displayName}
+GET {{baseUrl}}/api/users/me
+
+> {%
+    client.test("200 OK", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.email === client.global.get("email"), "sai email");
+    });
+%}
+
+### 3. Đổi tên hiển thị — 200, trả tài khoản sau khi sửa (BR-AC-4)
+PATCH {{baseUrl}}/api/users/me
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "displayName": "Bé Mây"
+}
+
+> {%
+    client.test("200 OK, tên mới", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.displayName === "Bé Mây", "tên chưa đổi");
+    });
+%}
+
+### 4. Lỗi: đổi tên thành chuỗi trống — 400 VALIDATION_ERROR, fields.displayName
+PATCH {{baseUrl}}/api/users/me
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "displayName": "   "
+}
+
+> {%
+    client.test("400 VALIDATION_ERROR", () => {
+        client.assert(response.status === 400, "status " + response.status);
+        client.assert(response.body.code === "VALIDATION_ERROR", "code " + response.body.code);
+        client.assert(!!response.body.fields.displayName, "thiếu fields.displayName");
+    });
+%}
+
+### 5. Lỗi: đổi mật khẩu với mật khẩu hiện tại sai — 400 CURRENT_PASSWORD_INCORRECT
+#    (tính vào số lần sai của BR-AC-5; lần đổi thành công ở request 6 đặt lại bộ đếm)
+PUT {{baseUrl}}/api/users/me/password
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "currentPassword": "khong-phai-mat-khau",
+  "newPassword": "{{newPassword}}"
+}
+
+> {%
+    client.test("400 CURRENT_PASSWORD_INCORRECT", () => {
+        client.assert(response.status === 400, "status " + response.status);
+        client.assert(response.body.code === "CURRENT_PASSWORD_INCORRECT", "code " + response.body.code);
+        client.assert(!!response.body.fields.currentPassword, "thiếu fields.currentPassword");
+    });
+%}
+
+### 6. Đổi mật khẩu — 204; phiên này giữ nguyên, mọi phiên/thiết bị khác bị đăng xuất (BR-AC-4)
+PUT {{baseUrl}}/api/users/me/password
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "currentPassword": "{{password}}",
+  "newPassword": "{{newPassword}}"
+}
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.test("204 No Content", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### 7. Vẫn đăng nhập sau khi đổi mật khẩu — 200
+GET {{baseUrl}}/api/users/me
+
+> {%
+    client.test("200 OK", () => client.assert(response.status === 200, "status " + response.status));
+%}
+
+### 8. Đăng xuất — 204, xóa cookie phiên và cookie ghi nhớ
+DELETE {{baseUrl}}/api/sessions/current
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.test("204 No Content", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### 9. Đã đăng xuất — 401 UNAUTHENTICATED (server cũng đặt token CSRF mới cho các request sau)
+GET {{baseUrl}}/api/users/me
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.test("401 UNAUTHENTICATED", () => {
+        client.assert(response.status === 401, "status " + response.status);
+        client.assert(response.body.code === "UNAUTHENTICATED", "code " + response.body.code);
+    });
+%}
+
+### 10. Lỗi: đăng nhập bằng mật khẩu cũ — 401 BAD_CREDENTIALS (một câu chung, BR-AC-5)
+POST {{baseUrl}}/api/sessions
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+> {%
+    client.test("401 BAD_CREDENTIALS", () => {
+        client.assert(response.status === 401, "status " + response.status);
+        client.assert(response.body.code === "BAD_CREDENTIALS", "code " + response.body.code);
+    });
+%}
+
+### 11. Đăng nhập bằng mật khẩu mới, không ghi nhớ — 201 {email, displayName}, không có Location
+#     (đăng nhập thành công đặt lại bộ đếm sai của request 10)
+POST {{baseUrl}}/api/sessions
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{email}}",
+  "password": "{{newPassword}}",
+  "rememberMe": false
+}
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.test("201 Created", () => {
+        client.assert(response.status === 201, "status " + response.status);
+        client.assert(response.body.displayName === "Bé Mây", "sai tên hiển thị");
+    });
+%}
+
+### 12. Đăng xuất để thử khóa đăng nhập
+DELETE {{baseUrl}}/api/sessions/current
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.test("204 No Content", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### 13. Lấy lại token CSRF sau khi đăng xuất
+GET {{baseUrl}}/index.html
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+%}
+
+### 14. Sai mật khẩu lần 1 — 401 BAD_CREDENTIALS (auth.max-failed-logins = 5)
+POST {{baseUrl}}/api/sessions
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{email}}",
+  "password": "sai-lan-1"
+}
+
+> {%
+    client.test("401", () => client.assert(response.status === 401, "status " + response.status));
+%}
+
+### 15. Sai mật khẩu lần 2 — 401
+POST {{baseUrl}}/api/sessions
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{email}}",
+  "password": "sai-lan-2"
+}
+
+> {%
+    client.test("401", () => client.assert(response.status === 401, "status " + response.status));
+%}
+
+### 16. Sai mật khẩu lần 3 — 401
+POST {{baseUrl}}/api/sessions
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{email}}",
+  "password": "sai-lan-3"
+}
+
+> {%
+    client.test("401", () => client.assert(response.status === 401, "status " + response.status));
+%}
+
+### 17. Sai mật khẩu lần 4 — 401
+POST {{baseUrl}}/api/sessions
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{email}}",
+  "password": "sai-lan-4"
+}
+
+> {%
+    client.test("401", () => client.assert(response.status === 401, "status " + response.status));
+%}
+
+### 18. Sai mật khẩu lần 5 — 429 LOGIN_LOCKED: khóa auth.lockout-duration = 15 phút (BR-AC-5)
+POST {{baseUrl}}/api/sessions
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{email}}",
+  "password": "sai-lan-5"
+}
+
+> {%
+    client.test("429 LOGIN_LOCKED", () => {
+        client.assert(response.status === 429, "status " + response.status);
+        client.assert(response.body.code === "LOGIN_LOCKED", "code " + response.body.code);
+    });
+%}
+
+### 19. Đang khóa thì mật khẩu đúng cũng bị từ chối — 429 LOGIN_LOCKED
+POST {{baseUrl}}/api/sessions
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{email}}",
+  "password": "{{newPassword}}"
+}
+
+> {%
+    client.test("429 LOGIN_LOCKED", () => client.assert(response.status === 429, "status " + response.status));
+%}
+
+### 20. Lỗi: đăng ký email đã dùng — 409 EMAIL_TAKEN, fields.email
+POST {{baseUrl}}/api/users
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{email}}",
+  "password": "{{password}}",
+  "displayName": "Người khác"
+}
+
+> {%
+    client.test("409 EMAIL_TAKEN", () => {
+        client.assert(response.status === 409, "status " + response.status);
+        client.assert(response.body.code === "EMAIL_TAKEN", "code " + response.body.code);
+        client.assert(!!response.body.fields.email, "thiếu fields.email");
+    });
+%}
+
+### 21. Lỗi: đăng ký với mật khẩu ngắn, email sai dạng, tên trống — 400 VALIDATION_ERROR, lỗi theo từng ô
+POST {{baseUrl}}/api/users
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "khong-phai-email",
+  "password": "ngan",
+  "displayName": ""
+}
+
+> {%
+    client.test("400 VALIDATION_ERROR", () => {
+        client.assert(response.status === 400, "status " + response.status);
+        client.assert(response.body.code === "VALIDATION_ERROR", "code " + response.body.code);
+        const f = response.body.fields;
+        client.assert(!!f.email && !!f.password && !!f.displayName, "thiếu lỗi theo ô: " + JSON.stringify(f));
+    });
+%}
+
+### 22. Lỗi: gửi request ghi không có header CSRF — 403 CSRF_INVALID
+POST {{baseUrl}}/api/sessions
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "{{newPassword}}"
+}
+
+> {%
+    client.test("403 CSRF_INVALID", () => {
+        client.assert(response.status === 403, "status " + response.status);
+        client.assert(response.body.code === "CSRF_INVALID", "code " + response.body.code);
+    });
+%}

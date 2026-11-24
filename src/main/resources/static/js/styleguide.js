@@ -3,7 +3,7 @@
 
 import { mountShell } from './shell.js';
 import { el, icon, $, $$ } from './dom.js';
-import { attachCounters, showFieldErrors, clearFieldErrors, withBusy } from './form.js';
+import { attachCounters, attachPasswordToggles, showFieldErrors, clearFieldErrors, withBusy } from './form.js';
 import { confirmDialog } from './dialog.js';
 import { toast } from './toast.js';
 import { formatPairCode, normalizePairCode } from './format.js';
@@ -65,6 +65,7 @@ if (iconList) {
 
 // ---- Forms ----
 attachCounters();
+attachPasswordToggles();
 
 $('#sg-error-demo')?.addEventListener('click', () => {
   const form = $('#sg-form');

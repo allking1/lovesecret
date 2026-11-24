@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tài khoản – LoveSecret</title>
+  <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <script type="module" src="/js/pages/account.js"></script>
+</head>
+<body>
+<main id="main" class="sheet sheet--narrow" aria-busy="true">
+  <div class="stack stack--xl">
+    <div class="stack stack--sm">
+      <h1 class="display-title">Tài khoản</h1>
+      <p class="text-muted" id="account-email"><span class="skeleton skeleton--line"></span></p>
+    </div>
+
+    <section class="stack" aria-labelledby="name-title">
+      <h2 class="section-title section-title--sm" id="name-title">Tên hiển thị</h2>
+      <form class="stack" id="name-form" novalidate>
+        <div class="field">
+          <label class="visually-hidden" for="account-name">Tên hiển thị</label>
+          <input class="input" id="account-name" name="displayName" autocomplete="nickname" data-max="50">
+          <div class="field__footer"><span class="field__error"></span><span class="counter"></span></div>
+        </div>
+        <div class="cluster cluster--end">
+          <button type="submit" class="btn btn--secondary" id="name-submit" disabled>Đổi tên</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="stack" aria-labelledby="password-title">
+      <h2 class="section-title section-title--sm" id="password-title">Đổi mật khẩu</h2>
+      <form class="stack" id="password-form" novalidate>
+        <input type="text" name="username" autocomplete="username" id="account-username" hidden>
+        <div class="field">
+          <label class="field__label" for="account-current-password">Mật khẩu hiện tại</label>
+          <div class="password-field">
+            <input class="input" type="password" id="account-current-password" name="currentPassword" autocomplete="current-password">
+            <button type="button" class="password-field__toggle" aria-label="Hiện mật khẩu" aria-pressed="false" aria-controls="account-current-password"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-eye"></use></svg></button>
+          </div>
+          <div class="field__footer"><span class="field__error"></span></div>
+        </div>
+        <div class="field">
+          <label class="field__label" for="account-new-password">Mật khẩu mới</label>
+          <div class="password-field">
+            <input class="input" type="password" id="account-new-password" name="newPassword" autocomplete="new-password" aria-describedby="account-new-password-hint">
+            <button type="button" class="password-field__toggle" aria-label="Hiện mật khẩu" aria-pressed="false" aria-controls="account-new-password"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-eye"></use></svg></button>
+          </div>
+          <span class="field__hint" id="account-new-password-hint">8–64 ký tự</span>
+          <div class="field__footer"><span class="field__error"></span></div>
+        </div>
+        <div class="cluster cluster--end">
+          <button type="submit" class="btn btn--secondary" id="password-submit" disabled>Đổi mật khẩu</button>
+        </div>
+      </form>
+    </section>
+
+    <div class="cluster">
+      <button type="button" class="btn btn--secondary" id="logout"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-logout"></use></svg>Đăng xuất</button>
+    </div>
+  </div>
+</main>
+</body>
+</html>

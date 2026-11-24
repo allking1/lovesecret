@@ -133,6 +133,7 @@
 
   --measure: 64ch;           /* độ dài dòng tối đa của đoạn văn */
   --sheet-width: 55rem;      /* 880px — bề rộng tờ thư */
+  --sheet-width-narrow: 34rem; /* 544px — tờ thư hẹp cho trang chỉ có form (đăng nhập, tài khoản) */
   --page-width: 65rem;       /* 1040px — bề rộng header */
   --tap: 2.75rem;            /* 44px — vùng chạm tối thiểu */
   --bottom-nav-height: 4rem; /* thanh điều hướng dưới trên điện thoại */

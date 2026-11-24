@@ -358,7 +358,7 @@ Các giá trị dưới đây đặt trong `application.yml` (hoặc tương đ�
 
 Độ dài `pairCode` (8) **không** nằm trong cấu hình vì là một phần của định dạng mã (BR-PC-1). Giới hạn 72 byte của mật khẩu cũng vậy, vì là giới hạn của thuật toán BCrypt (BR-AC-3).
 
-Mọi nội dung văn bản bắt buộc phải khác rỗng (sau khi bỏ khoảng trắng hai đầu) và không vượt giới hạn trên; kiểm tra ở cả frontend lẫn backend (backend là nơi quyết định). **Cách đếm độ dài:** bỏ khoảng trắng hai đầu (gồm cả khoảng trắng Unicode như NBSP), chuẩn hóa chuỗi về dạng **NFC** rồi đếm theo **code point**: chữ tiếng Việt gõ dạng tổ hợp không bị đếm thừa; emoji đơn (😀) tính 1 ký tự, emoji ghép (❤️, 👍🏽, 👨‍👩‍👧…) có thể tính nhiều ký tự. Frontend và backend đếm giống nhau. CSDL dùng bộ ký tự `utf8mb4`.
+Mọi nội dung văn bản bắt buộc phải khác rỗng (sau khi bỏ khoảng trắng hai đầu) và không vượt giới hạn trên; kiểm tra ở cả frontend lẫn backend (backend là nơi quyết định). Frontend **ghi thẳng** các giới hạn này trong HTML (`data-max`, câu gợi ý như "Từ 8 đến 64 ký tự") chỉ để đếm ký tự và gợi ý: đổi một giới hạn ở `application.yml` thì sửa thêm HTML của các trang dùng nó; nếu quên, server vẫn chặn đúng và trả lỗi theo ô. **Cách đếm độ dài:** bỏ khoảng trắng hai đầu (gồm cả khoảng trắng Unicode như NBSP), chuẩn hóa chuỗi về dạng **NFC** rồi đếm theo **code point**: chữ tiếng Việt gõ dạng tổ hợp không bị đếm thừa; emoji đơn (😀) tính 1 ký tự, emoji ghép (❤️, 👍🏽, 👨‍👩‍👧…) có thể tính nhiều ký tự. Frontend và backend đếm giống nhau. CSDL dùng bộ ký tự `utf8mb4`.
 
 ## 7. Yêu cầu phi chức năng
 
@@ -454,3 +454,4 @@ Ghi lại các quyết định đã chốt với người phát triển (dùng c
 | 24/11/2026 | Tài khoản (lát 2) | Đang khóa trả `LOGIN_LOCKED` kèm số phút (chấp nhận lộ email có tồn tại vì đăng ký vốn đã lộ; chấp nhận rủi ro người kia cố tình khóa 15 phút); mật khẩu ≤ 72 byte, không trim, NFC; email ASCII; đăng ký xong đăng nhập luôn; đổi mật khẩu đăng xuất mọi phiên/thiết bị khác, sai mật khẩu cũ tính vào bộ đếm khóa | BR-AC-1, BR-AC-3…5 |
 | 24/11/2026 | Duy trì đăng nhập | Không dùng refresh token kiểu JWT; giữ session cookie 30 phút không hoạt động + "ghi nhớ đăng nhập" 30 ngày bằng token xoay vòng, lưu băm, phát hiện dùng lại | BR-AC-6, §6 |
 | 24/11/2026 | Quy ước API | URL REST (`/api/users`, `/api/sessions`); module gọi nhau qua `<module>.api`; lỗi chia hai nhóm message, `fields` cho mọi lỗi gắn ô nhập, `traceId` cho 5xx; danh sách phân trang bằng con trỏ; không bọc response thành công | §2 |
+| 24/11/2026 | Giới hạn độ dài ở giao diện | Frontend ghi thẳng giới hạn (`data-max`, câu gợi ý) trong HTML, không có API cấu hình công khai; server là nơi quyết định, giao diện lệch thì vẫn bị chặn đúng ở server | §6, BR-AC-3 |

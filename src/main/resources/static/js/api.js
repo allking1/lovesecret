@@ -6,6 +6,8 @@
 //   login), the server answers 403 CSRF_INVALID together with a fresh cookie, so we retry once.
 // - Throws ApiError with {status, code, message, fields} so pages can show `message`
 //   and highlight `fields`.
+// - Never redirects on 401 by itself: the login page gets 401 BAD_CREDENTIALS too. Pages that need
+//   login use requireUser() / redirectIfSignedOut() from js/session.js.
 
 // Must match SecurityConfig.CSRF_COOKIE / CSRF_HEADER.
 const CSRF_COOKIE = 'LOVESECRET_XSRF';

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Đăng nhập – LoveSecret</title>
+  <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <script type="module" src="/js/pages/login.js"></script>
+</head>
+<body>
+<main id="main" class="sheet sheet--narrow">
+  <div class="stack stack--xl">
+    <h1 class="display-title">Đăng nhập</h1>
+
+    <form class="stack stack--lg" id="login-form" novalidate>
+      <div class="banner banner--error" id="login-error" role="alert" hidden>
+        <svg class="banner__icon" aria-hidden="true"><use href="/img/icons.svg#i-alert"></use></svg>
+        <div class="banner__body"><span class="banner__title" id="login-error-text"></span></div>
+      </div>
+
+      <div class="field">
+        <label class="field__label" for="login-email">Email</label>
+        <input class="input" type="email" id="login-email" name="email" autocomplete="username" inputmode="email" spellcheck="false">
+        <div class="field__footer"><span class="field__error"></span></div>
+      </div>
+
+      <div class="field">
+        <label class="field__label" for="login-password">Mật khẩu</label>
+        <div class="password-field">
+          <input class="input" type="password" id="login-password" name="password" autocomplete="current-password">
+          <button type="button" class="password-field__toggle" aria-label="Hiện mật khẩu" aria-pressed="false" aria-controls="login-password"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-eye"></use></svg></button>
+        </div>
+        <div class="field__footer"><span class="field__error"></span></div>
+      </div>
+
+      <label class="switch"><input type="checkbox" role="switch" class="switch__input" name="rememberMe" checked><span class="switch__track"></span>Ghi nhớ đăng nhập</label>
+
+      <button type="submit" class="btn btn--primary btn--block" id="login-submit" disabled>Đăng nhập</button>
+    </form>
+
+    <p class="center-text">Chưa có tài khoản? <a href="/register.html">Tạo tài khoản</a></p>
+  </div>
+</main>
+</body>
+</html>

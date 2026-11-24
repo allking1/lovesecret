@@ -122,7 +122,12 @@ class SecurityConfigTest {
     void staticFrontend_isPublic() throws Exception {
         mvc.perform(get("/index.html")).andExpect(status().isOk());
         mvc.perform(get("/styleguide.html")).andExpect(status().isOk());
+        mvc.perform(get("/login.html")).andExpect(status().isOk());
+        mvc.perform(get("/register.html")).andExpect(status().isOk());
+        mvc.perform(get("/account.html")).andExpect(status().isOk());
         mvc.perform(get("/js/api.js")).andExpect(status().isOk());
+        mvc.perform(get("/js/session.js")).andExpect(status().isOk());
+        mvc.perform(get("/js/pages/login.js")).andExpect(status().isOk());
         mvc.perform(get("/js/shell.js")).andExpect(status().isOk());
         mvc.perform(get("/css/tokens.css")).andExpect(status().isOk());
         mvc.perform(get("/css/components.css")).andExpect(status().isOk());

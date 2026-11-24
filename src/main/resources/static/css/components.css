@@ -79,6 +79,11 @@ a:hover {
   }
 }
 
+/* Thuộc tính hidden luôn thắng display của component (.banner, .stack…), để JS ẩn/hiện được. */
+[hidden] {
+  display: none !important;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -181,6 +186,17 @@ a:hover {
 /* Tờ thư có nhành hoa: chừa lề trên cho nhành hoa. */
 .sheet--branch { padding-top: 7.5rem; }
 
+/* Tờ thư hẹp: trang chỉ có một form ngắn (đăng nhập, đăng ký, tài khoản). */
+.sheet--narrow {
+  max-width: var(--sheet-width-narrow);
+  padding-left: var(--space-8);
+  padding-right: var(--space-8);
+}
+
+@media (max-width: 640px) {
+  .sheet--narrow { padding-left: var(--space-4); padding-right: var(--space-4); }
+}
+
 .sheet__branch {
   position: absolute;
   right: -28px;
@@ -213,6 +229,7 @@ a:hover {
   font-size: var(--text-display);
   line-height: 1.15;
   color: var(--color-ink);
+  text-wrap: balance; /* tiêu đề hai dòng chia đều, không để một chữ lẻ ở dòng dưới */
 }
 
 .section-title {
@@ -616,6 +633,38 @@ button.avatar { cursor: pointer; padding: 0; }
 .textarea[aria-invalid="true"] {
   border: var(--border-error) solid var(--color-danger);
 }
+
+/* Ô mật khẩu có nút hiện/ẩn bên trong: <div class="password-field"><input class="input" type="password">
+   <button type="button" class="password-field__toggle" aria-label="Hiện mật khẩu" aria-pressed="false">…</button></div>.
+   attachPasswordToggles() trong js/form.js đổi type, icon và aria-pressed. */
+.password-field {
+  position: relative;
+}
+
+.password-field .input {
+  padding-right: calc(var(--tap) + var(--space-1));
+}
+
+.password-field__toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap);
+  height: 100%;
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-field);
+  background: transparent;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.password-field__toggle:hover { color: var(--color-ink-strong); background: var(--color-envelope); }
+.password-field__toggle:focus-visible { outline-offset: -2px; }
 
 .input:disabled,
 .textarea:disabled {
@@ -1111,7 +1160,7 @@ button.avatar { cursor: pointer; padding: 0; }
 .banner__icon { width: 28px; height: 28px; color: var(--color-ink); }
 
 .banner__body {
-  flex: 1 1 18rem;
+  flex: 1 1 14rem; /* đủ hẹp để icon vẫn đứng cạnh chữ trên điện thoại 375px; nút (nếu có) xuống dòng */
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -1243,6 +1292,13 @@ button.avatar { cursor: pointer; padding: 0; }
 }
 
 .empty__art { width: 150px; height: auto; margin-bottom: var(--space-2); }
+
+/* Hình minh họa lớn giữa trang (trang chào). Hình có nghĩa nên có alt mô tả. */
+.illustration {
+  width: min(100%, 30rem);
+  height: auto;
+  margin-inline: auto;
+}
 
 .empty__title {
   font-family: var(--font-script);

@@ -6,6 +6,9 @@
 //   const shell = mountShell({ variant: 'app', active: 'diary', user: { displayName: 'Linh' } });
 //   shell.setUnread(3);
 // Login / sign-up pages use variant 'auth' (logo only, no navigation).
+// nav: false keeps the header (logo, bell, account) but hides the feature navigation; used until
+// the user is paired, since the feature pages need a couple (SPEC §8). bell: false hides the bell
+// until the notifications page exists (slice 9).
 // Polling the unread count every notification.poll-interval comes with slice 9 (BR-NT-5).
 
 import { el, icon } from './dom.js';
@@ -25,9 +28,11 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
  * @param {'app'|'auth'} [options.variant]
  * @param {string} [options.active] key from NAV_ITEMS for the current page
  * @param {{displayName: string}} [options.user]
+ * @param {boolean} [options.nav] false hides the feature navigation (variant 'app' only)
+ * @param {boolean} [options.bell] false hides the notification bell (variant 'app' only)
  * @returns {{setUnread: (n: number) => void, setUser: (user: {displayName: string}) => void}}
  */
-export function mountShell({ variant = 'app', active, user } = {}) {
+export function mountShell({ variant = 'app', active, user, nav = true, bell: showBell = true } = {}) {
   const main = document.querySelector('main') ?? document.body.firstElementChild;
   if (main && !main.id) main.id = 'main';
 
@@ -36,13 +41,16 @@ export function mountShell({ variant = 'app', active, user } = {}) {
   let account = null;
 
   if (variant === 'app') {
-    bell = el(
-      'a',
-      { class: 'btn btn--icon bell', href: '/notifications.html', 'aria-label': 'Thông báo' },
-      icon('i-bell', { size: 'lg' }),
-    );
+    bell = showBell
+      ? el(
+          'a',
+          { class: 'btn btn--icon bell', href: '/notifications.html', 'aria-label': 'Thông báo' },
+          icon('i-bell', { size: 'lg' }),
+        )
+      : null;
     account = el('a', { class: 'avatar', href: '/account.html', 'aria-label': 'Tài khoản' });
-    header.append(navigation(active), el('div', { class: 'header-actions' }, bell, account));
+    if (nav) header.append(navigation(active));
+    header.append(el('div', { class: 'header-actions' }, bell, account));
   }
 
   const skip = el('a', { class: 'skip-link', href: `#${main?.id ?? 'main'}` }, 'Bỏ qua tới nội dung');

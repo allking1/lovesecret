@@ -182,6 +182,18 @@
         </div>
       </form>
     </div>
+    <h3 class="subheading sg-sub">Mật khẩu có nút hiện/ẩn</h3>
+    <p class="sg-note"><code>attachPasswordToggles()</code> (<code>js/form.js</code>) gắn nút: đổi kiểu ô, icon mắt, <code>aria-label</code> và <code>aria-pressed</code>. <code>hidePasswords(form)</code> ẩn lại sau khi gửi xong.</p>
+    <div class="sg-example">
+      <div class="field">
+        <label class="field__label" for="sg-password">Mật khẩu</label>
+        <div class="password-field">
+          <input class="input" type="password" id="sg-password" name="password" autocomplete="off" value="mai-anh-dao">
+          <button type="button" class="password-field__toggle" aria-label="Hiện mật khẩu" aria-pressed="false" aria-controls="sg-password"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-eye"></use></svg></button>
+        </div>
+        <div class="field__footer"><span class="field__error"></span></div>
+      </div>
+    </div>
     <h3 class="subheading sg-sub">Lựa chọn, công tắc, số sao</h3>
     <div class="sg-example">
       <div class="cluster" style="--cluster-gap: var(--space-6)">
@@ -377,6 +389,11 @@
           <button type="button" class="btn btn--secondary"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-refresh"></use></svg>Thử lại</button>
         </div>
       </div>
+    </div>
+    <h3 class="subheading sg-sub">Hình minh họa trang chào</h3>
+    <p class="sg-note">Chỉ dùng ở trang chào (<code>index.html</code>). Hình có nghĩa nên có <code>alt</code> mô tả.</p>
+    <div class="sg-example">
+      <img class="illustration" src="/img/romeo-juliet.svg" width="400" height="340" alt="Romeo đứng dưới ban công với tay lên, Juliet nghiêng người với xuống dưới trăng.">
     </div>
   </section>
 </main>

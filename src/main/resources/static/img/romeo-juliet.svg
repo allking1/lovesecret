@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 340" width="400" height="340">
+<!-- Minh họa trang chào: Romeo dưới ban công, Juliet nghiêng người với xuống. Hình cắt giấy màu mực,
+     cùng bảng màu với branch.svg. Hình có nghĩa: dùng alt mô tả, không để alt rỗng. -->
+<defs>
+  <path id="rj-p" d="M0 0 C -7 -5, -7 -13, -2.5 -17 L 0 -14.5 L 2.5 -17 C 7 -13, 7 -5, 0 0 Z"/>
+  <g id="rj-blossom" stroke="#D2879D" stroke-width="1"><use href="#rj-p"/><use href="#rj-p" transform="rotate(72)"/><use href="#rj-p" transform="rotate(144)"/><use href="#rj-p" transform="rotate(216)"/><use href="#rj-p" transform="rotate(288)"/><circle r="3" fill="#9A3A5C" stroke="none"/></g>
+  <path id="rj-fall" d="M0 0 C -5 -4, -5 -10, -2 -13 L 0 -11 L 2 -13 C 5 -10, 5 -4, 0 0 Z" stroke="#D2879D" stroke-width="0.8"/>
+  <path id="rj-star" d="M0 -6 C 0.8 -1.2, 1.2 -0.8, 6 0 C 1.2 0.8, 0.8 1.2, 0 6 C -0.8 1.2, -1.2 0.8, -6 0 C -1.2 -0.8, -0.8 -1.2, 0 -6 Z"/>
+</defs>
+
+<!-- Trời đêm: trăng và sao -->
+<path d="M92 42 A 30 30 0 1 0 92 98 A 24 24 0 1 1 92 42 Z" fill="#F2B8C6" stroke="#D2879D" stroke-width="1"/>
+<g fill="#D2879D">
+  <use href="#rj-star" transform="translate(150 40)"/>
+  <use href="#rj-star" transform="translate(30 140) scale(0.7)"/>
+  <use href="#rj-star" transform="translate(190 96) scale(0.55)"/>
+  <use href="#rj-star" transform="translate(376 26) scale(0.6)"/>
+</g>
+
+<!-- Tường tháp và cửa vòm -->
+<path d="M238 324 V 26 H 352 V 324" fill="#F6E1E4" stroke="#C98A9E" stroke-width="1.4"/>
+<g stroke="#E3BAC5" stroke-width="1.2" stroke-linecap="round">
+  <path d="M262 224 h 26 M300 236 h 32 M334 222 h 14 M250 262 h 34 M306 274 h 30 M268 298 h 28 M322 306 h 22 M318 46 h 26 M246 40 h 12"/>
+</g>
+<path d="M258 150 V 76 A 30 30 0 0 1 318 76 V 150 Z" fill="#FFFAFA" stroke="#C98A9E" stroke-width="1.4"/>
+
+<!-- Juliet: tóc dài, nghiêng người qua lan can -->
+<g fill="#9A3A5C">
+  <path d="M286 95 C 302 100, 306 128, 303 156 L 290 156 C 293 130, 288 110, 276 102 Z"/>
+  <ellipse cx="278" cy="104" rx="11" ry="13" transform="rotate(18 278 104)"/>
+  <path d="M269 106 L 262 111 L 269 113 Z"/>
+  <path d="M273 114 h 9 v 12 h -9 Z"/>
+  <path d="M261 128 Q 279 119 297 128 L 303 156 L 255 156 Z"/>
+</g>
+<use href="#rj-blossom" fill="#F7CBD6" transform="translate(289 95) scale(0.45) rotate(10)"/>
+
+<!-- Ban công: lan can, con tiện, đế và hai chân đỡ -->
+<g fill="#FFFAFA" stroke="#C98A9E" stroke-width="1.4" stroke-linejoin="round">
+  <path d="M226 154 H 340 V 180 H 226 Z" fill="#F6E1E4"/>
+  <path d="M220 146 H 346 V 154 H 220 Z"/>
+  <path d="M216 180 H 350 V 190 H 216 Z"/>
+  <path d="M224 190 H 342 V 196 H 224 Z" fill="#F6E1E4"/>
+</g>
+<g fill="#FFFAFA" stroke="#C98A9E" stroke-width="1.2">
+  <path d="M233 154 C 229 160, 229 165, 233 168 C 229 172, 230 177, 233 180 h 6 C 242 177, 243 172, 239 168 C 243 165, 243 160, 239 154 Z"/>
+  <path d="M253 154 C 249 160, 249 165, 253 168 C 249 172, 250 177, 253 180 h 6 C 262 177, 263 172, 259 168 C 263 165, 263 160, 259 154 Z"/>
+  <path d="M273 154 C 269 160, 269 165, 273 168 C 269 172, 270 177, 273 180 h 6 C 282 177, 283 172, 279 168 C 283 165, 283 160, 279 154 Z"/>
+  <path d="M293 154 C 289 160, 289 165, 293 168 C 289 172, 290 177, 293 180 h 6 C 302 177, 303 172, 299 168 C 303 165, 303 160, 299 154 Z"/>
+  <path d="M313 154 C 309 160, 309 165, 313 168 C 309 172, 310 177, 313 180 h 6 C 322 177, 323 172, 319 168 C 323 165, 323 160, 319 154 Z"/>
+</g>
+
+<!-- Tay Juliet vươn qua lan can -->
+<path d="M266 132 C 252 135, 238 142, 227 151" fill="none" stroke="#9A3A5C" stroke-width="6" stroke-linecap="round"/>
+<circle cx="224" cy="154" r="3.8" fill="#9A3A5C"/>
+
+<!-- Nhánh hoa leo từ chân tường lên ban công -->
+<path d="M246 324 C 236 300, 256 284, 244 262 S 232 232, 244 214 S 236 198, 228 192" fill="none" stroke="#7A5560" stroke-width="2" stroke-linecap="round"/>
+<path d="M245 262 C 256 258, 262 250, 264 242 M243 232 C 232 232, 226 226, 224 218" fill="none" stroke="#7A5560" stroke-width="1.4" stroke-linecap="round"/>
+<use href="#rj-blossom" fill="#F2B8C6" transform="translate(264 242) scale(0.62) rotate(14)"/>
+<use href="#rj-blossom" fill="#F7CBD6" transform="translate(224 218) scale(0.55) rotate(-20)"/>
+<use href="#rj-blossom" fill="#F2B8C6" transform="translate(228 192) scale(0.58) rotate(30)"/>
+<use href="#rj-blossom" fill="#F7CBD6" transform="translate(344 146) scale(0.5) rotate(-8)"/>
+<use href="#rj-blossom" fill="#F2B8C6" transform="translate(246 302) scale(0.5) rotate(40)"/>
+
+<!-- Romeo: mũ có lông chim, áo choàng, một tay đặt lên ngực, một tay với lên -->
+<path d="M130 212 C 112 228, 104 264, 96 298 L 122 292 C 125 264, 129 238, 135 216 Z" fill="#C98A9E"/>
+<g fill="#9A3A5C">
+  <ellipse cx="142" cy="194" rx="10" ry="11.5" transform="rotate(-18 142 194)"/>
+  <path d="M150 189 L 156 190 L 151 195 Z"/>
+  <ellipse cx="138" cy="184" rx="13" ry="5" transform="rotate(-18 138 184)"/>
+  <path d="M138 202 h 8 v 9 h -8 Z"/>
+  <path d="M128 212 Q 141 205 154 212 L 152 240 Q 141 244 130 240 Z"/>
+  <path d="M128 238 Q 141 245 154 238 L 155 252 Q 141 257 127 252 Z"/>
+  <path d="M131 254 L 125 316 L 132 316 L 139 257 Z"/>
+  <path d="M143 257 L 151 316 L 158 316 L 151 254 Z"/>
+  <ellipse cx="127" cy="318" rx="7" ry="3"/>
+  <ellipse cx="156" cy="318" rx="7" ry="3"/>
+</g>
+<path d="M150 214 C 162 204, 172 190, 180 176" fill="none" stroke="#9A3A5C" stroke-width="6.5" stroke-linecap="round"/>
+<circle cx="181" cy="174" r="3.8" fill="#9A3A5C"/>
+<path d="M131 216 C 134 224, 140 228, 146 228" fill="none" stroke="#9A3A5C" stroke-width="5.5" stroke-linecap="round"/>
+<path d="M129 183 C 121 181, 114 175, 110 167 C 118 169, 125 174, 131 180 Z" fill="#F2B8C6" stroke="#D2879D" stroke-width="1"/>
+
+<!-- Cánh hoa rơi giữa hai bàn tay -->
+<use href="#rj-fall" fill="#F2B8C6" transform="translate(204 168) rotate(30)"/>
+<use href="#rj-fall" fill="#F7CBD6" transform="translate(196 214) rotate(-40)"/>
+<use href="#rj-fall" fill="#F2B8C6" transform="translate(212 252) rotate(100)"/>
+<use href="#rj-fall" fill="#F7CBD6" transform="translate(176 268) rotate(-80) scale(0.8)"/>
+
+<!-- Mặt đất -->
+<path d="M14 322 C 110 314, 250 318, 386 324" fill="none" stroke="#C98A9E" stroke-width="1.4" stroke-linecap="round"/>
+<g stroke="#C98A9E" stroke-width="1.1" stroke-linecap="round">
+  <path d="M44 320 l -2 -6 M48 320 l 2 -7 M96 318 l -1 -6 M100 318 l 3 -5 M196 318 l -2 -6 M200 318 l 2 -6 M360 323 l -2 -6 M364 323 l 2 -6"/>
+</g>
+</svg>

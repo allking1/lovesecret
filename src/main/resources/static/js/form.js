@@ -86,6 +86,35 @@ export function clearFieldErrors(form) {
 }
 
 /**
+ * Wire every ".password-field__toggle" inside root: switches its input between hidden and shown
+ * text, swaps the eye icon and keeps aria-label / aria-pressed in step (markup: /styleguide.html).
+ */
+export function attachPasswordToggles(root = document) {
+  for (const toggle of $$('.password-field__toggle', root)) {
+    const input = $('input', toggle.closest('.password-field'));
+    if (!input) continue;
+    const render = () => {
+      const shown = input.type === 'text';
+      toggle.setAttribute('aria-pressed', String(shown));
+      toggle.setAttribute('aria-label', shown ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+      toggle.replaceChildren(icon(shown ? 'i-eye-off' : 'i-eye'));
+    };
+    toggle.addEventListener('click', () => {
+      input.type = input.type === 'password' ? 'text' : 'password';
+      render();
+    });
+    render();
+  }
+}
+
+/** Put every password field of the form back to hidden (after a successful submit). */
+export function hidePasswords(form) {
+  for (const input of $$('.password-field input', form)) {
+    if (input.type === 'text') $('.password-field__toggle', input.closest('.password-field'))?.click();
+  }
+}
+
+/**
  * Mark a button as working (disabled + spinner) while a request runs, then restore it.
  *   await withBusy(button, 'Đang lưu', () => api('POST', '/api/diary', body));
  */
