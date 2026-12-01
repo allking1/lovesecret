@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.project.lovesecret.auth.PairCodeProperties;
 import com.project.lovesecret.pairing.PairProperties;
 import com.project.lovesecret.star.StarProperties;
+import com.project.lovesecret.status.StatusProperties;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -20,7 +21,8 @@ class ConfigValidationTest {
         StarProperties.class,
         PairProperties.class,
         PairCodeProperties.class,
-        LimitsProperties.class
+        LimitsProperties.class,
+        StatusProperties.class
     })
     static class PropertiesConfig {}
 
@@ -34,6 +36,8 @@ class ConfigValidationTest {
                     "pair.request.daily-limit=10",
                     "pair.request.resend-cooldown=24h",
                     "pair.request.expiry-check-interval=10m",
+                    "status.max-length=60",
+                    "status.ttl=24h",
                     "limits.email=254",
                     "limits.password.min=8",
                     "limits.password.max=64",
@@ -61,6 +65,12 @@ class ConfigValidationTest {
     @Test
     void missingDurationFailsStartup() {
         runner.withPropertyValues("pair.request.ttl=")
+                .run(context -> assertThat(context).hasFailed());
+    }
+
+    @Test
+    void zeroStatusTtlFailsStartup() {
+        runner.withPropertyValues("status.ttl=0s")
                 .run(context -> assertThat(context).hasFailed());
     }
 

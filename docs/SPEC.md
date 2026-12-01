@@ -48,7 +48,7 @@ Các con số nghiệp vụ nằm ở **cấu hình** (mục 6), không viết c
 
 Mỗi `code` thuộc một trong hai nhóm: **người dùng sửa được** (message cụ thể, nói cách sửa) hoặc **hệ thống / bảo mật** (401, 403, 404, 5xx, xung đột không lường trước: message chung). Response lỗi không bao giờ chứa chi tiết nội bộ (tên bảng, ràng buộc, câu SQL, stack trace).
 
-Response thành công trả thẳng dữ liệu (không bọc `{success, data}`); mọi danh sách có dạng `{items, nextCursor, hasMore}` (phân trang bằng con trỏ).
+Response thành công trả thẳng dữ liệu (không bọc `{success, data}`); mọi danh sách có dạng `{items, nextCursor, hasMore}` (phân trang bằng con trỏ). Một bảng số ô cố định không phải danh sách, nên trả thẳng object (vd. `GET /api/statuses` → `{mine, partner, now}`).
 
 | HTTP status | Khi nào | Ví dụ `code` |
 |---|---|---|
@@ -224,8 +224,8 @@ Bảng kiểm thử bắt buộc cho tính mốc:
 - [ ] Người kia không thấy trang `EDITABLE` qua bất kỳ API nào.
 
 ### 5.4. Status
-- **BR-ST-1** Chữ tự do, tối đa **60 ký tự** (`status.max-length`).
-- **BR-ST-2** Hiển thị cho người kia; **hết hạn sau 24h** (`status.ttl`) kể từ lúc đặt. Đặt status mới thay status cũ; người dùng có thể xóa status của mình.
+- **BR-ST-1** Chữ tự do, tối đa **60 ký tự** (`status.max-length`), đếm và chuẩn hóa như §6 (bỏ khoảng trắng hai đầu, NFC, code point); chỉ có khoảng trắng → `VALIDATION_ERROR`. Lưu bản đã chuẩn hóa.
+- **BR-ST-2** Hiển thị cho người kia; **hết hạn sau 24h** (`status.ttl`) kể từ lúc đặt: từ thời điểm `setAt + 24h` trở đi, Status coi như không có với **cả hai người**. Đặt status mới (kể cả trùng nội dung cũ) thay status cũ và **tính lại 24h** từ lúc đặt. Người dùng có thể xóa status của mình; xóa khi không có (hoặc đã hết hạn) vẫn thành công. Đặt và xóa đều là thao tác ghi, bị chặn khi `PAUSED` (BR-BR-2).
 - **BR-ST-3** Không lưu lịch sử: chỉ tồn tại status hiện tại.
 
 **Hoàn thành khi:**
@@ -392,7 +392,7 @@ Mỗi tình huống sau phải cho kết quả đúng luật và có test đồn
 |---|---|---|
 | Lưu | Lưu Bí mật đúng lúc người viết xóa | Hoặc lưu trước (người đọc giữ bản sao), hoặc xóa trước (lưu bị từ chối); không có bản lưu "nửa vời" |
 | Lưu | Lưu đúng lúc `PAUSED` → `ENDED` | Hoặc được lưu và có trong `Archive`, hoặc bị từ chối; không mất dữ liệu đã lưu thành công |
-| Chia tay | Một thao tác ghi (tặng sao, mở Bí mật, viết nhật ký…) đúng lúc người kia bấm chia tay | Thao tác hoặc hoàn tất trước khi `PAUSED`, hoặc bị từ chối với `COUPLE_PAUSED` |
+| Chia tay | Một thao tác ghi (tặng sao, mở Bí mật, viết nhật ký, đổi Status…) đúng lúc người kia bấm chia tay | Thao tác hoặc hoàn tất trước khi `PAUSED`, hoặc bị từ chối với `COUPLE_PAUSED`. Cơ chế (chốt ở lát 4): mọi thao tác ghi khóa chia sẻ dòng `couple` rồi mới kiểm tra `ACTIVE`, trong cùng transaction với lệnh ghi |
 | Chia tay | Hai người cùng bấm chia tay | Chỉ một lần chuyển `PAUSED`, ghi đúng một người bấm |
 | Ghép đôi | Đổi `pairCode` đúng lúc có người gửi yêu cầu bằng mã cũ | Yêu cầu dùng mã cũ hoặc tới trước khi đổi, hoặc thất bại theo BR-PR-5 |
 
@@ -459,3 +459,4 @@ Ghi lại các quyết định đã chốt với người phát triển (dùng c
 | 24/11/2026 | Giới hạn độ dài ở giao diện | Frontend ghi thẳng giới hạn (`data-max`, câu gợi ý) trong HTML, không có API cấu hình công khai; server là nơi quyết định, giao diện lệch thì vẫn bị chặn đúng ở server | §6, BR-AC-3 |
 | 24/11/2026 | Ghép đôi (lát 3) | Lần gửi sai định dạng hoặc bị chặn vì trạng thái của chính người gửi (BR-PR-1/2/3) không tính vào giới hạn ngày; "Từ chối tất cả" = từ chối từng lời mời (đều bị chờ 24h); người gửi thấy tên người nhận khi gửi thành công, không ai thấy email; lời mời quá hạn trả về `EXPIRED`, danh sách chỉ gồm lời mời còn hạn; job chốt `EXPIRED` mỗi 10 phút; thông báo ghép đôi nối vào ở lát 9; lần gửi mà trạng thái người gửi đổi ngay giữa chừng vẫn bị đếm (race hiếm, chấp nhận) | BR-PR-6, BR-PR-8, BR-PR-12, BR-PR-14, §6 |
 | 24/11/2026 | Thông báo cho người dùng | Thông báo phải nói đúng trường hợp đang xảy ra; chỉ gộp nhiều trường hợp vào một câu khi một luật bảo mật/riêng tư yêu cầu (BR-AC-5, BR-PR-5, 404). Mã ghép đôi sai định dạng nêu rõ các ký tự bị loại; lời mời không còn chờ trả lời báo đúng trạng thái, riêng "đã bị hủy" không nói lý do | BR-PC-1, BR-PR-15 |
+| 01/12/2026 | Status (lát 4) | Chuẩn hóa như §6, chỉ khoảng trắng bị từ chối; đặt lại tính lại 24h; hết hạn thì cả hai người đều không thấy; xóa lũy đẳng, bị chặn khi `PAUSED`; Status ở trang chủ dưới tên mỗi người, không có trang riêng; xóa Status không hỏi lại (không phải nội dung có giá trị); mọi thao tác ghi dữ liệu cặp đôi khóa chia sẻ dòng `couple` trước khi kiểm tra `ACTIVE` | BR-ST-1…3, BR-BR-2, §2, §7.2 |

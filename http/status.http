@@ -1,0 +1,376 @@
+# Status (lát 4, SPEC §5.4 BR-ST-1…3) — IntelliJ HTTP Client.
+#
+# Chạy app trước: ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+# Chạy cả file từ trên xuống ("Run All Requests in File"). Mỗi lần chạy đăng ký 3 email ngẫu nhiên mới,
+# nên chạy lại bao nhiêu lần cũng được. Các request phụ thuộc nhau (biến lưu ở request trước), không chạy lẻ.
+#
+# Một cookie jar nên một trình duyệt: ba người đóng vai lần lượt bằng đăng ký/đăng nhập rồi đăng xuất.
+#   Khoa: đăng ký, ghi lại mã ghép đôi                             (request 1–3)
+#   Lan:  đăng ký, gửi lời mời cho Khoa                            (5–7)
+#   Khoa: đồng ý → thành cặp đôi; đặt Status, các ca lỗi           (9–15)
+#   Lan:  thấy Status của Khoa; đặt rồi xóa Status của mình        (17–23)
+#   Minh: chưa ghép đôi → 403 NOT_IN_COUPLE                        (25–27)
+#
+# CSRF (SPEC §2): như auth.http. Token đổi sau đăng ký, đăng nhập và đăng xuất, nên các request đó lưu lại
+# token mới vào {{xsrf}}; sau mỗi lần đăng xuất có một GET /index.html để lấy token mới.
+# Gặp 403 CSRF_INVALID: xóa cookie của localhost (.idea/httpRequests/http-client.cookies) rồi chạy lại từ đầu.
+#
+# Các ca cần tua thời gian hoặc chạy song song do test Java kiểm tra:
+#   hết hạn đúng sau 24h với cả hai người     BR_ST_2_expiresExactlyAfter24h_forBoth
+#   đặt lại (kể cả trùng chữ) tính lại 24h     BR_ST_2_newStatusReplacesOld_andRestartsTtl
+#   đếm ký tự theo code point sau NFC          BR_ST_1_countsNfcCodePoints
+#   PAUSED: đọc được, đặt/xóa bị 409           BR_BR_2_paused_readAllowed_setAndClear409CouplePaused
+#   đồng thời (một dòng mỗi người, chia tay)   StatusConcurrencyTest
+
+@baseUrl = http://localhost:8080
+@password = matkhau-trang-thai-1
+
+### 0. Lấy token CSRF (và xóa biến của lần chạy trước, để không request nào dùng nhầm mã/id cũ)
+GET {{baseUrl}}/index.html
+
+> {%
+    client.global.clearAll();
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.test("có token CSRF", () => client.assert(!!client.global.get("xsrf"), "chưa có token CSRF"));
+%}
+
+### 1. Khoa đăng ký — 201, đã đăng nhập luôn
+POST {{baseUrl}}/api/users
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{$random.uuid}}@mail.com",
+  "password": "{{password}}",
+  "displayName": "Khoa",
+  "rememberMe": false
+}
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.global.set("khoaEmail", response.body.email);
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 2. Mã ghép đôi của Khoa — 200
+GET {{baseUrl}}/api/users/me/pair-code
+
+> {%
+    client.global.set("khoaCode", response.body.pairCode);
+    client.test("200, có mã", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(!!response.body.pairCode, "không có mã");
+    });
+%}
+
+### 3. Khoa đăng xuất — 204
+DELETE {{baseUrl}}/api/sessions/current
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("204 No Content", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### 4. Lấy token CSRF mới
+GET {{baseUrl}}/index.html
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+%}
+
+### 5. Lan đăng ký — 201
+POST {{baseUrl}}/api/users
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{$random.uuid}}@mail.com",
+  "password": "{{password}}",
+  "displayName": "Lan",
+  "rememberMe": false
+}
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.global.set("lanEmail", response.body.email);
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 6. Lan gửi lời mời cho Khoa — 201
+POST {{baseUrl}}/api/pair-requests
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "pairCode": "{{khoaCode}}"
+}
+
+> {%
+    client.global.set("lanToKhoaId", response.body.id);
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 7. Lan đăng xuất — 204
+DELETE {{baseUrl}}/api/sessions/current
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("204 No Content", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### 8. Lấy token CSRF mới
+GET {{baseUrl}}/index.html
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+%}
+
+### 9. Khoa đăng nhập — 201
+POST {{baseUrl}}/api/sessions
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{khoaEmail}}",
+  "password": "{{password}}",
+  "rememberMe": false
+}
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 10. Khoa đồng ý — 200, cặp đôi ACTIVE với Lan
+POST {{baseUrl}}/api/pair-requests/{{lanToKhoaId}}/accept
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("200 ACTIVE", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.status === "ACTIVE", "status " + response.body.status);
+    });
+%}
+
+### 11. Status của cặp đôi lúc mới ghép — 200 {mine: null, partner: null, now} (một cặp cố định, không phải danh sách)
+GET {{baseUrl}}/api/statuses
+
+> {%
+    client.test("200, chưa ai có Status, có giờ server", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.mine === null, "mine " + JSON.stringify(response.body.mine));
+        client.assert(response.body.partner === null, "partner " + JSON.stringify(response.body.partner));
+        client.assert(!isNaN(Date.parse(response.body.now)), "now " + response.body.now);
+    });
+%}
+
+### 12. Khoa đặt Status — 200, bỏ khoảng trắng hai đầu, hết hạn sau đúng 24h (BR-ST-1, BR-ST-2)
+PUT {{baseUrl}}/api/statuses/me
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "content": "   Đang ở thư viện, tối gọi nhé  "
+}
+
+> {%
+    client.test("200, nội dung đã chuẩn hóa, expiresAt = setAt + 24h", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.content === "Đang ở thư viện, tối gọi nhé", "content \"" + response.body.content + "\"");
+        const ttl = Date.parse(response.body.expiresAt) - Date.parse(response.body.setAt);
+        client.assert(ttl === 24 * 60 * 60 * 1000, "expiresAt − setAt = " + ttl + " ms");
+    });
+%}
+
+### 13. Lỗi: 61 ký tự — 400 VALIDATION_ERROR, fields.content (BR-ST-1, status.max-length = 60)
+PUT {{baseUrl}}/api/statuses/me
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "content": "Hôm nay mình bận cả ngày, tối về muộn nên đừng chờ cơm nhé em"
+}
+
+> {%
+    client.test("400 VALIDATION_ERROR, fields.content", () => {
+        client.assert(response.status === 400, "status " + response.status);
+        client.assert(response.body.code === "VALIDATION_ERROR", "code " + response.body.code);
+        client.assert(response.body.fields && response.body.fields.content === "Tối đa 60 ký tự.",
+            "fields " + JSON.stringify(response.body.fields));
+    });
+%}
+
+### 14. Lỗi: chỉ có khoảng trắng — 400 VALIDATION_ERROR, fields.content (BR-ST-1)
+PUT {{baseUrl}}/api/statuses/me
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "content": "    "
+}
+
+> {%
+    client.test("400 VALIDATION_ERROR, fields.content", () => {
+        client.assert(response.status === 400, "status " + response.status);
+        client.assert(response.body.code === "VALIDATION_ERROR", "code " + response.body.code);
+        client.assert(response.body.fields && response.body.fields.content === "Không được để trống.",
+            "fields " + JSON.stringify(response.body.fields));
+    });
+%}
+
+### 15. Khoa đăng xuất — 204 (hai lần đặt lỗi không đè Status ở request 12)
+DELETE {{baseUrl}}/api/sessions/current
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("204 No Content", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### 16. Lấy token CSRF mới
+GET {{baseUrl}}/index.html
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+%}
+
+### 17. Lan đăng nhập — 201
+POST {{baseUrl}}/api/sessions
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{lanEmail}}",
+  "password": "{{password}}",
+  "rememberMe": false
+}
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 18. Lan xem — 200, partner là Status của Khoa; chỉ có chữ và giờ, không có id hay email (BR-ST-2, SPEC §7.1)
+GET {{baseUrl}}/api/statuses
+
+> {%
+    client.test("200, thấy Status của Khoa", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.mine === null, "mine " + JSON.stringify(response.body.mine));
+        const p = response.body.partner;
+        client.assert(p && p.content === "Đang ở thư viện, tối gọi nhé", "partner " + JSON.stringify(p));
+        client.assert(Object.keys(p).sort().join() === "content,expiresAt,setAt", "thừa trường: " + Object.keys(p));
+        client.assert(!JSON.stringify(response.body).includes("@"), "lộ email");
+    });
+%}
+
+### 19. Lan đặt Status — 200
+PUT {{baseUrl}}/api/statuses/me
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "content": "Ừ, 9 giờ nhé"
+}
+
+> {%
+    client.test("200", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.content === "Ừ, 9 giờ nhé", "content " + response.body.content);
+    });
+%}
+
+### 20. Lan xóa Status của mình — 204, không hỏi lại (BR-ST-2)
+DELETE {{baseUrl}}/api/statuses/me
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("204 No Content", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### 21. Lan xóa lần nữa khi đã không còn Status — vẫn 204 (BR-ST-2, xóa lũy đẳng)
+DELETE {{baseUrl}}/api/statuses/me
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("204 No Content", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### 22. Sau khi xóa — 200, mine: null, Status của Khoa vẫn còn (chỉ xóa được của mình)
+GET {{baseUrl}}/api/statuses
+
+> {%
+    client.test("200, mine null, partner còn", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.mine === null, "mine " + JSON.stringify(response.body.mine));
+        client.assert(response.body.partner && response.body.partner.content === "Đang ở thư viện, tối gọi nhé",
+            "partner " + JSON.stringify(response.body.partner));
+    });
+%}
+
+### 23. Lan đăng xuất — 204
+DELETE {{baseUrl}}/api/sessions/current
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("204 No Content", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### 24. Lấy token CSRF mới
+GET {{baseUrl}}/index.html
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+%}
+
+### 25. Minh đăng ký (chưa ghép đôi với ai) — 201
+POST {{baseUrl}}/api/users
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{$random.uuid}}@mail.com",
+  "password": "{{password}}",
+  "displayName": "Minh",
+  "rememberMe": false
+}
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 26. Lỗi: chưa ghép đôi xem Status — 403 NOT_IN_COUPLE
+GET {{baseUrl}}/api/statuses
+
+> {%
+    client.test("403 NOT_IN_COUPLE", () => {
+        client.assert(response.status === 403, "status " + response.status);
+        client.assert(response.body.code === "NOT_IN_COUPLE", "code " + response.body.code);
+    });
+%}
+
+### 27. Lỗi: chưa ghép đôi đặt Status — 403 NOT_IN_COUPLE
+PUT {{baseUrl}}/api/statuses/me
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "content": "Không ai đọc được"
+}
+
+> {%
+    client.test("403 NOT_IN_COUPLE", () => {
+        client.assert(response.status === 403, "status " + response.status);
+        client.assert(response.body.code === "NOT_IN_COUPLE", "code " + response.body.code);
+    });
+%}

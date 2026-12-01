@@ -111,6 +111,27 @@ public final class TestPairing {
         return jdbc.queryForObject("SELECT id FROM users WHERE pair_code = ?", Long.class, code);
     }
 
+    /** An ACTIVE couple inserted directly (no API), with both users pointing at it; returns its id. */
+    public static long insertCouple(JdbcTemplate jdbc, long userA, long userB, Instant now) {
+        jdbc.update(
+                "INSERT INTO couple (user1_id, user2_id, status, created_at) VALUES (?, ?, 'ACTIVE', ?)",
+                Math.min(userA, userB),
+                Math.max(userA, userB),
+                utc(now));
+        long coupleId = jdbc.queryForObject("SELECT MAX(id) FROM couple", Long.class);
+        jdbc.update("UPDATE users SET current_couple_id = ? WHERE id IN (?, ?)", coupleId, userA, userB);
+        return coupleId;
+    }
+
+    /** Puts a couple into PAUSED the way the breakup of slice 10 will (SPEC 4.2). */
+    public static void pause(JdbcTemplate jdbc, long coupleId, long pausedBy, Instant now) {
+        jdbc.update(
+                "UPDATE couple SET status = 'PAUSED', paused_at = ?, paused_by_id = ? WHERE id = ?",
+                utc(now),
+                pausedBy,
+                coupleId);
+    }
+
     public static String pairCodeOf(JdbcTemplate jdbc, long userId) {
         return jdbc.queryForObject("SELECT pair_code FROM users WHERE id = ?", String.class, userId);
     }

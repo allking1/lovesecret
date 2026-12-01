@@ -347,8 +347,13 @@ Index: `(couple_id, created_at, id)`, đủ cho dòng thời gian mới nhất t
 | `content` | VARCHAR(60) | NOT NULL (BR-ST-1) |
 | `set_at` | DATETIME(6) | NOT NULL. Hết hạn ⇔ `set_at + status.ttl ≤ now` (suy ra) |
 
-- **Khóa chính là `user_id`**: mỗi người có tối đa một Status (BR-ST-3, không lịch sử). Đặt Status mới là upsert (`INSERT … ON DUPLICATE KEY UPDATE`); xóa là `DELETE`.
+Index: `idx_status_couple_id (couple_id)` (index cho FK, cũng dùng khi đọc và khi xóa theo cặp lúc `ENDED`).
+
+- **Khóa chính là `user_id`**: mỗi người có tối đa một Status (BR-ST-3, không lịch sử). Đặt Status mới là upsert **một câu lệnh** `INSERT … VALUES (…) AS new ON DUPLICATE KEY UPDATE couple_id = new.couple_id, content = new.content, set_at = new.set_at` (cú pháp alias của MySQL 8.0.19+, thay `VALUES()` đã bị bỏ); xóa là `DELETE`. Không "tìm rồi lưu" bằng JPA: hai request đặt Status lần đầu cùng lúc sẽ cùng chèn và một bên lỗi trùng khóa.
+- **Mọi truy vấn đọc lọc `couple_id = :cặp hiện tại`** và `set_at > :now − ttl`. Lớp phòng thủ thứ hai: nếu việc xóa Status lúc `ENDED` bị sót, Status của cặp cũ vẫn không lộ sang cặp mới.
 - Status hết hạn không cần job xóa: truy vấn chỉ trả Status chưa hết hạn. Dòng cũ bị ghi đè lần sau hoặc bị xóa khi `ENDED`.
+- `VARCHAR(60)` đếm theo ký tự (code point), khớp `status.max-length`; tăng cấu hình này thì phải thêm migration (có test kiểm tra).
+- Đặt/xóa đi qua `CoupleApi.lockForWrite` (khóa chia sẻ dòng `couple`, xem §7): thứ tự khóa `couple` → `status`.
 - `status` là từ khóa **không dành riêng** của MySQL, nên dùng làm tên bảng mà không cần dấu nháy.
 
 ### 3.8. `star_wallet` (`star`, lát 7)
@@ -595,7 +600,7 @@ Chạy lại sau khi đã commit thì bước 1 trả `0` dòng, nên không có
 | Khôi phục đúng lúc hết 3 ngày | Hai điều kiện thời gian loại trừ nhau trên dòng `couple` |
 | Sửa nhật ký đúng lúc hết 5 phút | `WHERE created_at > :cutoff` |
 | Lưu đúng lúc xóa Bí mật / lúc `ENDED` | Khóa dòng `secret` / dòng `couple`; UNIQUE `saved_item` |
-| Ghi đúng lúc chia tay; hai người cùng chia tay | Dòng `couple` làm điểm khóa; UPDATE có điều kiện `status = 'ACTIVE'` |
+| Ghi đúng lúc chia tay; hai người cùng chia tay | Dòng `couple` làm điểm khóa: mọi thao tác ghi gọi `CoupleAccessService.lockForWrite` (`SELECT … FOR SHARE` dòng `couple`, rồi mới kiểm tra `ACTIVE`, `propagation = MANDATORY` để khóa giữ tới lúc commit); chia tay là UPDATE có điều kiện `status = 'ACTIVE'`, cần khóa ghi nên xếp hàng sau các thao tác ghi đang chạy. Thứ tự khóa: `couple` trước, bảng dữ liệu sau |
 | Đổi mã đúng lúc có người gửi bằng mã cũ | Gửi lời mời khóa dòng `users` của chủ mã rồi **đọc lại `pair_code`** từ dòng đã khóa; đổi mã cũng ghi dòng đó, nên hai bên xếp hàng |
 | Ghép đôi lại khi cặp cũ hết `PAUSED` mà job chưa chạy | Chốt muộn `ENDED` trong transaction riêng trước khi khóa `users` (thứ tự khóa `couple` → `users`) |
 | Job nhắc / `ENDED` chạy hai lần | UNIQUE `event_reminder`, UNIQUE `archive` |

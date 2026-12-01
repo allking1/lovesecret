@@ -4,6 +4,7 @@ import com.project.lovesecret.auth.api.UserApi;
 import com.project.lovesecret.common.error.BusinessException;
 import com.project.lovesecret.common.error.ErrorCode;
 import com.project.lovesecret.common.time.DatabaseTime;
+import com.project.lovesecret.pairing.api.CoupleView;
 import com.project.lovesecret.pairing.dto.CoupleResponse;
 import com.project.lovesecret.pairing.dto.PersonResponse;
 import com.project.lovesecret.pairing.entity.Couple;
@@ -34,7 +35,7 @@ public class CoupleService {
     @Transactional(readOnly = true)
     public CoupleResponse current(long userId) {
         Instant now = DatabaseTime.now(clock);
-        CoupleContext context = access.require(userId, AccessMode.READ, now);
+        CoupleView context = access.read(userId, now);
         Couple couple =
                 couples.findById(context.coupleId()).orElseThrow(() -> new BusinessException(ErrorCode.NOT_IN_COUPLE));
         return toResponse(couple, userId, now);
