@@ -54,9 +54,9 @@ Response thành công trả thẳng dữ liệu (không bọc `{success, data}`)
 |---|---|---|
 | 400 | Dữ liệu đầu vào sai định dạng / vi phạm giới hạn độ dài | `VALIDATION_ERROR`, `CURRENT_PASSWORD_INCORRECT` |
 | 401 | Chưa đăng nhập, phiên đã hết hiệu lực, sai email/mật khẩu | `UNAUTHENTICATED`, `BAD_CREDENTIALS` |
-| 403 | Đã đăng nhập, thấy được dữ liệu nhưng không được làm thao tác này | `NOT_IN_COUPLE`, `NOT_AUTHOR` |
+| 403 | Đã đăng nhập, thấy được dữ liệu nhưng không được làm thao tác này | `NOT_IN_COUPLE`, `NOT_AUTHOR`, `CANNOT_SAVE_OWN` |
 | 404 | Dữ liệu không tồn tại **hoặc** người gọi không được phép thấy (không phân biệt hai trường hợp, xem §7.1) | `NOT_FOUND` |
-| 409 | Thao tác hợp lệ nhưng xung đột với trạng thái hiện tại hoặc dữ liệu đã có | `EMAIL_TAKEN`, `ALREADY_PAIRED`, `PAIR_REQUEST_NOT_PENDING`, `COUPLE_PAUSED`, `SECRET_PRICE_CHANGED`, `DIARY_EDIT_WINDOW_CLOSED`, `CONFLICT` |
+| 409 | Thao tác hợp lệ nhưng xung đột với trạng thái hiện tại hoặc dữ liệu đã có | `EMAIL_TAKEN`, `ALREADY_PAIRED`, `PAIR_REQUEST_NOT_PENDING`, `COUPLE_PAUSED`, `SECRET_PRICE_CHANGED`, `DIARY_EDIT_WINDOW_CLOSED`, `ALREADY_SAVED`, `CONFLICT` |
 | 422 | Vi phạm luật nghiệp vụ không thuộc các nhóm trên | `PAIR_REQUEST_REJECTED` (BR-PR-5) |
 | 429 | Vượt giới hạn tần suất / giới hạn theo ngày | `STAR_DAILY_LIMIT`, `PAIR_REQUEST_DAILY_LIMIT`, `PAIR_CODE_CHANGE_DAILY_LIMIT`, `LOGIN_LOCKED` |
 
@@ -213,9 +213,9 @@ Bảng kiểm thử bắt buộc cho tính mốc:
 
 ### 5.3. Nhật ký (`DiaryEntry`)
 - **BR-DI-1** Một **dòng thời gian chung** cho cặp đôi; cả hai cùng viết. Nội dung là văn bản.
-- **BR-DI-2** Trong **5 phút** đầu (`diary.edit-window`) trang ở trạng thái `EDITABLE`: người viết được **sửa** hoặc **thu hồi** (xóa hẳn); **chỉ người viết thấy**.
-- **BR-DI-3** Hết 5 phút → `PUBLISHED`: hiện cho người kia; **không ai sửa hay xóa được nữa**. Trạng thái được suy ra từ thời điểm tạo; mọi thao tác sửa/thu hồi kiểm tra thời gian ở phía server.
-- **BR-DI-4** Người đọc có nút **lưu** (`SavedItem`) cho trang `PUBLISHED` của người kia; có thể bỏ lưu khi cặp đôi còn `ACTIVE`/`PAUSED` (xem 5.9).
+- **BR-DI-2** Trong **5 phút** đầu (`diary.edit-window`) trang ở trạng thái `EDITABLE`: người viết được **sửa** hoặc **thu hồi** (xóa hẳn); **chỉ người viết thấy**. Người viết thấy trang `EDITABLE` của mình ngay trên dòng thời gian, kèm thời điểm hết hạn sửa và thời gian còn sửa được (tính theo đồng hồ server).
+- **BR-DI-3** Hết 5 phút → `PUBLISHED`: hiện cho người kia; **không ai sửa hay xóa được nữa**. Trạng thái được suy ra từ thời điểm tạo; mọi thao tác sửa/thu hồi kiểm tra thời gian ở phía server, theo thời điểm server nhận yêu cầu. Quá 5 phút → `DIARY_EDIT_WINDOW_CLOSED` (409). Sửa/thu hồi trang của người kia: trang còn `EDITABLE` → 404 (người gọi không được thấy); trang đã `PUBLISHED` → `NOT_AUTHOR` (403). Nếu người kia đã kịp lưu trang (chỉ xảy ra đúng lúc hết 5 phút, §7.2) thì sửa/thu hồi cũng bị từ chối với `DIARY_EDIT_WINDOW_CLOSED`, để bản lưu luôn khớp bản gốc; thông báo nói đúng lý do là người kia vừa lưu trang (nhật ký là phần công khai giữa hai người, nên việc đã lưu không cần giữ kín).
+- **BR-DI-4** Người đọc có nút **lưu** (`SavedItem`) cho trang `PUBLISHED` của người kia; có thể bỏ lưu khi cặp đôi còn `ACTIVE`/`PAUSED` (xem 5.9). Lưu trang của chính mình → `CANNOT_SAVE_OWN` (403); trang `EDITABLE` của người kia → 404; lưu lần hai → `ALREADY_SAVED` (409).
 - **BR-DI-6** Dòng thời gian sắp theo **thời điểm tạo**, mới nhất trước, phân trang `limits.page-size` mục.
 - **BR-DI-5** Nhật ký chỉ có viết và đọc: không bình luận, không thả cảm xúc, không chat.
 
@@ -385,6 +385,7 @@ Mỗi tình huống sau phải cho kết quả đúng luật và có test đồn
 | Bí mật | Mở đúng lúc người viết đổi giá / rút lại / xóa | Theo BR-SC-8; không trừ sao khi không mở được |
 | Chia tay | Khôi phục đúng lúc hết 3 ngày | Chỉ một trong `ACTIVE` hoặc `ENDED` |
 | Nhật ký | Sửa đúng lúc hết 5 phút | Server quyết theo thời điểm nhận yêu cầu |
+| Lưu | Lưu đúng lúc người viết sửa / thu hồi trang vừa hết 5 phút | Chỉ một kết cục: hoặc lưu thành công và việc sửa / thu hồi bị từ chối, hoặc sửa / thu hồi xong trước rồi mới lưu (lưu bản đã sửa, hoặc bị từ chối vì trang đã bị thu hồi); bản lưu luôn khớp bản gốc. Cơ chế (chốt ở lát 5): khóa dòng `diary_entry`, sửa / thu hồi khóa ghi, lưu khóa đọc |
 
 **Tình huống bổ sung — phân tích chi tiết (cơ chế khóa, test) khi làm lát tương ứng:**
 
@@ -460,3 +461,5 @@ Ghi lại các quyết định đã chốt với người phát triển (dùng c
 | 24/11/2026 | Ghép đôi (lát 3) | Lần gửi sai định dạng hoặc bị chặn vì trạng thái của chính người gửi (BR-PR-1/2/3) không tính vào giới hạn ngày; "Từ chối tất cả" = từ chối từng lời mời (đều bị chờ 24h); người gửi thấy tên người nhận khi gửi thành công, không ai thấy email; lời mời quá hạn trả về `EXPIRED`, danh sách chỉ gồm lời mời còn hạn; job chốt `EXPIRED` mỗi 10 phút; thông báo ghép đôi nối vào ở lát 9; lần gửi mà trạng thái người gửi đổi ngay giữa chừng vẫn bị đếm (race hiếm, chấp nhận) | BR-PR-6, BR-PR-8, BR-PR-12, BR-PR-14, §6 |
 | 24/11/2026 | Thông báo cho người dùng | Thông báo phải nói đúng trường hợp đang xảy ra; chỉ gộp nhiều trường hợp vào một câu khi một luật bảo mật/riêng tư yêu cầu (BR-AC-5, BR-PR-5, 404). Mã ghép đôi sai định dạng nêu rõ các ký tự bị loại; lời mời không còn chờ trả lời báo đúng trạng thái, riêng "đã bị hủy" không nói lý do | BR-PC-1, BR-PR-15 |
 | 01/12/2026 | Status (lát 4) | Chuẩn hóa như §6, chỉ khoảng trắng bị từ chối; đặt lại tính lại 24h; hết hạn thì cả hai người đều không thấy; xóa lũy đẳng, bị chặn khi `PAUSED`; Status ở trang chủ, là mây suy nghĩ trên tên mỗi người (chữ nằm giữa mây), không có trang riêng; xóa Status không hỏi lại (không phải nội dung có giá trị); mọi thao tác ghi dữ liệu cặp đôi khóa chia sẻ dòng `couple` trước khi kiểm tra `ACTIVE` | BR-ST-1…3, BR-BR-2, §2, §7.2 |
+| 01/12/2026 | Nhật ký & Lưu (lát 5) | Người viết thấy trang `EDITABLE` của mình trên dòng thời gian kèm thời gian còn sửa (theo giờ server); sửa/thu hồi trang người kia: 404 khi còn `EDITABLE`, `NOT_AUTHOR` khi đã `PUBLISHED`; thêm mã `DIARY_EDIT_WINDOW_CLOSED`, `ALREADY_SAVED`, `CANNOT_SAVE_OWN`; lưu đúng lúc sửa/thu hồi được chặn bằng khóa dòng `diary_entry` (thêm một dòng §7.2), lưu/bỏ lưu vẫn khóa chia sẻ dòng `couple` nhưng chấp nhận cả `PAUSED`; trang Đã lưu sắp mới lưu gần nhất trước; điều hướng chỉ hiện trang đã có; icon mới của lát lấy từ thư viện giấy phép MIT/Apache | BR-DI-2…4, BR-SV-1…3, BR-BR-2, §2, §7.2 |
+| 01/12/2026 | Nhật ký: sửa sau khi người kia đã lưu (lát 5) | Sửa/thu hồi bị từ chối vì người kia vừa lưu trang thì thông báo nói đúng lý do đó, không nói "đã qua 5 phút". Nhật ký là phần công khai giữa hai người (khác Bí mật), nên người viết biết trang đã được lưu không lộ gì cần giữ kín | BR-DI-3 |

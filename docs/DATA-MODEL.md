@@ -332,11 +332,23 @@ Index: `(couple_id, owner_id)`.
 | `created_at` | DATETIME(6) | NOT NULL. Mốc của cửa sổ sửa 5 phút |
 | `updated_at` | DATETIME(6) | NOT NULL |
 
-Index: `(couple_id, created_at, id)`, đủ cho dòng thời gian mới nhất trước (BR-DI-6).
+Index (lát 5):
+- `idx_diary_entry_couple_id (couple_id)`, `idx_diary_entry_author_id (author_id)`: index riêng cho hai khóa ngoại, khai báo trước (luật `persistence.md`).
+- `idx_diary_entry_timeline (couple_id, created_at, id)`: dòng thời gian mới nhất trước, phân trang con trỏ (BR-DI-6).
 
 - **Không có cột `status`**: `EDITABLE` ⇔ `now < created_at + diary.edit-window`, ngược lại là `PUBLISHED` (BR-DI-3). Có cột trạng thái thì phải có job đổi nó đúng lúc, và giữa hai lần job chạy dữ liệu sẽ sai.
-- Người kia chỉ thấy: `couple_id = :c AND (author_id = :me OR created_at <= :cutoff)`, với `cutoff = now − 5 phút`.
-- Sửa/thu hồi: `UPDATE/DELETE … WHERE id = ? AND author_id = :me AND created_at > :cutoff`; `0` dòng thì từ chối (§7.2).
+- Dòng thời gian của một người: `couple_id = :c AND (author_id = :me OR created_at <= :cutoff)`, với `cutoff = now − 5 phút`: trang của mình ở mọi trạng thái, trang của người kia chỉ khi đã `PUBLISHED`.
+- Viết đi qua `CoupleApi.lockForWrite` (khóa chia sẻ dòng `couple`) rồi mới chèn.
+- **Sửa/thu hồi (lát 5)**, `@Transactional(isolation = READ_COMMITTED)`:
+  1. `CoupleApi.lockForWrite`: `PAUSED` thì từ chối, kể cả trang còn `EDITABLE` (BR-BR-2).
+  2. Khóa dòng nhật ký `SELECT … FOR UPDATE` (`id`, `couple_id`).
+  3. Kiểm tra người viết, cửa sổ 5 phút (theo `now` đọc lúc nhận yêu cầu), rồi **chưa có `saved_item` nào trỏ tới trang này**.
+  4. Sửa (dirty checking trên entity vừa đọc dưới khóa) hoặc xóa.
+
+  *Vì sao khóa dòng chứ không chỉ `UPDATE … WHERE created_at > :cutoff`:* lưu (§3.12) cần đọc nội dung rồi chép sang bảng khác, nên hai bên phải xếp hàng trên cùng một dòng. Sửa/thu hồi giữ khóa ghi (X), lưu giữ khóa đọc (S) tới lúc commit. Nếu lưu tới trước thì sửa chờ, rồi thấy đã có bản lưu và bị từ chối. Nếu sửa tới trước thì lưu chờ, rồi chép đúng nội dung mới (hoặc thấy dòng đã mất). Tình huống này chỉ xảy ra đúng lúc hết 5 phút: yêu cầu sửa nhận lúc 4:59,999 còn hợp lệ, yêu cầu lưu nhận lúc 5:00 cũng hợp lệ.
+
+  *Vì sao `READ_COMMITTED`:* `CoupleApi` đọc `users` bằng một `SELECT` thường trước khi khóa. Ở `REPEATABLE READ`, lệnh đó chốt snapshot của transaction, nên bước 3 (một `SELECT` thường trên `saved_item`) có thể không thấy bản lưu vừa commit trong lúc sửa đang chờ khóa. Ở `READ_COMMITTED`, mỗi lệnh đọc thấy bản commit mới nhất.
+- **Thứ tự khóa của lát 5:** `couple` (chia sẻ) → `diary_entry` → `saved_item`. Các khóa ngầm qua khóa ngoại khi chèn (đọc trên `couple`, `users`) không đi ngược thứ tự này, vì không thao tác nào của lát giữ khóa ghi trên `users` hay `couple`.
 
 ### 3.7. `status` (`status`, lát 4)
 
@@ -449,11 +461,24 @@ Index: `(couple_id, author_id, status)`.
 | `written_at` | DATETIME(6) | NOT NULL, thời điểm viết bản gốc |
 | `saved_at` | DATETIME(6) | NOT NULL |
 
-**UNIQUE(`owner_id`, `source_type`, `source_id`)**: mỗi mục chỉ lưu một lần (BR-SV-2). Ràng buộc này cũng là index để biết "mục này mình đã lưu chưa" khi hiển thị danh sách.
+**UNIQUE `uk_saved_item_owner_source (owner_id, source_type, source_id)`**: mỗi mục chỉ lưu một lần (BR-SV-2). Ràng buộc này cũng là index để biết "mục này mình đã lưu chưa" khi hiển thị danh sách, và để sửa/thu hồi nhật ký kiểm tra "người kia đã lưu trang này chưa" (§3.6). Lưu trùng (kể cả hai lần lưu cùng lúc) bị ràng buộc chặn; `ConstraintErrorMapping` của `saved` đổi lỗi đó thành `409 ALREADY_SAVED`.
+
+Index khác (lát 5):
+- `idx_saved_item_owner_id`, `idx_saved_item_couple_id`, `idx_saved_item_author_id`: index riêng cho ba khóa ngoại, khai báo trước.
+- `idx_saved_item_list (owner_id, couple_id, saved_at, id)`: trang Đã lưu, mới lưu gần nhất trước, phân trang con trỏ.
+
+`CHECK source_type IN ('DIARY_ENTRY','SECRET')` tạo sẵn ở lát 5 để lát 8 không phải thêm migration.
 
 - **Bản sao, không tham chiếu** (BR-SV-1): nội dung lúc lưu đã đóng băng (`PUBLISHED`/`OPENED`), nên bản sao luôn khớp bản gốc. Bản gốc bị xóa thì bản sao vẫn còn.
-- `source_id` không có FK vì nó trỏ tới một trong hai bảng (polymorphic) và bản gốc có thể biến mất. "Bản gốc còn không" (BR-SV-3, để hỏi xác nhận trước khi bỏ lưu) tra bằng `EXISTS` theo `source_type` + `source_id`.
-- Lưu đúng lúc người viết xóa (§7.2 bổ sung): đọc bản gốc kèm khóa (`FOR SHARE`) rồi mới chèn bản sao. Thao tác xóa phải chờ, hoặc bên lưu thấy bản gốc đã mất và từ chối. Phân tích ở lát 8.
+- `source_id` không có FK vì nó trỏ tới một trong hai bảng (polymorphic) và bản gốc có thể biến mất. "Bản gốc còn không" (BR-SV-3, để hỏi xác nhận trước khi bỏ lưu) tra theo `source_type` + `source_id` ở module sở hữu bản gốc.
+- **Lưu (lát 5)**, một transaction:
+  1. `CoupleApi.lockForSaving`: khóa chia sẻ dòng `couple` như mọi thao tác ghi, nhưng chấp nhận cả `ACTIVE` lẫn `PAUSED` (BR-BR-2, BR-SV-2). Khóa vẫn cần để lưu xếp hàng đúng với `PAUSED → ENDED` (§7.2 bổ sung, lát 10).
+  2. Module sở hữu bản gốc đọc nó kèm khóa đọc (`FOR SHARE`) và kiểm tra người lưu được thấy và được lưu nó.
+  3. Chèn bản sao.
+
+  Bỏ lưu: `lockForSaving` → `DELETE … WHERE id = ? AND owner_id = :me AND couple_id = :c`; `0` dòng thì 404.
+- **Ranh giới module:** `saved` không biết bảng `diary_entry`/`secret`. `saved.api` khai báo `SavableSource` (khóa bản gốc để chép, tra bản gốc còn không); `diary` (lát 5) và `secret` (lát 8) cài đặt nó. `diary` hỏi `saved.api.SavedApi` "trang này đã được lưu chưa". Nhờ vậy phụ thuộc chỉ đi một chiều `diary → saved.api`, không vòng.
+- Lưu đúng lúc người viết sửa/thu hồi trang nhật ký (§7.2, lát 5): xem §3.6. Lưu đúng lúc người viết xóa Bí mật (§7.2 bổ sung): cùng cách, khóa đọc dòng `secret` rồi mới chèn bản sao; phân tích ở lát 8.
 
 ### 3.13. `archive` (`breakup`, lát 10)
 
@@ -598,7 +623,9 @@ Chạy lại sau khi đã commit thì bước 1 trả `0` dòng, nên không có
 | Mở hai lần / hai Bí mật với số dư chỉ đủ một | UPDATE `secret` có điều kiện; `star_wallet` `WHERE balance >= price` + `CHECK balance >= 0` |
 | Mở đúng lúc đổi giá / rút lại / xóa | Điều kiện `status = 'SEALED' AND price = :seenPrice` |
 | Khôi phục đúng lúc hết 3 ngày | Hai điều kiện thời gian loại trừ nhau trên dòng `couple` |
-| Sửa nhật ký đúng lúc hết 5 phút | `WHERE created_at > :cutoff` |
+| Sửa nhật ký đúng lúc hết 5 phút | Cửa sổ 5 phút kiểm tra theo `now` đọc lúc nhận yêu cầu, sau khi khóa dòng `diary_entry` (§3.6) |
+| Lưu đúng lúc người viết sửa / thu hồi trang vừa hết 5 phút | Khóa dòng `diary_entry`: sửa/thu hồi `FOR UPDATE`, lưu `FOR SHARE`; sửa/thu hồi kiểm tra "chưa có `saved_item`" dưới khóa, ở `READ_COMMITTED` (§3.6). Thứ tự khóa `couple` → `diary_entry` → `saved_item` |
+| Lưu hai lần cùng lúc | UNIQUE `uk_saved_item_owner_source` |
 | Lưu đúng lúc xóa Bí mật / lúc `ENDED` | Khóa dòng `secret` / dòng `couple`; UNIQUE `saved_item` |
 | Ghi đúng lúc chia tay; hai người cùng chia tay | Dòng `couple` làm điểm khóa: mọi thao tác ghi gọi `CoupleAccessService.lockForWrite` (`SELECT … FOR SHARE` dòng `couple`, rồi mới kiểm tra `ACTIVE`, `propagation = MANDATORY` để khóa giữ tới lúc commit); chia tay là UPDATE có điều kiện `status = 'ACTIVE'`, cần khóa ghi nên xếp hàng sau các thao tác ghi đang chạy. Thứ tự khóa: `couple` trước, bảng dữ liệu sau |
 | Đổi mã đúng lúc có người gửi bằng mã cũ | Gửi lời mời khóa dòng `users` của chủ mã rồi **đọc lại `pair_code`** từ dòng đã khóa; đổi mã cũng ghi dòng đó, nên hai bên xếp hàng |

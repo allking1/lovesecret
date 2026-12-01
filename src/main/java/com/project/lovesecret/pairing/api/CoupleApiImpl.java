@@ -23,4 +23,9 @@ class CoupleApiImpl implements CoupleApi {
     public CoupleView lockForWrite(long userId, Instant now) {
         return access.lockForWrite(userId, now);
     }
+
+    @Override
+    public CoupleView lockForSaving(long userId, Instant now) {
+        return access.lockForSaving(userId, now);
+    }
 }

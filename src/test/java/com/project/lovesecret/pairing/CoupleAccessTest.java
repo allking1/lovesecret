@@ -86,4 +86,37 @@ class CoupleAccessTest {
         assertThatThrownBy(() -> couples.lockForWrite(an, clock.instant()))
                 .isInstanceOf(IllegalTransactionStateException.class);
     }
+
+    /** BR-BR-2, BR-SV-2: saving and unsaving is the one write allowed while PAUSED. */
+    @Test
+    void BR_BR_2_lockForSaving_acceptsActiveAndPaused() throws Exception {
+        TestPairing.Pair pair = TestPairing.pair(mvc, "an@mail.com", "binh@mail.com");
+        long an = TestPairing.userId(jdbc, "an@mail.com");
+        long binh = TestPairing.userId(jdbc, "binh@mail.com");
+
+        CoupleView active = transactions.execute(s -> couples.lockForSaving(an, clock.instant()));
+        TestPairing.pause(jdbc, pair.coupleId(), binh, clock.instant());
+        CoupleView paused = transactions.execute(s -> couples.lockForSaving(an, clock.instant()));
+
+        assertThat(active).isEqualTo(new CoupleView(pair.coupleId(), an, binh, CoupleState.ACTIVE));
+        assertThat(paused).isEqualTo(new CoupleView(pair.coupleId(), an, binh, CoupleState.PAUSED));
+    }
+
+    @Test
+    void lockForSaving_notInCouple_403NotInCouple() {
+        long single = TestPairing.insertUser(jdbc, "Một mình", clock.instant());
+
+        assertThatThrownBy(() -> transactions.execute(s -> couples.lockForSaving(single, clock.instant())))
+                .isInstanceOfSatisfying(
+                        BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.NOT_IN_COUPLE));
+    }
+
+    @Test
+    void lockForSaving_outsideTransaction_throws() throws Exception {
+        TestPairing.pair(mvc, "an@mail.com", "binh@mail.com");
+        long an = TestPairing.userId(jdbc, "an@mail.com");
+
+        assertThatThrownBy(() -> couples.lockForSaving(an, clock.instant()))
+                .isInstanceOf(IllegalTransactionStateException.class);
+    }
 }

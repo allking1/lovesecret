@@ -56,22 +56,39 @@ public class CoupleAccessService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public CoupleView lockForWrite(long userId, Instant now) {
+        CoupleView couple = lockCouple(userId);
+        if (couple.state() == CoupleState.PAUSED) {
+            throw new BusinessException(ErrorCode.COUPLE_PAUSED);
+        }
+        return couple;
+    }
+
+    /**
+     * Saving or unsaving (BR-BR-2, BR-SV-2): the one write still allowed while PAUSED. Takes the same
+     * share lock as {@link #lockForWrite}, so a save queues behind {@code PAUSED → ENDED} like any write
+     * (SPEC §7.2 "Lưu đúng lúc PAUSED → ENDED", slice 10), but accepts ACTIVE and PAUSED.
+     *
+     * @throws BusinessException {@code NOT_IN_COUPLE}
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public CoupleView lockForSaving(long userId, Instant now) {
+        return lockCouple(userId);
+    }
+
+    /** Share-locks the caller's couple row and returns it as read under the lock; ENDED counts as none. */
+    private CoupleView lockCouple(long userId) {
         // This plain read comes before the lock, unlike the usual "lock first" rule. That is safe because
         // the couple row is then read with a locking read (always the latest committed row, never the
         // snapshot), as a projection (no stale entity), and the membership check rejects a stale id.
+        // It does fix the snapshot under REPEATABLE READ, though: a caller whose later plain reads must see
+        // rows committed while it waited for a lock runs at READ_COMMITTED (DATA-MODEL §3.6).
         long coupleId = users.currentCoupleId(userId).orElseThrow(() -> new BusinessException(ErrorCode.NOT_IN_COUPLE));
         CoupleRepository.LockedCouple couple = couples.lockForShare(coupleId)
                 .filter(c -> c.getUser1Id() == userId || c.getUser2Id() == userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_IN_COUPLE));
-        CoupleStatus status = CoupleStatus.valueOf(couple.getStatus());
-        if (status == CoupleStatus.ENDED) {
-            throw new BusinessException(ErrorCode.NOT_IN_COUPLE);
-        }
-        if (status == CoupleStatus.PAUSED) {
-            throw new BusinessException(ErrorCode.COUPLE_PAUSED);
-        }
+        CoupleState state = stateOf(CoupleStatus.valueOf(couple.getStatus()));
         long partnerId = couple.getUser1Id() == userId ? couple.getUser2Id() : couple.getUser1Id();
-        return new CoupleView(coupleId, userId, partnerId, CoupleState.ACTIVE);
+        return new CoupleView(coupleId, userId, partnerId, state);
     }
 
     private static CoupleState stateOf(CoupleStatus status) {

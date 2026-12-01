@@ -61,7 +61,30 @@ public enum ErrorCode {
     /** A feature that needs a couple, called by someone without one (SPEC 5). A 403, hence SYSTEM. */
     NOT_IN_COUPLE(HttpStatus.FORBIDDEN, SYSTEM, "Bạn chưa ghép đôi."),
     /** A write while the couple is PAUSED (BR-BR-2). */
-    COUPLE_PAUSED(HttpStatus.CONFLICT, CLIENT, "Cặp đôi đang tạm ngưng nên không thể thay đổi dữ liệu.");
+    COUPLE_PAUSED(HttpStatus.CONFLICT, CLIENT, "Cặp đôi đang tạm ngưng nên không thể thay đổi dữ liệu."),
+
+    // --- Diary (SPEC 5.3) ---
+    /**
+     * Editing or withdrawing the partner's PUBLISHED entry (BR-DI-3). Their EDITABLE entry is a 404
+     * instead: the caller must not learn it exists (SPEC §7.1).
+     */
+    NOT_AUTHOR(HttpStatus.FORBIDDEN, SYSTEM, "Chỉ người viết mới sửa hoặc thu hồi được trang nhật ký này."),
+    /**
+     * Past the edit window, or already saved by the partner (only possible right at the end of the window,
+     * SPEC §7.2). The diary module gives each case its own message, naming the refused action and, for the
+     * window, its length.
+     */
+    DIARY_EDIT_WINDOW_CLOSED(
+            HttpStatus.CONFLICT, CLIENT, "Trang này đã qua thời gian sửa nên không thể sửa hay thu hồi nữa."),
+
+    // --- Saved items (SPEC 5.9) ---
+    /** BR-SV-2: each item can be saved once; also two saves at the same moment. */
+    ALREADY_SAVED(HttpStatus.CONFLICT, CLIENT, "Bạn đã lưu mục này rồi. Xem lại trong trang Đã lưu."),
+    /** BR-SV-1: only the partner's writing can be saved; one's own stays in one's own pages. */
+    CANNOT_SAVE_OWN(
+            HttpStatus.FORBIDDEN,
+            SYSTEM,
+            "Bạn chỉ lưu được bài của người kia. Bài của chính bạn không cần lưu: nó vẫn ở trong mục của bạn.");
 
     /**
      * Who can act on the error, which decides how much the message may say
