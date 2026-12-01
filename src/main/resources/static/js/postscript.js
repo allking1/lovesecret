@@ -68,7 +68,7 @@ export function mountPostscript(root, options = {}) {
       if (locked === Boolean(value)) return;
       locked = Boolean(value);
       if (locked && editing) editing = null;
-      if (!busy) render();
+      if (!busy) renderKeepingFocus();
     },
     edit: startEditing,
     showErrors(error, { focus = true } = {}) {
@@ -93,8 +93,9 @@ export function mountPostscript(root, options = {}) {
     const writable = mine && !locked;
     const parts = [cloudArt(), el('span', { class: 'postscript__body' }, ...words()), note()];
     if (!writable) {
-      // The partner's cloud takes focus so keyboard and touch users can reveal when it was written.
-      return [el('div', { class: 'postscript__cloud', tabindex: !mine && current ? '0' : null }, ...parts)];
+      // The partner's written cloud takes focus so keyboard and touch users can reveal when it was
+      // written; your own locked cloud takes it so focus has somewhere to stay when it locks.
+      return [el('div', { class: 'postscript__cloud', tabindex: mine || current ? '0' : null }, ...parts)];
     }
     // Your own cloud is one big button: tap it to write or to change what it says.
     const cloud = el(
@@ -249,7 +250,7 @@ export function mountPostscript(root, options = {}) {
         button.removeAttribute('aria-busy');
       } else if (root.contains(form)) {
         // lock() closed the line while the save was running (couple paused): show the locked cloud.
-        render();
+        renderKeepingFocus();
       }
       applyPending();
     }
@@ -331,9 +332,16 @@ export function mountPostscript(root, options = {}) {
     );
   }
 
-  /** Back to the line's main control after editing, saving or deleting. */
+  /** Back to the line's main control after editing, saving or deleting (the cloud when locked). */
   function focusMain() {
-    $('[data-role="edit"]', root)?.focus();
+    ($('[data-role="edit"]', root) ?? $('.postscript__cloud[tabindex]', root))?.focus();
+  }
+
+  /** Re-render; if focus was inside the line, it stays on the line instead of dropping to the page. */
+  function renderKeepingFocus() {
+    const hadFocus = root.contains(document.activeElement);
+    render();
+    if (hadFocus) focusMain();
   }
 
   /**

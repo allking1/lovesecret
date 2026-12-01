@@ -1447,6 +1447,8 @@ button.avatar { cursor: pointer; padding: 0; }
   align-items: center;
   gap: var(--space-2);
   width: min(100%, 36rem); /* ruy băng ngắn, hai tên đứng gần hình cặp đôi */
+  /* Bề rộng một mây suy nghĩ: hai mây cạnh nhau chia đôi dấu cặp đôi (xếp dọc: xem @container). */
+  --seal-cloud: calc((min(100cqi, 36rem) - var(--space-2)) / 2);
 }
 
 .couple-seal__name {
@@ -1484,7 +1486,7 @@ button.avatar { cursor: pointer; padding: 0; }
   grid-row: 1;
   grid-column: 1 / -1;
   align-self: end;
-  width: calc((min(100cqi, 36rem) - var(--space-2)) / 2);
+  width: var(--seal-cloud);
 }
 
 .couple-seal__person:first-child > .postscript { justify-self: start; }
@@ -1494,11 +1496,13 @@ button.avatar { cursor: pointer; padding: 0; }
   justify-self: end;
 }
 
-/* Không tải được Status: một .error-state thay chỗ hai mây (hàng 1, cả ba cột). */
+/* Không tải được Status: một .error-state thay chỗ hai mây (hàng 1, cả ba cột), cao bằng một mây
+   (tỉ lệ 320 : 276) để tên, hình cặp đôi và "Ngày thứ N" không nhảy khi lỗi hiện ra hay khi thử lại. */
 .couple-seal__error {
   grid-row: 1;
   grid-column: 1 / -1;
-  margin-bottom: var(--space-4);
+  justify-content: center;
+  min-height: calc(var(--seal-cloud) * 276 / 320);
 }
 
 .couple-seal__count {
@@ -1550,11 +1554,11 @@ button.avatar { cursor: pointer; padding: 0; }
 /* Hẹp (điện thoại, cửa sổ nhỏ): xếp dọc. Mây mình → tên mình → ruy băng + hình cặp đôi → mây người
    kia → tên người kia → ngày. Tên dài không bị bẻ từng chữ một dòng. */
 @container (max-width: 36rem) {
-  .couple-seal__names { row-gap: var(--space-1); }
+  .couple-seal__names { row-gap: var(--space-1); --seal-cloud: min(100cqi, 17.75rem); }
   .couple-seal__person:first-child > .couple-seal__signature,
   .couple-seal__person:not(:first-child) > .couple-seal__signature { display: contents; }
   .couple-seal__name { font-size: var(--text-3xl); }
-  .couple-seal__emblem { grid-row: 3; width: 112px; height: 110px; }
+  .couple-seal__emblem { grid-row: 3; width: 96px; height: 94px; }
   .couple-seal__person:first-child .couple-seal__ribbon { grid-row: 3; grid-column: 1; }
   .couple-seal__person:not(:first-child) .couple-seal__ribbon { grid-row: 3; grid-column: 3; }
   /* Cùng bộ chọn với luật rộng ở trên để thắng được nó. */
@@ -1566,11 +1570,11 @@ button.avatar { cursor: pointer; padding: 0; }
   .couple-seal__person:first-child > .postscript,
   .couple-seal__person:not(:first-child) > .postscript {
     justify-self: center;
-    width: min(100%, 17.75rem);
+    width: var(--seal-cloud);
   }
   .couple-seal__person:first-child > .postscript { grid-row: 1; }
   .couple-seal__person:first-child .couple-seal__name { grid-row: 2; }
-  .couple-seal__person:not(:first-child) > .postscript { grid-row: 4; margin-top: var(--space-4); }
+  .couple-seal__person:not(:first-child) > .postscript { grid-row: 4; margin-top: var(--space-2); }
   .couple-seal__person:not(:first-child) .couple-seal__name { grid-row: 5; }
   .couple-seal__count { grid-row: 6; grid-column: 1 / -1; }
   .couple-seal__day { margin-top: var(--space-3); font-size: var(--text-2xl); }
