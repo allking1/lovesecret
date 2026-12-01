@@ -2,17 +2,50 @@
 // - not paired yet: a "Ghép đôi" summary (own code with a copy button, how many invitations are
 //   waiting, who the caller's own invitation is waiting on) leading to pairing/pair.html;
 // - paired: the couple seal (both names, "Ngày thứ N"), with its one-time animation right after
-//   the pairing page formed the couple.
-// The feature summaries come with later slices.
+//   the pairing page formed the couple, and each person's Status as a thought cloud above their
+//   name (SPEC §5.4, js/postscript.js). The page refreshes itself every 30 s while visible, and
+//   once more right when a Status expires, so the cloud evaporates on time.
+// The other feature summaries come with later slices.
 
 import { mountShell } from '/js/shell.js';
-import { api } from '/js/api.js';
+import { ApiError, api } from '/js/api.js';
 import { $, el, icon } from '/js/dom.js';
 import { formatLocalDate, formatPairCode } from '/js/format.js';
 import { attachInviteCopy } from '/js/invite-card.js';
+import { mountPostscript } from '/js/postscript.js';
+import { everyWhileVisible } from '/js/refresh.js';
 import { JUST_PAIRED_KEY, getCurrentCouple, getCurrentUser, redirectIfSignedOut } from '/js/session.js';
+import { toast } from '/js/toast.js';
 
+// Everything the module body uses is declared before the top-level await below: a `let`/`const`
+// further down would still be uninitialised while that await's continuation runs.
 const main = $('#main');
+// Shown when this page itself fails (not the server): same wording as api.js without a server message.
+const UNEXPECTED_ERROR = 'Đã có lỗi xảy ra, vui lòng thử lại sau.';
+const REFRESH_MS = 30_000;
+/** Ask the server again this long after a Status's expiresAt, so it is surely gone (BR-ST-2). */
+const EXPIRY_MARGIN_MS = 500;
+let shellMounted = false;
+
+/** The paired home page: the seal's parts, both clouds and what the server said last. */
+const paired = {
+  couple: null,
+  persons: [], // [mine, partner] .couple-seal__person
+  slots: [], // [mine, partner] element in each person holding the cloud (or its placeholder)
+  mine: null, // mountPostscript() handles
+  partner: null,
+  latest: null, // {mine, partner, now}: what the clouds show now
+  day: null,
+  since: null,
+};
+
+// A background refresh must not overwrite what saving or deleting just changed: it may have read
+// the board before that action committed. `version` moves on at the start and end of every action;
+// a refresh that saw it move, or ran while an action was pending, throws its result away.
+let version = 0;
+let pending = 0;
+let refreshing = false;
+let expiryTimer = null;
 
 try {
   const me = await getCurrentUser();
@@ -35,15 +68,22 @@ async function loadHome() {
   return { code, incoming, outgoing: outgoing.items[0] ?? null };
 }
 
+/** The page shell once only: an error after showHome() must not add a second header. */
+function mount(options) {
+  if (shellMounted) return;
+  shellMounted = true;
+  mountShell(options);
+}
+
 function showWelcome() {
-  mountShell({ variant: 'auth' });
+  mount({ variant: 'auth' });
   $('#welcome').hidden = false;
   main.removeAttribute('aria-busy');
 }
 
 function showHome(me, { couple, code, incoming, outgoing }) {
-  // No feature navigation yet: the first feature page comes with slice 4 (SPEC §8).
-  mountShell({ variant: 'app', active: 'home', nav: false, bell: false, user: me });
+  // Feature navigation and the bell are turned on in slice 5, with the first feature page (SPEC §8).
+  mount({ variant: 'app', active: 'home', nav: false, bell: false, user: me });
   $('#greeting').textContent = `Chào ${me.displayName},`;
   if (couple) showCouple(me, couple);
   else showPairSummary(code, incoming, outgoing);
@@ -51,26 +91,219 @@ function showHome(me, { couple, code, incoming, outgoing }) {
   main.removeAttribute('aria-busy');
 }
 
+// ---------- Paired: the couple seal with both thought clouds ----------
+
+function signature(...parts) {
+  return el('p', { class: 'couple-seal__signature' }, ...parts);
+}
+
+function nameTag(text) {
+  return el('span', { class: 'couple-seal__name', text });
+}
+
+function ribbon() {
+  return el('span', { class: 'couple-seal__ribbon', 'aria-hidden': 'true' });
+}
+
 function showCouple(me, couple) {
+  paired.couple = couple;
+  paired.persons = [
+    el('div', { class: 'couple-seal__person' }, signature(nameTag(me.displayName), ribbon())),
+    el('div', { class: 'couple-seal__person' }, signature(ribbon(), nameTag(couple.partner.displayName))),
+  ];
+  paired.day = el('p', { class: 'couple-seal__day', text: `Ngày thứ ${couple.dayNumber}` });
+  paired.since = el('p', { class: 'couple-seal__since', text: `từ ${formatLocalDate(couple.startedOn)}` });
   const seal = el(
     'div',
     { class: 'couple-seal' },
     el(
-      'p',
+      'div',
       { class: 'couple-seal__names' },
-      el('span', { class: 'couple-seal__name', text: me.displayName }),
-      el('span', { class: 'couple-seal__ribbon', 'aria-hidden': 'true' }),
+      paired.persons[0],
       icon('couple', { className: 'couple-seal__emblem' }),
       el('span', { class: 'visually-hidden', text: 'và' }),
-      el('span', { class: 'couple-seal__ribbon', 'aria-hidden': 'true' }),
-      el('span', { class: 'couple-seal__name', text: couple.partner.displayName }),
+      paired.persons[1],
+      el('div', { class: 'couple-seal__count' }, paired.day, paired.since),
     ),
-    el('p', { class: 'couple-seal__day', text: `Ngày thứ ${couple.dayNumber}` }),
-    el('p', { class: 'couple-seal__since', text: `từ ${formatLocalDate(couple.startedOn)}` }),
   );
   if (takeJustPairedFlag()) seal.classList.add('couple-seal--just-paired');
   $('#couple').replaceChildren(seal);
   $('#couple').hidden = false;
+  loadStatuses();
+}
+
+/** Pale clouds with skeleton lines while the statuses load; the seal itself is already there. */
+function showCloudPlaceholders() {
+  paired.slots = paired.persons.map((person) => {
+    const slot = el(
+      'div',
+      { class: 'postscript postscript--empty postscript--loading', 'aria-busy': 'true' },
+      el(
+        'div',
+        { class: 'postscript__cloud' },
+        icon('thought-cloud', { className: 'postscript__art' }),
+        el(
+          'span',
+          { class: 'postscript__body' },
+          el('span', { class: 'skeleton skeleton--line' }),
+          el('span', { class: 'skeleton skeleton--line' }),
+          el('span', { class: 'visually-hidden', text: 'Đang tải trạng thái' }),
+        ),
+      ),
+    );
+    person.append(slot);
+    return slot;
+  });
+}
+
+async function loadStatuses() {
+  showCloudPlaceholders();
+  try {
+    const statuses = await api('GET', '/api/statuses');
+    mountClouds(statuses);
+    everyWhileVisible(refresh, REFRESH_MS);
+  } catch (error) {
+    if (redirectIfSignedOut(error) || reloadIfUnpaired(error)) return;
+    showStatusError(error);
+  }
+}
+
+function mountClouds(statuses) {
+  const [mineSlot, partnerSlot] = paired.slots.map((placeholder) => {
+    const slot = el('div');
+    placeholder.replaceWith(slot);
+    return slot;
+  });
+  paired.slots = [mineSlot, partnerSlot];
+  paired.mine = mountPostscript(mineSlot, {
+    mine: true,
+    status: statuses.mine,
+    now: statuses.now,
+    locked: paired.couple.status === 'PAUSED',
+    onSave: saveStatus,
+    onClear: clearStatus,
+    onError: showActionError,
+  });
+  paired.partner = mountPostscript(partnerSlot, {
+    name: paired.couple.partner.displayName,
+    status: statuses.partner,
+    now: statuses.now,
+  });
+  paired.latest = statuses;
+  scheduleExpiryRefresh();
+}
+
+/** Loading the statuses failed: one error in the clouds' place; the seal stays. */
+function showStatusError(error) {
+  paired.slots.forEach((slot) => slot.remove());
+  paired.slots = [];
+  const errorState = el(
+    'div',
+    { class: 'error-state couple-seal__error', role: 'alert' },
+    icon('i-alert', { className: 'error-state__icon' }),
+    el('p', { text: messageOf(error) }),
+    el(
+      'button',
+      {
+        type: 'button',
+        class: 'btn btn--secondary',
+        onClick: () => {
+          errorState.remove();
+          loadStatuses();
+        },
+      },
+      icon('i-refresh'),
+      'Thử lại',
+    ),
+  );
+  paired.persons[0].after(errorState);
+}
+
+/** Run a user action that changes data on the server (see `version`). */
+async function act(task) {
+  version++;
+  pending++;
+  try {
+    return await task();
+  } finally {
+    pending--;
+    version++;
+  }
+}
+
+async function saveStatus(content) {
+  const saved = await act(() => api('PUT', '/api/statuses/me', { content }));
+  paired.latest = { ...paired.latest, mine: saved, now: saved.setAt };
+  scheduleExpiryRefresh();
+  return saved;
+}
+
+async function clearStatus() {
+  await act(() => api('DELETE', '/api/statuses/me'));
+  paired.latest = { ...paired.latest, mine: null };
+  scheduleExpiryRefresh();
+}
+
+/** Saving or deleting failed for a reason not tied to the field: say what the server said. */
+function showActionError(error) {
+  if (redirectIfSignedOut(error) || reloadIfUnpaired(error)) return;
+  // Not only ApiError: js/postscript.js passes field messages it could not place as plain Errors.
+  toast(error?.message || UNEXPECTED_ERROR, { type: 'error' });
+  // The couple was paused meanwhile (BR-BR-2): the own cloud becomes read-only.
+  if (error instanceof ApiError && error.code === 'COUPLE_PAUSED') {
+    paired.couple = { ...paired.couple, status: 'PAUSED' };
+    paired.mine.lock(true);
+  }
+}
+
+/** Show what is true now: the day count, paused or not, both clouds. */
+async function refresh() {
+  if (refreshing) return;
+  refreshing = true;
+  const startedAt = version;
+  try {
+    const [couple, statuses] = await Promise.all([getCurrentCouple(), api('GET', '/api/statuses')]);
+    if (!couple) return location.reload();
+    if (version !== startedAt || pending > 0) return;
+    paired.couple = couple;
+    setText(paired.day, `Ngày thứ ${couple.dayNumber}`);
+    setText(paired.since, `từ ${formatLocalDate(couple.startedOn)}`);
+    paired.mine.lock(couple.status === 'PAUSED');
+    paired.mine.update(statuses.mine, statuses.now);
+    paired.partner.update(statuses.partner, statuses.now);
+    paired.latest = statuses;
+    scheduleExpiryRefresh();
+  } catch (error) {
+    // A failed background refresh keeps what is on screen; the next one tries again.
+    if (redirectIfSignedOut(error) || reloadIfUnpaired(error)) return;
+    console.error(error);
+  } finally {
+    refreshing = false;
+  }
+}
+
+/** One refresh right after the next Status on screen expires (times from the server's clock). */
+function scheduleExpiryRefresh() {
+  clearTimeout(expiryTimer);
+  const { mine, partner, now } = paired.latest;
+  const left = [mine, partner].filter(Boolean).map((status) => Date.parse(status.expiresAt) - Date.parse(now));
+  if (left.length === 0) return;
+  expiryTimer = setTimeout(refresh, Math.max(0, Math.min(...left)) + EXPIRY_MARGIN_MS);
+}
+
+/** The couple ended while the page was open: start again from the not-paired home page. */
+function reloadIfUnpaired(error) {
+  if (!(error instanceof ApiError) || error.code !== 'NOT_IN_COUPLE') return false;
+  location.reload();
+  return true;
+}
+
+function setText(element, text) {
+  if (element.textContent !== text) element.textContent = text;
+}
+
+function messageOf(error) {
+  return error instanceof ApiError ? error.message : UNEXPECTED_ERROR;
 }
 
 /** True once, right after the pairing page formed the couple. */
@@ -83,6 +316,8 @@ function takeJustPairedFlag() {
     return false;
   }
 }
+
+// ---------- Not paired yet: the pairing summary ----------
 
 function showPairSummary(code, incoming, outgoing) {
   const card = el(
@@ -113,22 +348,22 @@ function showPairSummary(code, incoming, outgoing) {
   const badge =
     waiting > 0 &&
     el('span', { class: 'badge' }, icon('i-envelope', { size: 'sm' }), `${waiting}${incoming.hasMore ? '+' : ''} thư mời`);
-  const pending =
+  const waitingOn =
     outgoing &&
     el('span', { class: 'badge badge--muted' }, icon('i-send', { size: 'sm' }), `Đang chờ ${outgoing.counterpart.displayName} trả lời`);
-  $('#pair-summary-body').replaceChildren(card, badge || '', pending || '');
+  $('#pair-summary-body').replaceChildren(card, badge || '', waitingOn || '');
   $('#pair-summary').hidden = false;
 }
 
 function showLoadError(error) {
-  mountShell({ variant: 'auth' });
+  mount({ variant: 'auth' });
   main.removeAttribute('aria-busy');
   main.replaceChildren(
     el(
       'div',
       { class: 'error-state', role: 'alert' },
       icon('i-alert', { className: 'error-state__icon' }),
-      el('p', { text: error.message }),
+      el('p', { text: messageOf(error) }),
       el('button', { type: 'button', class: 'btn btn--secondary', onClick: () => location.reload() }, icon('i-refresh'), 'Thử lại'),
     ),
   );

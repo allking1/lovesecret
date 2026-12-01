@@ -122,3 +122,18 @@
 }
 
 .sg-icons .icon { color: var(--color-ink); }
+
+/* Mục Status: mỗi ví dụ rộng bằng một mây trong dấu cặp đôi rộng nhất (284px). */
+.sg-postscripts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17.75rem, 1fr));
+  gap: var(--space-5) var(--space-7);
+}
+
+.sg-postscripts > .sg-example,
+.sg-postscript-stage { max-width: 17.75rem; }
+
+/* HTML mẫu đầy đủ nằm dưới ví dụ dấu cặp đôi; các ô nhỏ chỉ để xem trạng thái. */
+.sg-postscripts .sg-code { display: none; }
+
+.sg-caption { font-size: var(--text-sm); line-height: var(--leading-normal); color: var(--color-text-muted); }

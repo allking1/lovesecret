@@ -14,21 +14,26 @@ import { $, $$, clear, icon } from './dom.js';
  * Keep a ".counter" in sync with a field that has data-max. Length is counted like the backend
  * (trimmed, NFC, code points — js/text.js). Over the limit: counter turns red and the field is
  * marked aria-invalid until it fits again.
+ * With data-counter-from="10" the counter stays hidden until at most 10 characters are left, for
+ * short fields where a permanent "12/60" is noise (Status postscript).
  * @returns {() => number} recount function (also runs on every input event)
  */
 export function attachCounter(field) {
   const max = Number(field.dataset.max);
+  const from = Number(field.dataset.counterFrom) || null;
   const counter = $('.counter', field.closest('.field') ?? field.parentElement);
   if (!max || !counter) return () => textLength(field.value);
   // Linked so a screen reader announces "70/60" together with the invalid state.
   if (!counter.id) counter.id = `${field.id || field.name}-count`;
   addDescribedBy(field, counter.id);
+  if (from) counter.dataset.from = String(from);
 
   const update = () => {
     const length = textLength(field.value);
     const over = length > max;
     counter.textContent = `${length}/${max}`;
     counter.classList.toggle('counter--over', over);
+    if (from) counter.hidden = max - length > from;
     if (over) {
       field.setAttribute('aria-invalid', 'true');
       field.dataset.overLimit = 'true';
@@ -54,9 +59,10 @@ export function attachCounters(root = document) {
  * Focuses the first invalid field so keyboard and screen-reader users land on it.
  * @param {HTMLFormElement} form
  * @param {import('./api.js').ApiError} error
+ * @param {{focus?: boolean}} [options] focus: false only for static demos (styleguide)
  * @returns {string[]} messages not attached to a field
  */
-export function showFieldErrors(form, error) {
+export function showFieldErrors(form, error, { focus = true } = {}) {
   clearFieldErrors(form);
   const leftover = [];
   let first = null;
@@ -72,7 +78,7 @@ export function showFieldErrors(form, error) {
     addDescribedBy(field, slot.id);
     first ??= field;
   }
-  first?.focus();
+  if (focus) first?.focus();
   if (!error?.fields && error?.message) leftover.push(error.message);
   return leftover;
 }

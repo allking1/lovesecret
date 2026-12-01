@@ -10,9 +10,14 @@ import { PAIR_CODE_ALPHABET, formatPairCode } from './format.js';
 import { attachPairCodeInput } from './pair-code-input.js';
 import { attachInviteCopy } from './invite-card.js';
 import { ApiError } from './api.js';
+import { mountPostscript, STATUS_MAX_LENGTH } from './postscript.js';
+import { normalizeText, textLength } from './text.js';
 
 const shell = mountShell({ variant: 'app', user: { displayName: 'Linh' } });
 shell.setUnread(3);
+
+// Postscripts are built by JS, so mount them before the HTML samples are read from the page.
+mountPostscriptExamples();
 
 // ---- HTML sample under every .sg-example (the example markup is static, written in this page) ----
 for (const example of $$('.sg-example')) {
@@ -142,6 +147,81 @@ $('#sg-replay-seal')?.addEventListener('click', () => {
   void seal.offsetWidth; // restart the animation
   seal.classList.add('couple-seal--just-paired');
 });
+
+// ---- Status postscripts (fake server: nothing is sent) ----
+function mountPostscriptExamples() {
+  const HOUR = 3600 * 1000;
+  const now = () => new Date();
+  const status = (content, hoursAgo = 0) => {
+    const setAt = new Date(Date.now() - hoursAgo * HOUR);
+    return { content, setAt: setAt.toISOString(), expiresAt: new Date(setAt.getTime() + 24 * HOUR).toISOString() };
+  };
+  // Same answers as PUT /api/statuses/me (BR-ST-1), after a short wait.
+  const fakeSave = (content) =>
+    new Promise((resolve, reject) =>
+      setTimeout(() => {
+        const text = normalizeText(content);
+        if (!text) reject(new ApiError(400, 'VALIDATION_ERROR', 'Dữ liệu không hợp lệ.', { content: 'Không được để trống.' }));
+        else if (textLength(text) > STATUS_MAX_LENGTH) reject(new ApiError(400, 'VALIDATION_ERROR', 'Dữ liệu không hợp lệ.', { content: `Tối đa ${STATUS_MAX_LENGTH} ký tự.` }));
+        else resolve(status(text));
+      }, 700),
+    );
+  const fakeClear = () => new Promise((resolve) => setTimeout(resolve, 400));
+  const mine = { mine: true, onSave: fakeSave, onClear: fakeClear };
+  const slot = (key) => $(`[data-sg-postscript="${key}"]`);
+  const mount = (key, options) => mountPostscript(slot(key), { now: now().toISOString(), ...options });
+
+  mount('seal-mine', { ...mine, status: status('Đang ở thư viện, tối gọi nhé', 3) });
+  const sealPartner = mount('seal-partner', { name: 'Khoa', status: status('Ừ, 9 giờ nhé. Nhớ mang áo khoác', 9) });
+  const partnerLines = ['Mưa to quá, về muộn chút nha', 'Đang nấu chè đậu đỏ cho em', 'Nhớ em'];
+  let partnerLine = 0;
+  $('#sg-seal-partner-write').addEventListener('click', () =>
+    sealPartner.update(status(partnerLines[partnerLine++ % partnerLines.length]), now().toISOString()),
+  );
+  $('#sg-seal-partner-expire').addEventListener('click', () => sealPartner.update(null, now().toISOString()));
+
+  mount('mine-empty', mine);
+  const still = { focus: false }; // static examples must not grab focus on load
+  mount('mine-near', mine).edit('Hôm nay mình bận cả ngày, tối về muộn nên đừng chờ', still);
+  mount('mine-over', mine).edit('Hôm nay mình bận cả ngày, tối về muộn nên đừng chờ cơm nhé em ơi', still);
+  const withError = mount('mine-error', mine);
+  withError.edit('', still);
+  withError.showErrors(new ApiError(400, 'VALIDATION_ERROR', 'Dữ liệu không hợp lệ.', { content: 'Không được để trống.' }), still);
+  mount('mine-set', { ...mine, status: status('Đi làm về ghé mua bánh mì', 1) });
+  mount('mine-locked', { ...mine, locked: true, status: status('Đang ở quê với ngoại', 5) });
+
+  mount('age-0', { name: 'Khoa', status: status('Vừa tan ca, đang về', 0) });
+  mount('age-12', { name: 'Khoa', status: status('Vừa tan ca, đang về', 12) });
+  mount('age-23', { name: 'Khoa', status: status('Vừa tan ca, đang về', 23) });
+  mount('partner-empty', { name: 'Khoa' });
+
+  // Each replay mounts a fresh line in the stage, then triggers one motion.
+  const stage = $('#sg-motion-stage');
+  const freshStage = (options) => {
+    const root = el('div', { dataset: { sgPostscript: 'motion' } });
+    stage.replaceChildren(root);
+    return mountPostscript(root, { now: now().toISOString(), ...options });
+  };
+  freshStage({ ...mine, status: status('Đang ở thư viện, tối gọi nhé', 2) });
+  const motions = {
+    opening: () => {
+      freshStage(mine);
+      $('[data-role="edit"]', stage).click();
+    },
+    drying: () => {
+      const line = freshStage({ ...mine, onSave: (content) => Promise.resolve(status(normalizeText(content))) });
+      line.edit('Đang ở thư viện, tối gọi nhé');
+      $('.postscript__form', stage).requestSubmit();
+    },
+    writing: () => freshStage({ name: 'Khoa' }).update(status('Mưa to quá, về muộn chút nha'), now().toISOString()),
+    erasing: () => {
+      freshStage({ ...mine, onClear: () => Promise.resolve(), status: status('Đang ở thư viện, tối gọi nhé', 2) });
+      $('[data-role="clear"]', stage).click();
+    },
+    evaporating: () => freshStage({ name: 'Khoa', status: status('Ừ, 9 giờ nhé', 23.9) }).update(null, now().toISOString()),
+  };
+  $$('[data-sg-motion]').forEach((button) => button.addEventListener('click', () => motions[button.dataset.sgMotion]()));
+}
 
 // ---- Feedback ----
 $('#sg-toast')?.addEventListener('click', () => toast('Đã lưu trang nhật ký.'));

@@ -79,6 +79,7 @@
   --color-text-muted: #765A61;   /* 5.5 / 5.0 — chữ phụ, đếm ký tự, chữ gợi ý */
   --color-ink: #9A3A5C;          /* 6.0 / 5.4 — mực: tiêu đề, link, nút chính */
   --color-ink-strong: #8A3453;   /* 6.2 trên phong thư — hover nút, chữ trên nhãn */
+  --color-ink-faded: #85646E;    /* 4.6 / 5.0 trên ô nhập — mực đã phai: tái bút gần hết 24 giờ */
   --color-on-ink: #FFFFFF;       /* 6.7 trên mực */
   --color-danger: #A3263F;       /* 6.4 — lỗi */
   --color-on-danger: #FFFFFF;    /* 7.2 */
@@ -163,6 +164,8 @@
   --duration-base: 250ms;
   --duration-slow: 600ms; /* khoảnh khắc một lần: dấu sáp đóng xuống khi vừa ghép đôi */
   --ease: cubic-bezier(0.2, 0, 0, 1);
+  --duration-ink: 900ms;  /* mực vừa viết khô lại (tái bút) */
+  --ease-ink: cubic-bezier(0.45, 0.05, 0.35, 1); /* nét bút: chậm lúc đặt bút, đều, chậm lúc nhấc */
 
   /* ---------- Mốc màn hình ----------
    * Biến CSS không dùng được trong @media, nên mốc ghi ở đây làm quy ước:

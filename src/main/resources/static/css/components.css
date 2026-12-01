@@ -1429,8 +1429,11 @@ button.avatar { cursor: pointer; padding: 0; }
   .letter-stack > .letter:nth-child(n) { transform: none; }
 }
 
-/* ---- Dấu cặp đôi: hai tên nối bằng ruy băng vào hình đôi nam nữ sắp hôn nhau (symbol couple) ---- */
+/* ---- Dấu cặp đôi: hai tên nối bằng ruy băng vào hình đôi nam nữ sắp hôn nhau (symbol couple) ----
+ * Trên mỗi tên là mây suy nghĩ của người đó (.postscript, Status). Dấu tự xếp dọc khi chính nó hẹp
+ * hơn 36rem (container query): hai mây đặt cạnh nhau cần mỗi mây rộng ≥ 284px để 60 ký tự nằm gọn. */
 .couple-seal {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1440,14 +1443,14 @@ button.avatar { cursor: pointer; padding: 0; }
 
 .couple-seal__names {
   display: grid;
-  grid-template-columns:
-    minmax(0, max-content) minmax(var(--space-5), 1fr) auto minmax(var(--space-5), 1fr) minmax(0, max-content);
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: var(--space-2);
   width: min(100%, 36rem); /* ruy băng ngắn, hai tên đứng gần hình cặp đôi */
 }
 
 .couple-seal__name {
+  min-width: 0;
   font-family: var(--font-script);
   font-weight: var(--weight-bold);
   font-size: var(--text-4xl);
@@ -1456,10 +1459,58 @@ button.avatar { cursor: pointer; padding: 0; }
   overflow-wrap: anywhere;
 }
 
-.couple-seal__name:first-child { text-align: right; }
-.couple-seal__name:last-child { text-align: left; }
+/*
+ * Mỗi bên là một .couple-seal__person (display: contents): mây suy nghĩ ở hàng 1, chữ ký
+ * (.couple-seal__signature = tên + ruy băng) ở hàng 2, "Ngày thứ N" (.couple-seal__count) ở hàng 3
+ * dưới hình cặp đôi. Mây của mình sát mép trái, bong bóng chỉ xuống tên mình; mây người kia lật
+ * ngang, sát mép phải.
+ */
+.couple-seal__person { display: contents; }
+
+.couple-seal__signature {
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.couple-seal__person:first-child > .couple-seal__signature { grid-column: 1; text-align: right; }
+.couple-seal__person:not(:first-child) > .couple-seal__signature { grid-column: 3; text-align: left; }
+
+.couple-seal__emblem { grid-row: 2; grid-column: 2; }
+
+.couple-seal__person > .postscript {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  align-self: end;
+  width: calc((min(100cqi, 36rem) - var(--space-2)) / 2);
+}
+
+.couple-seal__person:first-child > .postscript { justify-self: start; }
+
+.couple-seal__person:not(:first-child) > .postscript {
+  --postscript-mirror: -1;
+  justify-self: end;
+}
+
+/* Không tải được Status: một .error-state thay chỗ hai mây (hàng 1, cả ba cột). */
+.couple-seal__error {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  margin-bottom: var(--space-4);
+}
+
+.couple-seal__count {
+  grid-row: 3;
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
 
 .couple-seal__ribbon {
+  flex: 1 0 var(--space-5);
   height: 5px;
   border-radius: var(--radius-pill);
   background: var(--color-ribbon);
@@ -1496,15 +1547,240 @@ button.avatar { cursor: pointer; padding: 0; }
   100% { transform: scale(1); }
 }
 
-/* Điện thoại: tên trên, ruy băng + hình cặp đôi giữa, tên dưới; tên dài không bị bẻ từng chữ một dòng. */
-@media (max-width: 640px) {
-  .couple-seal__names { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); row-gap: var(--space-1); }
-  .couple-seal__name { grid-column: 1 / -1; font-size: var(--text-3xl); }
-  .couple-seal__name:first-child,
-  .couple-seal__name:last-child { text-align: center; }
-  .couple-seal__emblem { width: 112px; height: 110px; }
+/* Hẹp (điện thoại, cửa sổ nhỏ): xếp dọc. Mây mình → tên mình → ruy băng + hình cặp đôi → mây người
+   kia → tên người kia → ngày. Tên dài không bị bẻ từng chữ một dòng. */
+@container (max-width: 36rem) {
+  .couple-seal__names { row-gap: var(--space-1); }
+  .couple-seal__person:first-child > .couple-seal__signature,
+  .couple-seal__person:not(:first-child) > .couple-seal__signature { display: contents; }
+  .couple-seal__name { font-size: var(--text-3xl); }
+  .couple-seal__emblem { grid-row: 3; width: 112px; height: 110px; }
+  .couple-seal__person:first-child .couple-seal__ribbon { grid-row: 3; grid-column: 1; }
+  .couple-seal__person:not(:first-child) .couple-seal__ribbon { grid-row: 3; grid-column: 3; }
+  /* Cùng bộ chọn với luật rộng ở trên để thắng được nó. */
+  .couple-seal__person:first-child .couple-seal__name,
+  .couple-seal__person:not(:first-child) .couple-seal__name {
+    grid-column: 1 / -1;
+    text-align: center;
+  }
+  .couple-seal__person:first-child > .postscript,
+  .couple-seal__person:not(:first-child) > .postscript {
+    justify-self: center;
+    width: min(100%, 17.75rem);
+  }
+  .couple-seal__person:first-child > .postscript { grid-row: 1; }
+  .couple-seal__person:first-child .couple-seal__name { grid-row: 2; }
+  .couple-seal__person:not(:first-child) > .postscript { grid-row: 4; margin-top: var(--space-4); }
+  .couple-seal__person:not(:first-child) .couple-seal__name { grid-row: 5; }
+  .couple-seal__count { grid-row: 6; grid-column: 1 / -1; }
   .couple-seal__day { margin-top: var(--space-3); font-size: var(--text-2xl); }
 }
+
+/* ---- Status: mây suy nghĩ vẽ tay (symbol thought-cloud), chữ viết tay nằm giữa lòng mây ----
+ * Mây cố định tỉ lệ 320 : 276; lòng mây đủ chỗ cho 60 ký tự (status.max-length) ở 20px khi mây rộng
+ * từ 284px. Mực (chữ và nét mây) phai theo --postscript-age, 0 vừa viết → 1 sắp hết 24 giờ, JS tính
+ * theo giờ server: từ --color-ink tới --color-ink-faded (cả hai ≥ 4.5 : 1 trên ô nhập), nét chữ mảnh
+ * dần từ 600 xuống 500. Chuyển động chỉ đáp lại thao tác hoặc dữ liệu mới (js/postscript.js). */
+.postscript {
+  --postscript-age: 0;
+  position: relative;
+  min-width: 0;
+  color: color-mix(in oklab, var(--color-ink), var(--color-ink-faded) calc(var(--postscript-age) * 100%));
+}
+
+.postscript__cloud {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 320 / 276;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-envelope);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+}
+
+/* Mây của mình là một nút: bấm để viết hoặc sửa. */
+button.postscript__cloud { cursor: pointer; }
+
+.postscript__art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: scaleX(var(--postscript-mirror, 1));
+  transition: color var(--duration-slow) var(--ease);
+}
+
+/* Chưa có Status: mây nhạt màu trang trí, như một ý nghĩ chưa thành chữ. */
+.postscript--empty .postscript__art { color: var(--color-border); }
+button.postscript__cloud:hover .postscript__art { color: var(--color-ink); }
+
+/* Lòng mây: vùng chữ nằm giữa, canh giữa cả hai chiều. */
+.postscript__body {
+  position: absolute;
+  inset: 22.5% 20.3% 38.4%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+}
+
+.postscript__text {
+  font-family: var(--font-script);
+  font-weight: calc(var(--weight-semibold) - (var(--weight-semibold) - var(--weight-medium)) * var(--postscript-age));
+  font-size: var(--text-lg);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+
+/* Chữ của mây nằm trong một span inline: nền của span chạy nối tiếp qua từng dòng (slice), nên nét
+   gạch khi xóa và nét mực khi người ấy viết đi hết dòng 1 rồi mới sang dòng 2. */
+.postscript__ink {
+  -webkit-box-decoration-break: slice;
+  box-decoration-break: slice;
+  background-repeat: no-repeat;
+}
+
+.postscript__prompt {
+  font-size: var(--text-md);
+  font-style: italic;
+  color: var(--color-text-muted);
+  transition: color var(--duration-fast) var(--ease);
+}
+
+button.postscript__cloud:hover .postscript__prompt { color: var(--color-ink); }
+
+/* Dòng nhỏ ở đáy lòng mây: giờ viết, hoặc ghi chú bị khóa. */
+.postscript__note {
+  position: absolute;
+  inset: 57% 18% 31%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+  color: var(--color-text-muted);
+}
+
+/* Giờ viết: ẩn kiểu .visually-hidden (trình đọc màn hình vẫn đọc), hiện mờ dần khi rê chuột hoặc
+   focus vào mây (chạm vào mây người kia cũng là focus). */
+.postscript__when {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  font-style: italic;
+}
+
+.postscript:hover .postscript__when,
+.postscript:focus-within .postscript__when {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  animation: rise-in var(--duration-base) var(--ease) both;
+}
+
+/* Góc trên phải của mây: nút xóa (mây của mình) hoặc lưu / hủy (đang viết). */
+.postscript__corner {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  gap: var(--space-1);
+}
+
+/* Nút xóa hiện khi rê chuột hoặc focus vào mây; màn chạm luôn hiện. */
+.postscript:not(.postscript--editing) .postscript__corner {
+  opacity: 0;
+  transition: opacity var(--duration-base) var(--ease);
+}
+
+.postscript:hover .postscript__corner,
+.postscript:focus-within .postscript__corner { opacity: 1; }
+
+@media (hover: none) {
+  .postscript:not(.postscript--editing) .postscript__corner { opacity: 1; }
+}
+
+/* Đang viết: ô chữ viết tay nằm giữa lòng mây, xuống dòng như chữ thật; dưới ô là lỗi và bộ đếm. */
+.postscript__form { position: relative; }
+
+.postscript__input {
+  display: block;
+  width: 100%;
+  max-height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-field);
+  background: transparent;
+  font-family: var(--font-script);
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-lg);
+  line-height: var(--leading-tight);
+  color: var(--color-ink);
+  text-align: center;
+  resize: none;
+  overflow: hidden;
+  field-sizing: content;
+}
+
+.postscript__input[aria-invalid="true"] { color: var(--color-danger); }
+.postscript__input[aria-invalid="true"]:focus-visible { outline-color: var(--color-danger); }
+
+.postscript__form .field__footer { justify-content: center; }
+.postscript__form .counter { margin-left: 0; }
+.postscript__form .field__error { font-size: var(--text-xs); }
+
+/* Đang tải (trang chủ): mây nhạt, hai dòng khung xương trong lòng mây. */
+.postscript--loading .skeleton--line { width: 80%; margin: 0; }
+.postscript--loading .skeleton--line:nth-child(2) { width: 55%; }
+
+/* Bộ đếm chỉ hiện khi còn ít ký tự (data-counter-from): hiện ra mờ dần từ dưới lên. */
+.counter[data-from]:not([hidden]) { animation: rise-in var(--duration-fast) var(--ease) both; }
+
+/* ---- Chuyển động của mây suy nghĩ ---- */
+.postscript--opening .postscript__cloud { animation: cloud-puff var(--duration-base) var(--ease); }
+.postscript--drying .postscript__text { animation: ink-dry var(--duration-ink) var(--ease-ink) both; }
+.postscript--fading .postscript__text { animation: ink-fade-out var(--duration-fast) var(--ease) forwards; }
+.postscript--writing .postscript__ink {
+  background-image: linear-gradient(90deg, currentColor 46%, transparent 54%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: ink-write var(--ink-duration, 800ms) var(--ease-ink) both;
+}
+.postscript--erasing .postscript__ink {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-position: 0 62%;
+  animation: ink-strike var(--duration-base) var(--ease-ink) both;
+}
+.postscript--erasing .postscript__text { animation: ink-erase var(--duration-base) var(--ease) var(--duration-base) forwards; }
+.postscript--evaporating .postscript__text { animation: ink-evaporate var(--duration-slow) var(--ease) forwards; }
+
+@keyframes cloud-puff { 0% { transform: scale(0.96); } 60% { transform: scale(1.015); } }
+@keyframes ink-dry {
+  from {
+    color: var(--color-ink-strong);
+    text-shadow: 0 0 1px currentColor, 0 0.05em 0.4em color-mix(in oklab, var(--color-ink) 45%, transparent);
+  }
+  to { text-shadow: 0 0 0 transparent; }
+}
+@keyframes ink-fade-out { to { opacity: 0; } }
+@keyframes ink-write { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes ink-strike { from { background-size: 0 2px; } to { background-size: 100% 2px; } }
+@keyframes ink-erase { to { opacity: 0; transform: translateY(-0.15em) scale(0.97); } }
+@keyframes ink-evaporate { to { opacity: 0; filter: blur(4px); } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(4px); } }
 
 /* =========================================================
    10. Thông báo và hộp thoại

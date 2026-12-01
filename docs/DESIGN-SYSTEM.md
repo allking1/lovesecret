@@ -11,7 +11,8 @@ Tài liệu cho bước 1b (SPEC §8). Mọi giao diện từ lát 2 trở đi *
   - Bí mật là phong thư đóng dấu sáp in hoa;
   - ví sao là con tem; sao luôn là **sao vàng bóng** (symbol `star`), không dùng icon một màu;
   - bộ đếm mốc sự kiện là dấu bưu điện;
-  - ghép đôi là thư từ qua lại: mã của mình là tấm vé mời xé đôi, lời mời đi là thư máy bay, lời mời đến là thư niêm sáp, ghép xong là hai cái tên nối ruy băng vào hình đôi nam nữ sắp hôn nhau.
+  - ghép đôi là thư từ qua lại: mã của mình là tấm vé mời xé đôi, lời mời đi là thư máy bay, lời mời đến là thư niêm sáp, ghép xong là hai cái tên nối ruy băng vào hình đôi nam nữ sắp hôn nhau;
+  - Status là **mây suy nghĩ vẽ tay** trên tên mỗi người trong dấu cặp đôi, chữ viết tay nằm giữa lòng mây, bong bóng chỉ xuống tên người đó. Mực (chữ và nét mây) phai theo ngày; không hiện giờ, đồng hồ đếm ngược hay chữ "hết hạn"; hết 24 giờ thì chữ bay hơi, còn lại mây nhạt.
 - **Trang trí chỉ ở trang chủ (`index.html`):** nhành hoa (`.sheet--branch`), cánh hoa trước tiêu đề (`.section-title__petal`) và hình minh họa Romeo & Juliet (`img/romeo-juliet.svg`) chỉ dùng ở đó. Mọi trang khác (đăng nhập, đăng ký, tài khoản, các trang chức năng) để trơn; motif theo chức năng ở trên (phong thư, con tem, dấu bưu điện) vẫn dùng vì chúng là nội dung.
 - **Ít chữ:** chỉ có tiêu đề, nhãn ô, nút, gợi ý ràng buộc thật (vd. "8–64 ký tự") và lỗi từ server. Không viết dòng giới thiệu dưới tiêu đề hay giải thích hệ quả của thao tác.
 
@@ -58,7 +59,7 @@ const shell = mountShell({ variant: 'app', active: 'diary', user: { displayName:
 1. **Không tự đặt màu, cỡ chữ, khoảng cách hay bo góc** trong trang hoặc trong component mới. Mọi giá trị đều là `var(--…)` lấy từ `css/tokens.css`.
 2. **Thuộc tính `style` trong HTML** chỉ dùng để chỉnh biến của component, ví dụ `style="--cluster-gap: var(--space-6)"`. Thiếu kiểu dáng nào thì thêm class vào `components.css`, kèm ví dụ trong styleguide.
 3. **Màu trang trí** (`--color-petal`, `--color-ribbon`, `--color-branch`, `--color-wax…`, `--color-star…`, `--color-border`) không bao giờ dùng cho chữ.
-4. **Mốc màn hình duy nhất là 640px.** Dưới mốc này: tờ thư bỏ lề, thanh điều hướng chuyển xuống đáy màn hình.
+4. **Mốc màn hình duy nhất là 640px.** Dưới mốc này: tờ thư bỏ lề, thanh điều hướng chuyển xuống đáy màn hình. Ngoại lệ duy nhất là dấu cặp đôi: nó xếp dọc theo bề rộng của chính nó (container query, hẹp hơn 36rem), vì hai mây suy nghĩ đặt cạnh nhau cần mỗi mây rộng ≥ 284px.
 
 ### Canh lề và canh chữ
 
@@ -84,6 +85,7 @@ Tỉ lệ đo trên tờ thư `--color-paper`, trừ khi ghi khác. Chữ cần 
 | `--color-text-muted` | #765A61 | chữ phụ, bộ đếm, chữ gợi ý | 5.5 (4.9 trên phong thư) |
 | `--color-ink` | #9A3A5C | tiêu đề, link, nút chính | 6.0 (5.4 trên nền bàn) |
 | `--color-ink-strong` | #8A3453 | hover, chữ trên nhãn | 6.2 trên phong thư |
+| `--color-ink-faded` | #85646E | mực đã phai: Status gần hết 24 giờ | 4.6 (5.0 trên ô nhập) |
 | `--color-on-ink` | #FFFFFF | chữ trên nút chính | 6.7 trên mực |
 | `--color-danger` | #A3263F | lỗi, nút xóa | 6.4 |
 | `--color-border-field` | #A87283 | viền ô nhập, bộ tăng giảm, nhóm lựa chọn | 3.5 (3.1 trên nền bàn) |
@@ -114,7 +116,8 @@ Quy ước tên: `.khoi`, `.khoi__phan`, `.khoi--bien-the`. HTML mẫu của t�
 | Nút | `.btn` + `--primary` `--secondary` `--quiet` `--danger` `--icon` `--block`; `disabled`, `aria-busy="true"`; `.bell` + `.bell__count`; `.avatar`; `.load-more` |
 | Form | `.field` (`__label` `__hint` `__error` `__footer`), `.input`, `.password-field` (`__toggle`), `.textarea` (`--lined`), `.counter` (`--over`), `.segmented`, `.switch`, `.stepper`, `.lockable` + `.locked-note` |
 | Nội dung | `.card`, `.summary` (`__header` `__more`), `.entry` (`--editable`, `__header` `__date` `__body` `__footer` `__signature`), `.badge` (`--muted`), `.milestone` + `.postmark`, `.stamp`, `.envelope` (`--locked`, `__seal` `__title`) |
-| Ghép đôi | `.invite-card` (vé mời: `__ticket` `__code` `__half` `__perforation` `__footer` `__copy` `__quota`; `--copied` `--busy` `--compact`), `.code-entry` (`__input` `__progress` `__dot` `__dot--filled`; `--complete`), `.expiry` (`--soon`: còn dưới 12 giờ), `.airmail` (lời mời đang gửi: `__body` `__to` `__name` `__footer`), `.letter` (lời mời đến: `__seal` `__body` `__name` `__footer`; `--leaving`) + `.letter-stack`, `.couple-seal` (`__names` `__name` `__ribbon` `__emblem` `__day` `__since`; `--just-paired`) |
+| Ghép đôi | `.invite-card` (vé mời: `__ticket` `__code` `__half` `__perforation` `__footer` `__copy` `__quota`; `--copied` `--busy` `--compact`), `.code-entry` (`__input` `__progress` `__dot` `__dot--filled`; `--complete`), `.expiry` (`--soon`: còn dưới 12 giờ), `.airmail` (lời mời đang gửi: `__body` `__to` `__name` `__footer`), `.letter` (lời mời đến: `__seal` `__body` `__name` `__footer`; `--leaving`) + `.letter-stack`, `.couple-seal` (`__names` `__person` `__signature` `__name` `__ribbon` `__emblem` `__count` `__day` `__since`; `--just-paired`) |
+| Status | `.postscript` (mây suy nghĩ: `__cloud` (nút khi là mây của mình) `__art` `__body` `__text` `__ink` `__prompt` `__note` `__when` `__corner` `__form` `__input`; `--mine` `--empty` `--editing` `--locked` `--loading` (trang chủ: mây nhạt + hai `.skeleton--line` khi đang tải); chuyển động `--opening` `--drying` `--fading` `--writing` `--erasing` `--evaporating`; biến `--postscript-age`, `--postscript-mirror`), `.counter[data-from]`. Không tải được Status: `.error-state.couple-seal__error` thay chỗ hai mây, dấu cặp đôi vẫn hiện. Mây tỉ lệ 320 : 276, rộng ≥ 284px thì 60 ký tự ở 20px nằm gọn trong lòng mây |
 | Thông báo | `.banner` (`--error`, `__icon` `__body` `__title`), `.toast-region` + `.toast` (`--error`), `.dialog`, `.notice-list` + `.notice` (`--unread`) |
 | Trạng thái | `.empty` (`__art` `__title` `__text`), `.skeleton` (`--title` `--line` `--block`), `.error-state` |
 | Hình | `.illustration` (hình minh họa lớn giữa trang chào, có alt mô tả) |
@@ -137,7 +140,8 @@ Quy ước tên: `.khoi`, `.khoi__phan`, `.khoi--bien-the`. HTML mẫu của t�
   - `seal` (dấu sáp, màu sáp lấy theo `color`);
   - `sprig` (cành hoa trên tem);
   - `star` (sao vàng bóng: mọi chỗ nói tới sao, kể cả trong nút; màu theo `--color-star…`);
-  - `couple` (người đàn ông và người phụ nữ nhìn nghiêng, đối mặt sắp hôn, trong vòng tròn; nét mực, ba trái tim màu ruy băng; giữa dấu cặp đôi).
+  - `couple` (người đàn ông và người phụ nữ nhìn nghiêng, đối mặt sắp hôn, trong vòng tròn; nét mực, ba trái tim màu ruy băng; giữa dấu cặp đôi);
+  - `thought-cloud` (mây suy nghĩ chứa Status: gợn mây nét cọ dày giữa, thon hai đầu, móc vào trong ở chỗ nối, hai bong bóng góc dưới trái; nét theo `currentColor`, nền màu giấy; viewBox 320 × 276). Hình được sinh bằng hình học (đường tròn cho từng gợn, nét cọ là đa giác thon), không vẽ tay từng điểm.
 - **File riêng:** `branch.svg` (nhành hoa), `romeo-juliet.svg` (trang chào), `empty-envelope.svg` (trạng thái rỗng), `wave.svg` (gạch dưới tab đang chọn), `postmark-waves.svg`, `favicon.svg`.
 - **Icon luôn có `aria-hidden="true"`.** Nút chỉ có icon phải có `aria-label`. Hình trang trí đặt `alt=""`.
 - **Khi sửa file SVG:** chú thích `<!-- … -->` **không được chứa `--`** (ví dụ `var(--color-ink)`). XML coi đó là lỗi, trình duyệt bỏ phần còn lại của sprite.
@@ -149,14 +153,15 @@ Quy ước tên: `.khoi`, `.khoi__phan`, `.khoi--bien-the`. HTML mẫu của t�
 | `api.js` | gọi `/api/**`, tự gắn CSRF, ném `ApiError {status, code, message, fields}` |
 | `text.js` | đếm độ dài như backend (bỏ khoảng trắng hai đầu, NFC, code point) |
 | `dom.js` | `el(tag, props, ...children)` (chữ luôn vào text node), `icon(name)`, `clear`, `$`, `$$` |
-| `format.js` | `formatPairCode`/`normalizePairCode`, `PAIR_CODE_ALPHABET`, `PAIR_CODE_LENGTH` (BR-PC-1), `formatDate`, `formatTime`, `formatDateTime`, `formatLocalDate`, `formatLetterDate` ("21 tháng 11, 20:41"), `formatRelative` ("5 phút trước"), `formatRemaining` ("3:42", "14 giờ", "2 ngày 5 giờ"), `formatNumber`; luôn theo giờ `Asia/Ho_Chi_Minh` |
-| `form.js` | `attachCounters()` cho ô có `data-max`, `attachPasswordToggles()` + `hidePasswords(form)` cho `.password-field`, `showFieldErrors(form, apiError)` theo `name`, `clearFieldErrors`, `withBusy(button, label, task)` |
+| `format.js` | `formatPairCode`/`normalizePairCode`, `PAIR_CODE_ALPHABET`, `PAIR_CODE_LENGTH` (BR-PC-1), `formatDate`, `formatTime`, `formatDateTime`, `formatLocalDate`, `formatLetterDate` ("21 tháng 11, 20:41"), `formatRelative` ("5 phút trước"), `formatRemaining` ("3:42", "14 giờ", "2 ngày 5 giờ"), `formatWrittenAt` ("viết lúc 08:12", "viết lúc 20:41 hôm qua"), `formatNumber`; luôn theo giờ `Asia/Ho_Chi_Minh` |
+| `form.js` | `attachCounters()` cho ô có `data-max` (thêm `data-counter-from="10"` thì bộ đếm chỉ hiện khi còn ≤ 10 ký tự), `attachPasswordToggles()` + `hidePasswords(form)` cho `.password-field`, `showFieldErrors(form, apiError, {focus})` theo `name` (mặc định focus ô lỗi đầu tiên), `clearFieldErrors`, `withBusy(button, label, task)` |
 | `dialog.js` | `confirmDialog({title, message, confirmLabel, danger, confirmIcon})` trả về `Promise<boolean>` |
 | `toast.js` | `toast(message, {type: 'success'|'error'})` |
 | `shell.js` | `mountShell({variant, active, user, nav, bell})` trả về `{setUnread, setUser}`; `NAV_ITEMS` |
 | `session.js` | `getCurrentUser()` (401 → `null`), `requireUser()` (chưa đăng nhập → `/auth/login.html?next=…`), `redirectIfSignedOut(error)` cho 401 giữa chừng, `safeNext(value)` (chỉ nhận đường dẫn nội bộ), `getCurrentCouple()` (403 `NOT_IN_COUPLE` → `null`), `JUST_PAIRED_KEY` (cờ `sessionStorage` để trang chủ chạy `.couple-seal--just-paired` một lần) |
 | `pair-code-input.js` | `attachPairCodeInput(input)` cho `.code-entry__input`: tự in hoa, tự chèn gạch sau 4 ký tự, bỏ khoảng trắng, dấu gạch và dấu câu (giữ mọi chữ và số để server báo lỗi định dạng), nhận "k7m2 qx9p" khi dán, tô chấm tiến độ; trả về `{getCode, isComplete, clear}` |
 | `invite-card.js` | `attachInviteCopy(card, getCode)`: nút sao chép của `.invite-card` (chép dạng `K7M2-QX9P`, dấu tích 2 giây, báo qua `role="status"`, lỗi clipboard → toast) |
+| `postscript.js` | `mountPostscript(root, {mine, name, status, now, locked, onSave, onClear, onError})` dựng một mây suy nghĩ; trả về `{update(status, now), lock(bool), edit(text, {focus}), showErrors(error, {focus}), isEditing()}`. Mây của mình là một nút (bấm để viết hoặc sửa), nút xóa ở góc trên phải. `update` tự chọn chuyển động (chữ khác: viết mới; mất: bay hơi; chỉ đổi tuổi: đổi độ phai), không chạm mây đang viết; Enter lưu, Esc hủy; rời ô khi chưa sửa thì đóng, đã sửa thì giữ. `STATUS_MAX_LENGTH` = `status.max-length` |
 | `refresh.js` | `everyWhileVisible(task, ms)`: chạy `task` mỗi `ms` khi tab đang hiện và ngay khi quay lại tab, không chạy chồng; trả về hàm dừng |
 
 - **Dữ liệu người dùng chỉ vào trang bằng `textContent`** (qua `el()`). Không dùng `innerHTML`, không đưa dữ liệu người dùng vào `href`/`src`.
@@ -171,7 +176,7 @@ Quy ước tên: `.khoi`, `.khoi__phan`, `.khoi--bien-the`. HTML mẫu của t�
   - lỗi (`.error-state` kèm "Thử lại");
   - bị khóa khi `PAUSED` (`fieldset.lockable[disabled]` + `.locked-note`, banner `PAUSED`).
 - **Lỗi validate từ API** hiện cạnh đúng ô, qua `showFieldErrors`. Toast chỉ báo kết quả của thao tác vừa làm.
-- **Thao tác không lấy lại được** thì hỏi lại bằng `confirmDialog`, ví dụ bỏ lưu khi bản gốc đã bị xóa (BR-SV-3), xóa Bí mật, chia tay.
+- **Thao tác không lấy lại được** thì hỏi lại bằng `confirmDialog`, ví dụ bỏ lưu khi bản gốc đã bị xóa (BR-SV-3), xóa Bí mật, chia tay. Chỉ hỏi khi mất **nội dung có giá trị**: xóa Status (vài chữ sống 24 giờ, gõ lại được ngay) không hỏi lại, nét gạch xóa là phản hồi.
 - **Chữ trên nút** nói đúng điều sẽ xảy ra ("Tặng 3 sao"), và toast dùng lại đúng động từ đó ("Đã tặng 3 sao cho Khoa."). Nút không bấm được thì chữ trên nút nói lý do ("40 sao, cần thêm 16 sao").
 - **Mỗi màn hình tối đa một nút `--primary`.**
 
@@ -179,6 +184,6 @@ Quy ước tên: `.khoi`, `.khoi__phan`, `.khoi--bien-the`. HTML mẫu của t�
 
 - Gradient loang làm nền, thẻ kính mờ, bóng xám `rgba(0,0,0,.1)`, icon emoji, chữ IN HOA làm nhãn, viền trái tô màu.
 - Bỏ viền focus. `:focus-visible` luôn hiện viền mực.
-- Animation trang trí tự chạy. Chỉ có chuyển động đáp lại thao tác (toast, công tắc, vòng xoay đang gửi, khung xương đang tải, thư vừa trả lời trượt ra, hình cặp đôi hiện ra và nảy nhẹ một lần khi vừa ghép đôi) và tất cả tắt khi `prefers-reduced-motion`.
+- Animation trang trí tự chạy. Chỉ có chuyển động đáp lại thao tác (toast, công tắc, vòng xoay đang gửi, khung xương đang tải, thư vừa trả lời trượt ra, hình cặp đôi hiện ra và nảy nhẹ một lần khi vừa ghép đôi; mây suy nghĩ: mây phồng nhẹ khi bắt đầu viết, mực ướt khô lại khi lưu, chữ của người ấy hiện ra theo nét mực khi vừa đổi, nét gạch khi xóa, bay hơi khi hết hạn, bộ đếm hiện ra khi gần chạm giới hạn) và tất cả tắt khi `prefers-reduced-motion`.
 - Dùng Dancing Script cho đoạn văn hoặc chữ nhỏ dưới 20px.
 - Thêm thư viện CSS hoặc JS, bước build, hay font từ CDN.

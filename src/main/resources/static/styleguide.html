@@ -19,7 +19,7 @@
     <p class="prose text-muted">Mọi trang của LoveSecret chỉ ghép từ token và component trên trang này. Luật dùng: <code>docs/DESIGN-SYSTEM.md</code>.</p>
     <nav class="sg-toc" aria-label="Mục lục">
       <a href="#mau">Màu</a><a href="#chu">Chữ</a><a href="#khoang-cach">Khoảng cách</a><a href="#icon">Icon</a>
-      <a href="#nut">Nút</a><a href="#form">Form</a><a href="#noi-dung">Nội dung</a><a href="#ghep-doi">Ghép đôi</a>
+      <a href="#nut">Nút</a><a href="#form">Form</a><a href="#noi-dung">Nội dung</a><a href="#ghep-doi">Ghép đôi</a><a href="#tai-but">Status</a>
       <a href="#thong-bao">Thông báo</a><a href="#dieu-huong">Điều hướng</a><a href="#trang-thai">Trạng thái</a>
     </nav>
   </header>
@@ -43,6 +43,7 @@
       <div class="sg-swatch" data-token="--color-text-muted"><div class="sg-swatch__chip"></div><div class="sg-swatch__body"><span class="sg-swatch__name">--color-text-muted</span><span class="sg-swatch__value"></span><span class="sg-swatch__ratio"></span><span class="text-muted">Chữ phụ, đếm ký tự, chữ gợi ý</span></div></div>
       <div class="sg-swatch" data-token="--color-ink"><div class="sg-swatch__chip"></div><div class="sg-swatch__body"><span class="sg-swatch__name">--color-ink</span><span class="sg-swatch__value"></span><span class="sg-swatch__ratio"></span><span class="text-muted">Tiêu đề, link, nút chính</span></div></div>
       <div class="sg-swatch" data-token="--color-ink-strong" data-on="--color-envelope"><div class="sg-swatch__chip"></div><div class="sg-swatch__body"><span class="sg-swatch__name">--color-ink-strong</span><span class="sg-swatch__value"></span><span class="sg-swatch__ratio" data-label="trên phong thư"></span><span class="text-muted">Hover nút, chữ trên nhãn</span></div></div>
+      <div class="sg-swatch" data-token="--color-ink-faded"><div class="sg-swatch__chip"></div><div class="sg-swatch__body"><span class="sg-swatch__name">--color-ink-faded</span><span class="sg-swatch__value"></span><span class="sg-swatch__ratio"></span><span class="text-muted">Mực đã phai: trạng thái gần hết 24 giờ</span></div></div>
       <div class="sg-swatch" data-token="--color-on-ink" data-on="--color-ink"><div class="sg-swatch__chip"></div><div class="sg-swatch__body"><span class="sg-swatch__name">--color-on-ink</span><span class="sg-swatch__value"></span><span class="sg-swatch__ratio" data-label="trên mực"></span><span class="text-muted">Chữ trên nút chính</span></div></div>
       <div class="sg-swatch" data-token="--color-danger"><div class="sg-swatch__chip"></div><div class="sg-swatch__body"><span class="sg-swatch__name">--color-danger</span><span class="sg-swatch__value"></span><span class="sg-swatch__ratio"></span><span class="text-muted">Lỗi, thao tác xóa</span></div></div>
       <div class="sg-swatch" data-token="--color-border-field"><div class="sg-swatch__chip"></div><div class="sg-swatch__body"><span class="sg-swatch__name">--color-border-field</span><span class="sg-swatch__value"></span><span class="sg-swatch__ratio"></span><span class="text-muted">Viền ô nhập (≥ 3 : 1)</span></div></div>
@@ -476,24 +477,90 @@
     </div>
 
     <h3 class="subheading sg-sub">Dấu cặp đôi</h3>
-    <p class="sg-note">Hai tên nối bằng ruy băng vào hình đôi nam nữ sắp hôn nhau (symbol <code>couple</code>). <code>--just-paired</code> chỉ một lần, ngay sau khi bấm "Ghép đôi": hình hiện ra và nảy nhẹ (tắt khi <code>prefers-reduced-motion</code>).</p>
+    <p class="sg-note">Hai tên nối bằng ruy băng vào hình đôi nam nữ sắp hôn nhau (symbol <code>couple</code>). Mỗi bên là một <code>__person</code>: <code>__signature</code> (tên + ruy băng) và mây suy nghĩ chứa trạng thái (xem mục Status); "Ngày thứ N" nằm trong <code>__count</code>, ngay dưới hình. <code>--just-paired</code> chỉ một lần, ngay sau khi bấm "Ghép đôi": hình hiện ra và nảy nhẹ (tắt khi <code>prefers-reduced-motion</code>).</p>
     <div class="sg-example">
       <div class="couple-seal" id="sg-couple">
-        <p class="couple-seal__names">
-          <span class="couple-seal__name">Linh</span>
-          <span class="couple-seal__ribbon" aria-hidden="true"></span>
+        <div class="couple-seal__names">
+          <div class="couple-seal__person">
+            <p class="couple-seal__signature"><span class="couple-seal__name">Linh</span><span class="couple-seal__ribbon" aria-hidden="true"></span></p>
+          </div>
           <svg class="couple-seal__emblem" aria-hidden="true"><use href="/img/icons.svg#couple"></use></svg>
           <span class="visually-hidden">và</span>
-          <span class="couple-seal__ribbon" aria-hidden="true"></span>
-          <span class="couple-seal__name">Khoa</span>
-        </p>
-        <p class="couple-seal__day">Ngày thứ 12</p>
-        <p class="couple-seal__since">từ 13/11/2026</p>
+          <div class="couple-seal__person">
+            <p class="couple-seal__signature"><span class="couple-seal__ribbon" aria-hidden="true"></span><span class="couple-seal__name">Khoa</span></p>
+          </div>
+          <div class="couple-seal__count">
+            <p class="couple-seal__day">Ngày thứ 12</p>
+            <p class="couple-seal__since">từ 13/11/2026</p>
+          </div>
+        </div>
       </div>
     </div>
     <div class="cluster">
       <button type="button" class="btn btn--secondary" id="sg-replay-seal"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-refresh"></use></svg>Xem lại lúc ghép đôi</button>
       <button type="button" class="btn btn--secondary" id="sg-restore-letters">Đặt lại xấp thư</button>
+    </div>
+  </section>
+
+  <!-- ===================== Status (mây suy nghĩ) ===================== -->
+  <section class="section" aria-labelledby="tai-but">
+    <h2 class="section-title" id="tai-but"><svg class="section-title__petal" aria-hidden="true"><use href="/img/icons.svg#petal"></use></svg>Status (mây suy nghĩ)</h2>
+    <p class="sg-note">Status là một mây suy nghĩ vẽ tay (symbol <code>thought-cloud</code>) trên tên mỗi người trong dấu cặp đôi, chữ viết tay nằm giữa lòng mây; 60 ký tự vẫn nằm gọn. Mực (chữ và nét mây) phai dần trong 24 giờ theo giờ server, không hiện giờ hay đồng hồ đếm ngược; giờ viết chỉ hiện khi rê chuột, focus hoặc chạm vào mây. Dựng bằng <code>mountPostscript()</code> (<code>js/postscript.js</code>); xóa không hỏi lại.</p>
+
+    <h3 class="subheading sg-sub">Trong dấu cặp đôi</h3>
+    <p class="sg-note">Mây bên trái là của mình: bấm vào mây để viết hoặc sửa, Enter để lưu, Esc để hủy (ở đây lưu giả, không gọi API). Dấu cặp đôi hẹp hơn 36rem thì xếp dọc.</p>
+    <div class="sg-example">
+      <div class="couple-seal" id="sg-postscript-seal">
+        <div class="couple-seal__names">
+          <div class="couple-seal__person">
+            <p class="couple-seal__signature"><span class="couple-seal__name">Linh</span><span class="couple-seal__ribbon" aria-hidden="true"></span></p>
+            <div data-sg-postscript="seal-mine"></div>
+          </div>
+          <svg class="couple-seal__emblem" aria-hidden="true"><use href="/img/icons.svg#couple"></use></svg>
+          <span class="visually-hidden">và</span>
+          <div class="couple-seal__person">
+            <p class="couple-seal__signature"><span class="couple-seal__ribbon" aria-hidden="true"></span><span class="couple-seal__name">Khoa</span></p>
+            <div data-sg-postscript="seal-partner"></div>
+          </div>
+          <div class="couple-seal__count">
+            <p class="couple-seal__day">Ngày thứ 12</p>
+            <p class="couple-seal__since">từ 13/11/2026</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="cluster">
+      <button type="button" class="btn btn--secondary" id="sg-seal-partner-write"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-pen"></use></svg>Khoa viết dòng mới</button>
+      <button type="button" class="btn btn--secondary" id="sg-seal-partner-expire"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-clock"></use></svg>Dòng của Khoa hết hạn</button>
+    </div>
+
+    <h3 class="subheading sg-sub">Dòng của mình</h3>
+    <div class="sg-postscripts">
+      <div class="sg-example"><p class="sg-caption">Trống</p><div data-sg-postscript="mine-empty"></div></div>
+      <div class="sg-example"><p class="sg-caption">Đang viết, còn ít ký tự</p><div data-sg-postscript="mine-near"></div></div>
+      <div class="sg-example"><p class="sg-caption">Đang viết, quá giới hạn</p><div data-sg-postscript="mine-over"></div></div>
+      <div class="sg-example"><p class="sg-caption">Lỗi từ server</p><div data-sg-postscript="mine-error"></div></div>
+      <div class="sg-example"><p class="sg-caption">Đã viết (rê chuột để thấy nút)</p><div data-sg-postscript="mine-set"></div></div>
+      <div class="sg-example"><p class="sg-caption">Bị khóa (tạm ngưng)</p><div data-sg-postscript="mine-locked"></div></div>
+    </div>
+
+    <h3 class="subheading sg-sub">Mực phai theo giờ</h3>
+    <div class="sg-postscripts">
+      <div class="sg-example"><p class="sg-caption">Vừa viết</p><div data-sg-postscript="age-0"></div></div>
+      <div class="sg-example"><p class="sg-caption">12 giờ trước</p><div data-sg-postscript="age-12"></div></div>
+      <div class="sg-example"><p class="sg-caption">23 giờ trước</p><div data-sg-postscript="age-23"></div></div>
+      <div class="sg-example"><p class="sg-caption">Người ấy chưa viết</p><div data-sg-postscript="partner-empty"></div></div>
+    </div>
+
+    <h3 class="subheading sg-sub">Chuyển động</h3>
+    <p class="sg-note">Chỉ đáp lại thao tác hoặc dữ liệu mới, tắt hết khi <code>prefers-reduced-motion</code>. Nút "Phát lại" chỉ có ở trang này để duyệt.</p>
+    <div class="sg-example sg-postscript-stage" id="sg-motion-stage"><div data-sg-postscript="motion"></div></div>
+    <div class="cluster">
+      <button type="button" class="btn btn--secondary" data-sg-motion="opening"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-refresh"></use></svg>Mở dòng viết</button>
+      <button type="button" class="btn btn--secondary" data-sg-motion="drying"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-refresh"></use></svg>Khô mực</button>
+      <button type="button" class="btn btn--secondary" data-sg-motion="writing"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-refresh"></use></svg>Người ấy viết</button>
+      <button type="button" class="btn btn--secondary" data-sg-motion="erasing"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-refresh"></use></svg>Gạch xóa</button>
+      <button type="button" class="btn btn--secondary" data-sg-motion="evaporating"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-refresh"></use></svg>Bay hơi</button>
     </div>
   </section>
 

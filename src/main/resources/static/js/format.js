@@ -72,6 +72,14 @@ export function formatRelative(value, now = new Date()) {
   return formatDateTime(date);
 }
 
+/** When a Status was written, shown on hover: "viết lúc 08:12", or "viết lúc 20:41 hôm qua". */
+export function formatWrittenAt(value, now = new Date()) {
+  const time = formatTime(value);
+  if (dayKey(value) === dayKey(now)) return `viết lúc ${time}`;
+  const yesterday = new Date(toDate(now).getTime() - 24 * 3600 * 1000);
+  return dayKey(value) === dayKey(yesterday) ? `viết lúc ${time} hôm qua` : `viết lúc ${formatDateTime(value)}`;
+}
+
 /**
  * Time left, for "còn …" labels. Under 1 hour "3:42", under 1 day "14 giờ", else "2 ngày 5 giờ".
  * Returns null when nothing is left.
