@@ -7,7 +7,8 @@
 //   shell.setUnread(3);
 // Login / sign-up pages use variant 'auth' (logo only, no navigation).
 // nav: false keeps the header (logo, bell, account) but hides the feature navigation; used until
-// the user is paired, since the feature pages need a couple (SPEC §8). bell: false hides the bell
+// the user is paired, since the feature pages need a couple (SPEC §8). A page that learns only later
+// whether the user is paired (account page) calls shell.showNav(). bell: false hides the bell
 // until the notifications page exists (slice 9).
 // Polling the unread count every notification.poll-interval comes with slice 9 (BR-NT-5).
 
@@ -16,8 +17,9 @@ import { el, icon } from './dom.js';
 export const NAV_ITEMS = [
   { key: 'home', label: 'Trang chủ', href: '/', icon: 'i-home' },
   { key: 'diary', label: 'Nhật ký', href: '/diary/diary.html', icon: 'i-diary' },
-  { key: 'events', label: 'Sự kiện', href: '/event/events.html', icon: 'i-calendar' },
-  { key: 'secret', label: 'Secret', href: '/secret/secret.html', icon: 'i-envelope' },
+  // Slice 6 adds { key: 'events', label: 'Sự kiện', href: '/event/events.html', icon: 'i-calendar' },
+  // slice 8 { key: 'secret', label: 'Secret', href: '/secret/secret.html', icon: 'i-envelope' }:
+  // the navigation only lists pages that exist (SPEC §10, slice 5).
   { key: 'saved', label: 'Đã lưu', href: '/saved/saved.html', icon: 'i-bookmark' },
 ];
 
@@ -30,7 +32,8 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
  * @param {{displayName: string}} [options.user]
  * @param {boolean} [options.nav] false hides the feature navigation (variant 'app' only)
  * @param {boolean} [options.bell] false hides the notification bell (variant 'app' only)
- * @returns {{setUnread: (n: number) => void, setUser: (user: {displayName: string}) => void}}
+ * @returns {{setUnread: (n: number) => void, setUser: (user: {displayName: string}) => void,
+ *   showNav: () => void}}
  */
 export function mountShell({ variant = 'app', active, user, nav = true, bell: showBell = true } = {}) {
   const main = document.querySelector('main') ?? document.body.firstElementChild;
@@ -49,8 +52,8 @@ export function mountShell({ variant = 'app', active, user, nav = true, bell: sh
         )
       : null;
     account = el('a', { class: 'avatar', href: '/auth/account.html', 'aria-label': 'Tài khoản' });
-    if (nav) header.append(navigation(active));
     header.append(el('div', { class: 'header-actions' }, bell, account));
+    if (nav) header.append(navigation(active));
   }
 
   const skip = el('a', { class: 'skip-link', href: `#${main?.id ?? 'main'}` }, 'Bỏ qua tới nội dung');
@@ -66,6 +69,11 @@ export function mountShell({ variant = 'app', active, user, nav = true, bell: sh
       } else {
         bell.setAttribute('aria-label', 'Thông báo');
       }
+    },
+    /** Show the feature navigation (once): the user turned out to be paired. */
+    showNav() {
+      if (variant !== 'app' || header.querySelector('.nav')) return;
+      header.append(navigation(active));
     },
     setUser(next) {
       if (!account || !next?.displayName) return;

@@ -11,13 +11,15 @@ import { attachPairCodeInput } from './pair-code-input.js';
 import { attachInviteCopy } from './invite-card.js';
 import { ApiError } from './api.js';
 import { mountPostscript, STATUS_MAX_LENGTH } from './postscript.js';
+import { mountEntry, DIARY_MAX_LENGTH } from './diary-entry.js';
 import { normalizeText, textLength } from './text.js';
 
 const shell = mountShell({ variant: 'app', user: { displayName: 'Linh' } });
 shell.setUnread(3);
 
-// Postscripts are built by JS, so mount them before the HTML samples are read from the page.
+// Postscripts and diary pages are built by JS, so mount them before the HTML samples are read.
 mountPostscriptExamples();
+mountDiaryExamples();
 
 // ---- HTML sample under every .sg-example (the example markup is static, written in this page) ----
 for (const example of $$('.sg-example')) {
@@ -221,6 +223,141 @@ function mountPostscriptExamples() {
     evaporating: () => freshStage({ name: 'Khoa', status: status('Ừ, 9 giờ nhé', 23.9) }).update(null, now().toISOString()),
   };
   $$('[data-sg-motion]').forEach((button) => button.addEventListener('click', () => motions[button.dataset.sgMotion]()));
+}
+
+// ---- Diary pages (fake server: nothing is sent) ----
+function mountDiaryExamples() {
+  const MINUTE = 60 * 1000;
+  const at = (minutesAgo) => new Date(Date.now() - minutesAgo * MINUTE).toISOString();
+  let nextId = 100;
+  const page = (content, { mine = false, minutesAgo = 60, left = null, savedItemId = null } = {}) => ({
+    id: nextId++,
+    mine,
+    authorName: mine ? 'Linh' : 'Khoa',
+    content,
+    createdAt: at(minutesAgo),
+    editableUntil: left == null ? null : new Date(Date.now() + left).toISOString(),
+    editRemainingMs: left,
+    savedItemId,
+  });
+  const copy = (content, { title = null, sourceExists = true, minutesAgo = 3000 } = {}) => ({
+    id: nextId++,
+    sourceType: 'DIARY_ENTRY',
+    sourceId: nextId,
+    authorName: 'Khoa',
+    title,
+    content,
+    writtenAt: at(minutesAgo),
+    savedAt: at(5),
+    sourceExists,
+  });
+  const wait = (ms, value) => new Promise((resolve) => setTimeout(() => resolve(value), ms));
+  // Same answers as POST / PATCH /api/diary-entries (BR-DI-1).
+  const validate = (content) => {
+    const text = normalizeText(content);
+    if (!text) throw new ApiError(400, 'VALIDATION_ERROR', 'Dữ liệu không hợp lệ.', { content: 'Không được để trống.' });
+    if (textLength(text) > DIARY_MAX_LENGTH) {
+      throw new ApiError(400, 'VALIDATION_ERROR', 'Dữ liệu không hợp lệ.', { content: `Tối đa ${DIARY_MAX_LENGTH} ký tự.` });
+    }
+    return text;
+  };
+  const fake = {
+    // Like the server, the answer carries the time left now, not the time left when first loaded.
+    onEdit: (entry, content) =>
+      wait(600).then(() => ({ ...entry, content: validate(content), editRemainingMs: Date.parse(entry.editableUntil) - Date.now() })),
+    onWithdraw: () => wait(400),
+    onToggleSave: (entry, save) => wait(400, save ? nextId++ : null),
+    onUnsave: () => wait(400),
+    onCopyToDraft: (text) => {
+      const box = $('#sg-composer-content');
+      box.value = text;
+      box.dispatchEvent(new Event('input'));
+      box.focus();
+    },
+  };
+  const now = () => new Date().toISOString();
+  const mount = (data, options = {}) => mountEntry(data, { now: now(), ...fake, ...options });
+  const slot = (key) => $(`[data-sg-diary="${key}"]`);
+  const still = { focus: false }; // static examples must not grab focus on load
+  // A list item whose page takes itself out of the list once withdrawn or unsaved.
+  const listed = (data, options) => {
+    const li = el('li');
+    const controller = mount(data, { ...options, onRemoved: () => li.remove() });
+    li.append(controller.node);
+    return li;
+  };
+
+  const timeline = slot('timeline');
+  timeline.append(
+    listed(page('Tối nay đi ăn bánh tráng nướng, Khoa làm rơi nguyên cái vào áo mình. Cười suốt đường về.', { mine: true, minutesAgo: 1, left: 222 * 1000 })),
+    listed(page('Chiều nay mưa bất chợt, hai đứa trú dưới mái hiên tiệm sách cũ gần trường. Ước gì lần nào mưa cũng được như vậy.', { minutesAgo: 140 })),
+    listed(page('Sáng nay em gửi ảnh cốc cà phê muối, bảo là nhớ cái quán hồi mới quen.\nMình nhớ cả cái ghế gỗ bị lung lay.', { minutesAgo: 1500, savedItemId: 7 })),
+    listed(page('Đi dạo hồ Xuân Hương, gió lạnh mà vui.', { mine: true, minutesAgo: 2900 })),
+  );
+
+  // The composer adds a fresh page at the top, as the diary page will.
+  const composer = $('#sg-composer');
+  composer.addEventListener('submit', (event) => {
+    event.preventDefault();
+    clearFieldErrors(composer);
+    try {
+      const content = validate(composer.elements.content.value);
+      timeline.prepend(listed(page(content, { mine: true, minutesAgo: 0, left: 5 * MINUTE }), { fresh: true }));
+      composer.reset();
+      composer.elements.content.dispatchEvent(new Event('input'));
+      toast('Đã viết trang mới.');
+    } catch (error) {
+      showFieldErrors(composer, error);
+    }
+  });
+
+  const longText =
+    'Hôm nay là ngày đầu tiên hai đứa nấu ăn chung. Khoa rửa rau, mình thái thịt, cuối cùng nồi canh mặn chát mà vẫn ăn hết. Sau đó đi bộ ra công viên, ngồi đếm máy bay bay qua đến tận khuya, kể chuyện hồi nhỏ ở quê.';
+  mountEditing('editing', 'Mai nhớ mang ô nhé, trời báo chiều mưa.');
+  mountEditing('edit-error', '   ').form.requestSubmit();
+  mountEditing('edit-closed', 'Thêm một dòng nữa cho trang này…', {
+    onEdit: () =>
+      wait(300).then(() => {
+        throw new ApiError(409, 'DIARY_EDIT_WINDOW_CLOSED', 'Trang này đã quá 5 phút nên không sửa được nữa.');
+      }),
+  }).form.requestSubmit();
+  slot('locked').append(mount(page('Hôm nay trời đẹp, đi chợ hoa với mẹ.', { minutesAgo: 600 }), { locked: true }).node);
+  slot('compact').append(
+    el('li', {}, mount(page(longText, { minutesAgo: 30 }), { compact: true }).node),
+    el('li', {}, mount(page('Đi dạo hồ Xuân Hương, gió lạnh mà vui.', { mine: true, minutesAgo: 2, left: 3 * MINUTE }), { compact: true }).node),
+  );
+  slot('saved').append(mount(copy('Chiều nay mưa bất chợt, hai đứa trú dưới mái hiên tiệm sách cũ gần trường.')).node);
+  slot('saved-orphan').append(
+    mount(copy('Hôm đó anh đã đứng chờ em gần một tiếng dưới mưa.', { title: 'Chuyện hôm sinh nhật', sourceExists: false })).node,
+  );
+
+  function mountEditing(key, text, options = {}) {
+    const controller = mount(page('Mai nhớ mang ô nhé.', { mine: true, minutesAgo: 2, left: 3 * MINUTE }), options);
+    slot(key).replaceChildren(controller.node);
+    controller.edit(text, still);
+    return { controller, form: $('form', controller.node) };
+  }
+
+  // Each replay mounts a fresh page on the stage, then triggers one motion.
+  const stage = slot('stage');
+  const onStage = (data, options) => {
+    stage.replaceChildren(listed(data, options));
+    return stage;
+  };
+  onStage(page('Đi dạo hồ Xuân Hương, gió lạnh mà vui.', { mine: true, minutesAgo: 1, left: 4 * MINUTE }));
+  const motions = {
+    drying: () => onStage(page('Đi dạo hồ Xuân Hương, gió lạnh mà vui.', { mine: true, minutesAgo: 4.95, left: 3000 })),
+    fresh: () => onStage(page('Đi dạo hồ Xuân Hương, gió lạnh mà vui.', { mine: true, minutesAgo: 0, left: 5 * MINUTE }), { fresh: true }),
+    arriving: () => onStage(page(longText, { minutesAgo: 5 }), { arriving: true }),
+    leaving: async () => {
+      onStage(page('Đi dạo hồ Xuân Hương, gió lạnh mà vui.', { mine: true, minutesAgo: 1, left: 4 * MINUTE }), {
+        onWithdraw: () => Promise.resolve(),
+      });
+      $('[data-role="withdraw"]', stage).click();
+      $('dialog .btn--danger')?.click(); // confirm the dialog: the replay is about the motion
+    },
+  };
+  $$('[data-sg-diary-motion]').forEach((button) => button.addEventListener('click', () => motions[button.dataset.sgDiaryMotion]()));
 }
 
 // ---- Feedback ----

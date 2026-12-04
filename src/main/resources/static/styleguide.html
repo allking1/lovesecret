@@ -19,7 +19,7 @@
     <p class="prose text-muted">Mọi trang của LoveSecret chỉ ghép từ token và component trên trang này. Luật dùng: <code>docs/DESIGN-SYSTEM.md</code>.</p>
     <nav class="sg-toc" aria-label="Mục lục">
       <a href="#mau">Màu</a><a href="#chu">Chữ</a><a href="#khoang-cach">Khoảng cách</a><a href="#icon">Icon</a>
-      <a href="#nut">Nút</a><a href="#form">Form</a><a href="#noi-dung">Nội dung</a><a href="#ghep-doi">Ghép đôi</a><a href="#tai-but">Status</a>
+      <a href="#nut">Nút</a><a href="#form">Form</a><a href="#noi-dung">Nội dung</a><a href="#ghep-doi">Ghép đôi</a><a href="#tai-but">Status</a><a href="#nhat-ky">Nhật ký</a>
       <a href="#thong-bao">Thông báo</a><a href="#dieu-huong">Điều hướng</a><a href="#trang-thai">Trạng thái</a>
     </nav>
   </header>
@@ -249,24 +249,6 @@
           <span class="badge"><svg class="icon icon--sm" aria-hidden="true"><use href="/img/icons.svg#i-gift"></use></svg>Sinh nhật Khoa là hôm nay</span>
         </div>
       </section>
-    </div>
-
-    <h3 class="subheading sg-sub">Trang nhật ký</h3>
-    <div class="sg-example">
-      <article class="entry entry--editable">
-        <div class="entry__header">
-          <span class="entry__date">21 tháng 11, 20:41</span>
-          <span class="badge">Chỉ mình bạn thấy</span>
-          <span class="countdown push"><svg class="icon icon--sm" aria-hidden="true"><use href="/img/icons.svg#i-clock"></use></svg>còn 3:42 để sửa</span>
-        </div>
-        <p class="entry__body">Tối nay đi ăn bánh tráng nướng, Khoa làm rơi nguyên cái vào áo mình. Cười suốt đường về.</p>
-        <div class="entry__footer"><button type="button" class="btn btn--secondary">Sửa</button><button type="button" class="btn btn--quiet">Thu hồi</button><span class="entry__signature">Bạn</span></div>
-      </article>
-      <article class="entry">
-        <div class="entry__header"><span class="entry__date">19 tháng 11, 22:15</span></div>
-        <p class="entry__body">Chiều nay mưa bất chợt, hai đứa trú dưới mái hiên tiệm sách cũ gần trường. Ước gì lần nào mưa cũng được như vậy.</p>
-        <div class="entry__footer"><button type="button" class="btn btn--secondary" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-bookmark"></use></svg>Lưu</button><span class="entry__signature">Khoa</span></div>
-      </article>
     </div>
 
     <h3 class="subheading sg-sub">Nhãn, đếm ngược</h3>
@@ -561,6 +543,85 @@
       <button type="button" class="btn btn--secondary" data-sg-motion="writing"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-refresh"></use></svg>Người ấy viết</button>
       <button type="button" class="btn btn--secondary" data-sg-motion="erasing"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-refresh"></use></svg>Gạch xóa</button>
       <button type="button" class="btn btn--secondary" data-sg-motion="evaporating"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-refresh"></use></svg>Bay hơi</button>
+    </div>
+  </section>
+
+  <!-- ===================== Nhật ký ===================== -->
+  <section class="section" aria-labelledby="nhat-ky">
+    <h2 class="section-title" id="nhat-ky"><svg class="section-title__petal" aria-hidden="true"><use href="/img/icons.svg#petal"></use></svg>Nhật ký</h2>
+    <p class="sg-note">Mỗi trang là một <code>.entry</code> dựng bằng <code>mountEntry()</code> (<code>js/diary-entry.js</code>), dùng chung cho trang Nhật ký, trang chủ và Đã lưu. Trang <code>EDITABLE</code> của mình có khung đứt nét, nhãn "Chỉ mình bạn thấy" và đồng hồ đếm theo <code>editRemainingMs</code> của server; hết giờ thì khung khô lại thành trang thường. Ctrl+Enter lưu, Esc hủy. Ở đây là server giả, không gọi API.</p>
+
+    <h3 class="subheading sg-sub">Ô viết trang mới</h3>
+    <div class="sg-example">
+      <form class="composer" id="sg-composer" novalidate>
+        <div class="field">
+          <label class="visually-hidden" for="sg-composer-content">Viết trang mới</label>
+          <textarea class="textarea textarea--lined" id="sg-composer-content" name="content" rows="4" data-max="5000" data-counter-from="500" placeholder="Viết vài dòng cho Khoa đọc…" aria-describedby="sg-composer-hint"></textarea>
+          <div class="field__footer"><span class="field__error"></span><span class="field__hint" id="sg-composer-hint">Bạn có 5 phút để sửa sau khi ghi.</span><span class="counter"></span></div>
+        </div>
+        <div class="composer__actions"><button type="submit" class="btn btn--primary"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-quill"></use></svg>Viết</button></div>
+      </form>
+    </div>
+    <h3 class="subheading sg-sub">Ô viết khi tạm ngưng</h3>
+    <div class="sg-example">
+      <fieldset class="lockable" disabled>
+        <div class="composer">
+          <div class="field">
+            <label class="visually-hidden" for="sg-composer-locked">Viết trang mới</label>
+            <textarea class="textarea textarea--lined" id="sg-composer-locked" name="content" rows="2"></textarea>
+          </div>
+          <div class="composer__actions"><p class="locked-note"><svg class="icon icon--sm" aria-hidden="true"><use href="/img/icons.svg#i-lock"></use></svg>Đang tạm ngưng: hai bạn chỉ đọc và lưu được.</p><button type="button" class="btn btn--primary"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-quill"></use></svg>Viết</button></div>
+        </div>
+      </fieldset>
+    </div>
+
+    <h3 class="subheading sg-sub">Dòng thời gian</h3>
+    <p class="sg-note">Mới nhất trước. Trang của người ấy có nút Lưu (<code>aria-pressed</code>); trang của mình đã quá 5 phút không còn nút nào.</p>
+    <div class="sg-example">
+      <ol class="timeline" aria-label="Dòng thời gian" data-sg-diary="timeline"></ol>
+    </div>
+
+    <h3 class="subheading sg-sub">Từng trường hợp</h3>
+    <div class="sg-entries">
+      <div class="sg-example"><p class="sg-caption">Đang sửa</p><div data-sg-diary="editing"></div></div>
+      <div class="sg-example"><p class="sg-caption">Sửa: lỗi theo ô từ server</p><div data-sg-diary="edit-error"></div></div>
+      <div class="sg-example"><p class="sg-caption">Hết 5 phút khi đang sửa</p><div data-sg-diary="edit-closed"></div></div>
+      <div class="sg-example"><p class="sg-caption">Tạm ngưng: chỉ còn Lưu</p><div data-sg-diary="locked"></div></div>
+      <div class="sg-example"><p class="sg-caption">Trang chủ (gọn, 3 dòng)</p><ol class="timeline timeline--compact" aria-label="Nhật ký gần đây" data-sg-diary="compact"></ol></div>
+      <div class="sg-example"><p class="sg-caption">Bản đã lưu</p><div data-sg-diary="saved"></div></div>
+      <div class="sg-example"><p class="sg-caption">Bản đã lưu, bản gốc đã bị xóa</p><div data-sg-diary="saved-orphan"></div></div>
+    </div>
+
+    <h3 class="subheading sg-sub">Sổ còn trắng, đang tải, lỗi</h3>
+    <div class="sg-example">
+      <div class="grid-auto">
+        <div class="empty">
+          <img class="empty__art" src="/img/empty-diary.svg" width="210" height="148" alt="">
+          <span class="empty__title">Sổ còn trắng</span>
+          <button type="button" class="btn btn--secondary"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-quill"></use></svg>Viết trang đầu tiên</button>
+        </div>
+        <div class="stack" aria-busy="true" aria-label="Đang tải nhật ký">
+          <span class="skeleton skeleton--title"></span>
+          <span class="skeleton skeleton--line"></span>
+          <span class="skeleton skeleton--line"></span>
+          <span class="skeleton skeleton--line"></span>
+        </div>
+        <div class="error-state">
+          <svg class="error-state__icon" aria-hidden="true"><use href="/img/icons.svg#i-alert"></use></svg>
+          <span>Không tải được nhật ký.</span>
+          <button type="button" class="btn btn--secondary"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-refresh"></use></svg>Thử lại</button>
+        </div>
+      </div>
+    </div>
+
+    <h3 class="subheading sg-sub">Chuyển động</h3>
+    <p class="sg-note">Chỉ đáp lại thao tác hoặc dữ liệu mới, tắt hết khi <code>prefers-reduced-motion</code>. Nút "Phát lại" chỉ có ở trang này để duyệt.</p>
+    <div class="sg-example" id="sg-diary-stage"><ol class="timeline" aria-label="Sân khấu chuyển động" data-sg-diary="stage"></ol></div>
+    <div class="cluster">
+      <button type="button" class="btn btn--secondary" data-sg-diary-motion="drying"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-refresh"></use></svg>Hết 5 phút</button>
+      <button type="button" class="btn btn--secondary" data-sg-diary-motion="fresh"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-refresh"></use></svg>Vừa ghi</button>
+      <button type="button" class="btn btn--secondary" data-sg-diary-motion="arriving"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-refresh"></use></svg>Người ấy viết</button>
+      <button type="button" class="btn btn--secondary" data-sg-diary-motion="leaving"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-refresh"></use></svg>Thu hồi</button>
     </div>
   </section>
 

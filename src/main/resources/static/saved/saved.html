@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Đã lưu – LoveSecret</title>
+  <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <script type="module" src="/saved/saved.js"></script>
+</head>
+<body>
+<main id="main" class="sheet" aria-busy="true">
+  <div class="stack stack--xl">
+    <h1 class="display-title">Đã lưu</h1>
+
+    <!-- Bản đã lưu, mới lưu gần nhất trước (BR-SV-1). saved.js đổi nội dung theo trạng thái đang tải / rỗng / lỗi / có mục. -->
+    <section class="stack stack--lg" aria-labelledby="saved-title">
+      <h2 class="visually-hidden" id="saved-title">Những trang đã lưu</h2>
+      <div id="saved-region" aria-busy="true">
+        <div class="stack" aria-label="Đang tải những trang đã lưu">
+          <span class="skeleton skeleton--title"></span>
+          <span class="skeleton skeleton--line"></span>
+          <span class="skeleton skeleton--line"></span>
+          <span class="skeleton skeleton--line"></span>
+        </div>
+      </div>
+      <div class="load-more" id="load-more" hidden>
+        <button type="button" class="btn btn--secondary" id="load-more-button"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-chevron-down"></use></svg>Xem thêm</button>
+      </div>
+    </section>
+  </div>
+</main>
+</body>
+</html>

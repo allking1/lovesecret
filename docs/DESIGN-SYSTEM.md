@@ -51,7 +51,8 @@ const shell = mountShell({ variant: 'app', active: 'diary', user: { displayName:
 - `SecurityConfig` chỉ mở `/*.html`, `/*/*.html`, `/*/*.js` (đúng một cấp thư mục), `/css/**`, `/js/**`, `/fonts/**`, `/img/**`; thư mục sâu hơn bị chặn.
 - Trang đăng nhập và đăng ký dùng `variant: 'auth'`: chỉ có logo, không có thanh điều hướng.
 - `index.html` vừa là trang chào (chưa đăng nhập) vừa là trang chủ (đã đăng nhập); `js/pages/home.js` hiện một trong hai.
-- Chưa ghép đôi thì `mountShell({ …, nav: false, bell: false })`: chưa hiện điều hướng tới các trang cần cặp đôi, chưa hiện chuông (trang thông báo đến ở lát 9).
+- Chưa ghép đôi thì `mountShell({ …, nav: false, bell: false })`: chưa hiện điều hướng tới các trang cần cặp đôi, chưa hiện chuông (trang thông báo đến ở lát 9). Trang chỉ biết đã ghép đôi hay chưa sau khi tải (trang Tài khoản) thì gọi `shell.showNav()`.
+- Điều hướng chỉ liệt kê trang đã có (`NAV_ITEMS`: Trang chủ, Nhật ký, Đã lưu; Sự kiện thêm ở lát 6, Secret ở lát 8). Thanh dưới trên điện thoại tự chia đều theo số mục.
 - Trang cần đăng nhập gọi `requireUser()` (`js/session.js`). Nút gửi form để `disabled` trong HTML và chỉ bật sau khi JS gắn listener `submit`: trước lúc đó, nhấn Enter sẽ gửi form kiểu GET và đưa mật khẩu lên URL.
 
 ## 3. Luật dùng token
@@ -115,9 +116,10 @@ Quy ước tên: `.khoi`, `.khoi__phan`, `.khoi--bien-the`. HTML mẫu của t�
 | Khung trang | `.app-header`, `.brand`, `.nav` / `.nav__link[aria-current="page"]`, `.header-actions`, `.skip-link` (đều do `mountShell()` dựng) |
 | Nút | `.btn` + `--primary` `--secondary` `--quiet` `--danger` `--icon` `--block`; `disabled`, `aria-busy="true"`; `.bell` + `.bell__count`; `.avatar`; `.load-more` |
 | Form | `.field` (`__label` `__hint` `__error` `__footer`), `.input`, `.password-field` (`__toggle`), `.textarea` (`--lined`), `.counter` (`--over`), `.segmented`, `.switch`, `.stepper`, `.lockable` + `.locked-note` |
-| Nội dung | `.card`, `.summary` (`__header` `__more`), `.entry` (`--editable`, `__header` `__date` `__body` `__footer` `__signature`), `.badge` (`--muted`), `.milestone` + `.postmark`, `.stamp`, `.envelope` (`--locked`, `__seal` `__title`) |
+| Nội dung | `.card`, `.summary` (`__header` `__more`), `.badge` (`--muted`), `.milestone` + `.postmark`, `.stamp`, `.envelope` (`--locked`, `__seal` `__title`) |
 | Ghép đôi | `.invite-card` (vé mời: `__ticket` `__code` `__half` `__perforation` `__footer` `__copy` `__quota`; `--copied` `--busy` `--compact`), `.code-entry` (`__input` `__progress` `__dot` `__dot--filled`; `--complete`), `.expiry` (`--soon`: còn dưới 12 giờ), `.airmail` (lời mời đang gửi: `__body` `__to` `__name` `__footer`), `.letter` (lời mời đến: `__seal` `__body` `__name` `__footer`; `--leaving`) + `.letter-stack`, `.couple-seal` (`__names` `__person` `__signature` `__name` `__ribbon` `__emblem` `__count` `__day` `__since`; `--just-paired`) |
 | Status | `.postscript` (mây suy nghĩ: `__cloud` (nút khi là mây của mình) `__art` `__body` `__text` `__ink` `__prompt` `__note` `__when` `__corner` `__form` `__input`; `--mine` `--empty` `--editing` `--locked` `--loading` (trang chủ: mây nhạt + hai `.skeleton--line` khi đang tải); chuyển động `--opening` `--drying` `--fading` `--writing` `--erasing` `--evaporating`; biến `--postscript-age`, `--postscript-mirror`), `.counter[data-from]`. Không tải được Status: `.error-state.couple-seal__error` thay chỗ hai mây, dấu cặp đôi vẫn hiện. Mây tỉ lệ 320 : 276, rộng ≥ 284px thì 60 ký tự ở 20px nằm gọn trong lòng mây |
+| Nhật ký | `.composer` (ô viết trang mới: `.field` có `.textarea--lined` + `__actions` với nút "Viết" `i-quill`; khi `PAUSED` bọc trong `fieldset.lockable[disabled]`), `.timeline` (`<ol>`, mỗi trang một `<li>`, vạch mờ giữa các trang; `--compact` cho trang chủ), `.entry` (`--editable` khung đứt nét của trang `EDITABLE`, `--compact` cắt 3 dòng không nút; `__header` `__date` (`<time>`) `__title` `__body` `__edit` (sửa tại chỗ) `__actions` `__footer` `__signature` `__save` (`aria-pressed`) `__private` (nhãn, đồng hồ, nút chỉ có khi `EDITABLE`); chuyển động `--drying` (hết 5 phút: khung khô thành trang thường), `--fresh` (vừa ghi: mực khô), `--arriving` (trang mới của người ấy hiện từ trên xuống), `--leaving` (thu hồi, bỏ lưu), `__save--marking` (dấu trang rơi xuống)). Đệm ngang của trang bằng đệm của ô nhập, nên chữ trang thẳng hàng với chữ trong ô viết. Dựng bằng `mountEntry()` |
 | Thông báo | `.banner` (`--error`, `__icon` `__body` `__title`), `.toast-region` + `.toast` (`--error`), `.dialog`, `.notice-list` + `.notice` (`--unread`) |
 | Trạng thái | `.empty` (`__art` `__title` `__text`), `.skeleton` (`--title` `--line` `--block`), `.error-state` |
 | Hình | `.illustration` (hình minh họa lớn giữa trang chào, có alt mô tả) |
@@ -130,7 +132,7 @@ Quy ước tên: `.khoi`, `.khoi__phan`, `.khoi--bien-the`. HTML mẫu của t�
 
 ## 5. Icon và hình
 
-- **`img/icons.svg`:** sprite tự vẽ trên lưới 24, nét 1.6, màu `currentColor`.
+- **`img/icons.svg`:** sprite trên lưới 24, nét 1.6, màu `currentColor`. Hầu hết tự vẽ; từ lát 5 icon mới lấy từ thư viện giấy phép MIT/ISC rồi chỉnh về nét 1.6: `i-quill` (Tabler "feather"), `i-undo` (Lucide "undo-2"), `i-book-open` (Oreo Doodle "book-open", nét vẽ tay). Nguồn và nguyên văn giấy phép ở `img/LICENSE-icons.txt`; thêm icon từ thư viện thì ghi thêm vào đó và vào chú thích đầu sprite. Không dùng bộ CC-BY (phải ghi công trên giao diện) hay GPL.
   - Trong HTML: `<svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-bell"></use></svg>`.
   - Trong JS: `icon('i-bell')`.
   - Danh sách đầy đủ ở styleguide.
@@ -142,7 +144,7 @@ Quy ước tên: `.khoi`, `.khoi__phan`, `.khoi--bien-the`. HTML mẫu của t�
   - `star` (sao vàng bóng: mọi chỗ nói tới sao, kể cả trong nút; màu theo `--color-star…`);
   - `couple` (người đàn ông và người phụ nữ nhìn nghiêng, đối mặt sắp hôn, trong vòng tròn; nét mực, ba trái tim màu ruy băng; giữa dấu cặp đôi);
   - `thought-cloud` (mây suy nghĩ chứa Status: gợn mây nét cọ dày giữa, thon hai đầu, móc vào trong ở chỗ nối, hai bong bóng góc dưới trái; nét theo `currentColor`, nền màu giấy; viewBox 320 × 276). Hình được sinh bằng hình học (đường tròn cho từng gợn, nét cọ là đa giác thon), không vẽ tay từng điểm.
-- **File riêng:** `branch.svg` (nhành hoa), `romeo-juliet.svg` (trang chào), `empty-envelope.svg` (trạng thái rỗng), `wave.svg` (gạch dưới tab đang chọn), `postmark-waves.svg`, `favicon.svg`.
+- **File riêng:** `branch.svg` (nhành hoa), `romeo-juliet.svg` (trang chào), `empty-envelope.svg` (trạng thái rỗng), `empty-diary.svg` (sổ nhật ký còn trắng: sổ mở, bút lông vừa viết dòng đầu, trái tim, ruy băng ở gáy; sinh bằng hình học, mỗi nét mực là một nét cọ thon hai đầu như `thought-cloud`), `wave.svg` (gạch dưới tab đang chọn), `postmark-waves.svg`, `favicon.svg`.
 - **Icon luôn có `aria-hidden="true"`.** Nút chỉ có icon phải có `aria-label`. Hình trang trí đặt `alt=""`.
 - **Khi sửa file SVG:** chú thích `<!-- … -->` **không được chứa `--`** (ví dụ `var(--color-ink)`). XML coi đó là lỗi, trình duyệt bỏ phần còn lại của sprite.
 
@@ -157,11 +159,12 @@ Quy ước tên: `.khoi`, `.khoi__phan`, `.khoi--bien-the`. HTML mẫu của t�
 | `form.js` | `attachCounters()` cho ô có `data-max` (thêm `data-counter-from="10"` thì bộ đếm chỉ hiện khi còn ≤ 10 ký tự), `attachPasswordToggles()` + `hidePasswords(form)` cho `.password-field`, `showFieldErrors(form, apiError, {focus})` theo `name` (mặc định focus ô lỗi đầu tiên), `clearFieldErrors`, `withBusy(button, label, task)` |
 | `dialog.js` | `confirmDialog({title, message, confirmLabel, danger, confirmIcon})` trả về `Promise<boolean>` |
 | `toast.js` | `toast(message, {type: 'success'|'error'})` |
-| `shell.js` | `mountShell({variant, active, user, nav, bell})` trả về `{setUnread, setUser}`; `NAV_ITEMS` |
+| `shell.js` | `mountShell({variant, active, user, nav, bell})` trả về `{setUnread, setUser, showNav}`; `NAV_ITEMS` |
 | `session.js` | `getCurrentUser()` (401 → `null`), `requireUser()` (chưa đăng nhập → `/auth/login.html?next=…`), `redirectIfSignedOut(error)` cho 401 giữa chừng, `safeNext(value)` (chỉ nhận đường dẫn nội bộ), `getCurrentCouple()` (403 `NOT_IN_COUPLE` → `null`), `JUST_PAIRED_KEY` (cờ `sessionStorage` để trang chủ chạy `.couple-seal--just-paired` một lần) |
 | `pair-code-input.js` | `attachPairCodeInput(input)` cho `.code-entry__input`: tự in hoa, tự chèn gạch sau 4 ký tự, bỏ khoảng trắng, dấu gạch và dấu câu (giữ mọi chữ và số để server báo lỗi định dạng), nhận "k7m2 qx9p" khi dán, tô chấm tiến độ; trả về `{getCode, isComplete, clear}` |
 | `invite-card.js` | `attachInviteCopy(card, getCode)`: nút sao chép của `.invite-card` (chép dạng `K7M2-QX9P`, dấu tích 2 giây, báo qua `role="status"`, lỗi clipboard → toast) |
 | `postscript.js` | `mountPostscript(root, {mine, name, status, now, locked, onSave, onClear, onError})` dựng một mây suy nghĩ; trả về `{update(status, now), lock(bool), edit(text, {focus}), showErrors(error, {focus}), isEditing()}`. Mây của mình là một nút (bấm để viết hoặc sửa), nút xóa ở góc trên phải. `update` tự chọn chuyển động (chữ khác: viết mới; mất: bay hơi; chỉ đổi tuổi: đổi độ phai), không chạm mây đang viết; Enter lưu, Esc hủy; rời ô khi chưa sửa thì đóng, đã sửa thì giữ. `STATUS_MAX_LENGTH` = `status.max-length` |
+| `diary-entry.js` | `mountEntry(entry, {now, receivedAt, compact, locked, arriving, fresh, onEdit, onWithdraw, onToggleSave, onUnsave, onCopyToDraft, onPublished, onRemoved, onError})` dựng một `.entry` từ `DiaryEntryResponse` hoặc `SavedItemResponse` (nhận ra bằng `savedAt`); trả về `{node, update(entry, now, receivedAt), lock(bool), edit(text, {focus}), isEditing()}`. Trang `EDITABLE` của mình: nhãn "Chỉ mình bạn thấy", đồng hồ "còn 3:42 để sửa" tính từ `editRemainingMs` + `performance.now()` (một bộ đếm giây chung cho mọi trang trên màn hình, không dùng giờ máy người dùng), Sửa (Ctrl+Enter lưu, Esc hủy), Thu hồi (hỏi lại). Hết giờ khi đang sửa thì giữ chữ; server từ chối thì hiện lỗi dưới ô và nút "Chép vào trang mới". Khi `locked` (`PAUSED`) trang `EDITABLE` của mình vẫn có nhãn "Chỉ mình bạn thấy" nhưng không có đồng hồ và nút. Trang của người ấy: Lưu / Đã lưu. Bản đã lưu: Bỏ lưu (hỏi lại khi bản gốc đã bị xóa, BR-SV-3). Toast dùng lại động từ của nút. Bộ đếm của ô viết và ô sửa chỉ hiện khi còn ≤ 500 ký tự (`data-counter-from="500"`, `COUNTER_FROM`). Mỗi trang là một `<article>` có tên đọc được (ngày + chữ ký). `DIARY_MAX_LENGTH` = `limits.diary-content` |
 | `refresh.js` | `everyWhileVisible(task, ms)`: chạy `task` mỗi `ms` khi tab đang hiện và ngay khi quay lại tab, không chạy chồng; trả về hàm dừng |
 
 - **Dữ liệu người dùng chỉ vào trang bằng `textContent`** (qua `el()`). Không dùng `innerHTML`, không đưa dữ liệu người dùng vào `href`/`src`.
@@ -184,6 +187,6 @@ Quy ước tên: `.khoi`, `.khoi__phan`, `.khoi--bien-the`. HTML mẫu của t�
 
 - Gradient loang làm nền, thẻ kính mờ, bóng xám `rgba(0,0,0,.1)`, icon emoji, chữ IN HOA làm nhãn, viền trái tô màu.
 - Bỏ viền focus. `:focus-visible` luôn hiện viền mực.
-- Animation trang trí tự chạy. Chỉ có chuyển động đáp lại thao tác (toast, công tắc, vòng xoay đang gửi, khung xương đang tải, thư vừa trả lời trượt ra, hình cặp đôi hiện ra và nảy nhẹ một lần khi vừa ghép đôi; mây suy nghĩ: mây phồng nhẹ khi bắt đầu viết, mực ướt khô lại khi lưu, chữ của người ấy hiện ra theo nét mực khi vừa đổi, nét gạch khi xóa, bay hơi khi hết hạn, bộ đếm hiện ra khi gần chạm giới hạn) và tất cả tắt khi `prefers-reduced-motion`.
+- Animation trang trí tự chạy. Chỉ có chuyển động đáp lại thao tác (toast, công tắc, vòng xoay đang gửi, khung xương đang tải, thư vừa trả lời trượt ra, hình cặp đôi hiện ra và nảy nhẹ một lần khi vừa ghép đôi; mây suy nghĩ: mây phồng nhẹ khi bắt đầu viết, mực ướt khô lại khi lưu, chữ của người ấy hiện ra theo nét mực khi vừa đổi, nét gạch khi xóa, bay hơi khi hết hạn, bộ đếm hiện ra khi gần chạm giới hạn; nhật ký: khung đứt nét khô thành trang thường khi hết 5 phút, mực khô khi vừa ghi, trang mới của người ấy hiện từ trên xuống, trang trượt ra khi thu hồi hoặc bỏ lưu, dấu trang rơi xuống khi bấm Lưu) và tất cả tắt khi `prefers-reduced-motion`.
 - Dùng Dancing Script cho đoạn văn hoặc chữ nhỏ dưới 20px.
 - Thêm thư viện CSS hoặc JS, bước build, hay font từ CDN.

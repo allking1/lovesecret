@@ -197,9 +197,11 @@ a:hover {
   .sheet--narrow { padding-left: var(--space-4); padding-right: var(--space-4); }
 }
 
+/* Nhành hoa nhô ra ngoài mép phải tờ thư 28px, nhưng không quá mép cửa sổ: từ khoảng 640–940px tờ
+   thư đã gần tràn ngang nên phần nhô ra thu dần về 0 (thêm --space-3 cho thanh cuộn), tránh cuộn ngang. */
 .sheet__branch {
   position: absolute;
-  right: -28px;
+  right: clamp(-28px, (var(--sheet-width) - 100vw) / 2 + var(--space-3), 0px);
   top: -40px;
   width: 360px;
   height: auto;
@@ -361,7 +363,9 @@ a:hover {
     right: 0;
     bottom: 0;
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    /* Một cột cho mỗi trang đang có (3 ở lát 5, 5 khi có Sự kiện và Secret). */
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     gap: 0;
     padding: var(--space-1) var(--space-1) calc(var(--space-1) + env(safe-area-inset-bottom));
     background: var(--color-paper);
@@ -860,20 +864,139 @@ button.avatar { cursor: pointer; padding: 0; }
   font-weight: var(--weight-medium);
 }
 
-/* Trang nhật ký trên dòng thời gian. */
+/* Dòng thời gian nhật ký: <ol class="timeline">, mỗi trang một <li>. Các trang cách nhau bằng
+   một vạch mờ như dòng kẻ giấy. --compact: khối tóm tắt trên trang chủ. */
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline > li + li {
+  padding-top: var(--space-7);
+  border-top: var(--border-thin) solid var(--color-border);
+}
+
+.timeline--compact { gap: var(--space-5); }
+.timeline--compact > li + li { padding-top: var(--space-5); }
+
+/* Ô viết trang mới: ô kẻ dòng + bộ đếm, nút "Viết" ở góc phải dưới. */
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.composer__actions,
+.entry__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.composer__actions { justify-content: flex-end; }
+
+/* Trang nhật ký (và bản đã lưu) trên dòng thời gian. Viền trong suốt có sẵn để khi khung
+   đứt nét của trang EDITABLE khô đi, chữ không xê dịch. */
 .entry {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: 0 var(--space-5);
+  padding: 0 var(--space-3); /* bằng đệm của ô nhập: chữ trang thẳng hàng với chữ trong ô viết */
+  border: 1.5px dashed transparent;
+  border-radius: var(--radius-button);
 }
 
-/* Trang còn EDITABLE (trong 5 phút): khung đứt nét. */
+/* Trang còn EDITABLE (trong 5 phút): khung đứt nét, chỉ người viết thấy. */
 .entry--editable {
-  padding: var(--space-5);
-  border: 1.5px dashed var(--color-petal-edge);
-  border-radius: var(--radius-button);
+  padding: var(--space-5) var(--space-3);
+  border-color: var(--color-petal-edge);
   background: var(--color-surface);
+}
+
+/* Bản đã lưu của Bí mật có tiêu đề (lát 8). */
+.entry__title {
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-normal);
+}
+
+/* Sửa ngay tại chỗ: ô kẻ dòng thay cho nội dung, nút ở dưới. */
+.entry__edit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* Lưu / Đã lưu (aria-pressed). Đã lưu: nền phong thư, dấu trang tô kín. */
+.entry__save[aria-pressed="true"] {
+  background: var(--color-envelope);
+  color: var(--color-ink-strong);
+}
+
+/* Trang chủ: trang gọn, cắt còn 3 dòng, không có nút. */
+.entry--compact { gap: var(--space-2); }
+.entry--compact .entry__date { font-size: var(--text-lg); }
+.entry--compact .entry__signature { font-size: var(--text-xl); }
+.entry--compact .entry__body {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+
+/* ---- Chuyển động của trang nhật ký (chỉ đáp lại thao tác hoặc dữ liệu mới) ---- */
+
+/* Hết 5 phút: khung đứt nét nhạt dần thành trang thường, mực khô lại, nhãn riêng tư mờ đi.
+   JS dựng lại trang (không còn nhãn, nút) khi animationend. */
+.entry--drying { animation: entry-dry var(--duration-ink) var(--ease-ink) both; }
+.entry--drying .entry__body { animation: ink-dry var(--duration-ink) var(--ease-ink) both; }
+.entry--drying .entry__private { animation: ink-fade-out var(--duration-base) var(--ease) forwards; }
+
+/* Vừa viết hoặc vừa sửa: mực ướt khô lại. */
+.entry--fresh .entry__body { animation: ink-dry var(--duration-ink) var(--ease-ink) both; }
+
+/* Trang mới của người ấy: hiện dần từ trên xuống theo dòng mực. */
+.entry--arriving {
+  -webkit-mask-image: linear-gradient(180deg, currentColor 40%, transparent 60%);
+  mask-image: linear-gradient(180deg, currentColor 40%, transparent 60%);
+  -webkit-mask-size: 100% 250%;
+  mask-size: 100% 250%;
+  animation: ink-flow var(--duration-ink) var(--ease-ink) both;
+}
+
+/* Thu hồi, bỏ lưu: trang trượt ra như thư vừa trả lời. JS gỡ trang khi animationend. */
+.entry--leaving {
+  pointer-events: none;
+  animation: letter-leave var(--duration-base) var(--ease) forwards;
+}
+
+/* Vừa bấm Lưu: dấu trang rơi xuống mép trang. */
+.entry__save--marking .icon { animation: bookmark-drop var(--duration-base) var(--ease) both; }
+
+@keyframes entry-dry {
+  from {
+    padding-block: var(--space-5);
+    border-color: var(--color-petal-edge);
+    background-color: var(--color-surface);
+  }
+  to {
+    padding-block: 0;
+    border-color: transparent;
+    background-color: transparent;
+  }
+}
+@keyframes ink-flow {
+  from { -webkit-mask-position: 0 100%; mask-position: 0 100%; }
+  to { -webkit-mask-position: 0 0; mask-position: 0 0; }
+}
+@keyframes bookmark-drop {
+  from { transform: translateY(calc(-1 * var(--space-2))) scaleY(0.6); }
+  70% { transform: translateY(1px) scaleY(1.08); }
 }
 
 .entry__header {

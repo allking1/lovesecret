@@ -3,8 +3,9 @@
 //   waiting, who the caller's own invitation is waiting on) leading to pairing/pair.html;
 // - paired: the couple seal (both names, "Ngày thứ N"), with its one-time animation right after
 //   the pairing page formed the couple, and each person's Status as a thought cloud above their
-//   name (SPEC §5.4, js/postscript.js). The page refreshes itself every 30 s while visible, and
-//   once more right when a Status expires, so the cloud evaporates on time.
+//   name (SPEC §5.4, js/postscript.js), then a "Nhật ký" summary with the three newest pages
+//   (§5.3, compact js/diary-entry.js cards) and "Xem tất cả". The page refreshes itself every 30 s
+//   while visible, and once more right when a Status expires, so the cloud evaporates on time.
 // The other feature summaries come with later slices.
 
 import { mountShell } from '/js/shell.js';
@@ -12,6 +13,7 @@ import { ApiError, api } from '/js/api.js';
 import { $, el, icon } from '/js/dom.js';
 import { formatLocalDate, formatPairCode } from '/js/format.js';
 import { attachInviteCopy } from '/js/invite-card.js';
+import { mountEntry } from '/js/diary-entry.js';
 import { mountPostscript } from '/js/postscript.js';
 import { everyWhileVisible } from '/js/refresh.js';
 import { JUST_PAIRED_KEY, getCurrentCouple, getCurrentUser, redirectIfSignedOut } from '/js/session.js';
@@ -23,9 +25,14 @@ const main = $('#main');
 // Shown when this page itself fails (not the server): same wording as api.js without a server message.
 const UNEXPECTED_ERROR = 'Đã có lỗi xảy ra, vui lòng thử lại sau.';
 const REFRESH_MS = 30_000;
+/** How many diary pages the home summary shows (DESIGN-SYSTEM §7: a summary, not the whole list). */
+const DIARY_SUMMARY_SIZE = 3;
 /** Ask the server again this long after a Status's expiresAt, so it is surely gone (BR-ST-2). */
 const EXPIRY_MARGIN_MS = 500;
 let shellMounted = false;
+
+/** The diary summary: cards on screen by entry id, and whether the first load went through. */
+const diary = { cards: new Map(), loaded: false, refreshing: false, skeleton: $('#diary-summary-body')?.firstElementChild };
 
 /** The paired home page: the seal's parts, both clouds and what the server said last. */
 const paired = {
@@ -82,8 +89,8 @@ function showWelcome() {
 }
 
 function showHome(me, { couple, code, incoming, outgoing }) {
-  // Feature navigation and the bell are turned on in slice 5, with the first feature page (SPEC §8).
-  mount({ variant: 'app', active: 'home', nav: false, bell: false, user: me });
+  // Feature pages need a couple (SPEC §8); the bell comes with the notifications page (slice 9).
+  mount({ variant: 'app', active: 'home', nav: Boolean(couple), bell: false, user: me });
   $('#greeting').textContent = `Chào ${me.displayName},`;
   if (couple) showCouple(me, couple);
   else showPairSummary(code, incoming, outgoing);
@@ -130,6 +137,7 @@ function showCouple(me, couple) {
   $('#couple').replaceChildren(seal);
   $('#couple').hidden = false;
   loadStatuses();
+  loadDiary();
 }
 
 /** Pale clouds with skeleton lines while the statuses load; the seal itself is already there. */
@@ -315,6 +323,93 @@ function takeJustPairedFlag() {
   } catch {
     return false;
   }
+}
+
+// ---------- Paired: the diary summary ----------
+
+/** The newest pages (own EDITABLE ones included, with their countdown), refreshed every 30 s. */
+async function loadDiary() {
+  $('#diary-summary').hidden = false;
+  const body = $('#diary-summary-body');
+  body.setAttribute('aria-busy', 'true');
+  if (diary.skeleton) body.replaceChildren(diary.skeleton);
+  try {
+    showDiary(await api('GET', '/api/diary-entries'), performance.now());
+    if (!diary.loaded) everyWhileVisible(refreshDiary, REFRESH_MS);
+    diary.loaded = true;
+  } catch (error) {
+    if (redirectIfSignedOut(error) || reloadIfUnpaired(error)) return;
+    showDiaryError(error);
+  } finally {
+    body.removeAttribute('aria-busy');
+  }
+}
+
+async function refreshDiary() {
+  if (diary.refreshing) return;
+  diary.refreshing = true;
+  try {
+    showDiary(await api('GET', '/api/diary-entries'), performance.now(), { arriving: true });
+  } catch (error) {
+    // A failed background refresh keeps what is on screen; the next one tries again.
+    if (redirectIfSignedOut(error) || reloadIfUnpaired(error)) return;
+    console.error(error);
+  } finally {
+    diary.refreshing = false;
+  }
+}
+
+/**
+ * Show the first DIARY_SUMMARY_SIZE pages of the timeline, keeping the cards already on screen (their
+ * countdowns keep running) and writing in the partner's new ones when `arriving`.
+ */
+function showDiary(page, receivedAt, { arriving = false } = {}) {
+  const body = $('#diary-summary-body');
+  const entries = page.items.slice(0, DIARY_SUMMARY_SIZE);
+  $('#diary-more').hidden = entries.length === 0;
+  if (entries.length === 0) {
+    diary.cards.clear();
+    body.replaceChildren(
+      el('a', { class: 'btn btn--secondary', href: '/diary/diary.html#composer-content' }, icon('i-quill'), 'Viết trang đầu tiên'),
+    );
+    return;
+  }
+  const cards = new Map();
+  // PAUSED: an own EDITABLE page shows no "còn 3:42 để sửa" (nothing can be edited).
+  const locked = paired.couple?.status === 'PAUSED';
+  const items = entries.map((entry) => {
+    let card = diary.cards.get(entry.id);
+    if (card) {
+      card.lock(locked);
+      card.update(entry, undefined, receivedAt);
+    } else card = mountEntry(entry, { compact: true, locked, receivedAt, arriving: arriving && !entry.mine });
+    cards.set(entry.id, card);
+    return card.node.parentElement ?? el('li', {}, card.node);
+  });
+  diary.cards = cards;
+  let list = $('.timeline', body);
+  if (!list) {
+    list = el('ol', { class: 'timeline timeline--compact', 'aria-label': 'Nhật ký gần đây' });
+    body.replaceChildren(list);
+  }
+  // Same nodes in the new order: cards that stay keep their state, the rest drop out.
+  items.forEach((item, index) => {
+    if (list.children[index] !== item) list.insertBefore(item, list.children[index] ?? null);
+  });
+  while (list.children.length > items.length) list.lastElementChild.remove();
+}
+
+function showDiaryError(error) {
+  diary.cards.clear();
+  $('#diary-summary-body').replaceChildren(
+    el(
+      'div',
+      { class: 'error-state', role: 'alert' },
+      icon('i-alert', { className: 'error-state__icon' }),
+      el('p', { text: messageOf(error) }),
+      el('button', { type: 'button', class: 'btn btn--secondary', onClick: loadDiary }, icon('i-refresh'), 'Thử lại'),
+    ),
+  );
 }
 
 // ---------- Not paired yet: the pairing summary ----------

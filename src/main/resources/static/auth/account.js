@@ -12,7 +12,7 @@ import {
   withBusy,
 } from '/js/form.js';
 import { toast } from '/js/toast.js';
-import { redirectIfSignedOut, requireUser } from '/js/session.js';
+import { getCurrentCouple, redirectIfSignedOut, requireUser } from '/js/session.js';
 
 const shell = mountShell({ variant: 'app', nav: false, bell: false });
 const main = $('#main');
@@ -98,6 +98,16 @@ function handleError(form, error) {
 try {
   const me = await requireUser();
   show(me);
+  showNavIfPaired();
 } catch (error) {
   showLoadError(error);
+}
+
+/** The feature navigation only makes sense once paired (SPEC §8); without it the page works the same. */
+async function showNavIfPaired() {
+  try {
+    if (await getCurrentCouple()) shell.showNav();
+  } catch (error) {
+    console.error(error);
+  }
 }

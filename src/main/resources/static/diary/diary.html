@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nhật ký – LoveSecret</title>
+  <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <script type="module" src="/diary/diary.js"></script>
+</head>
+<body>
+<main id="main" class="sheet" aria-busy="true">
+  <div class="stack stack--xl">
+    <h1 class="display-title">Nhật ký</h1>
+
+    <!-- Cặp đôi PAUSED (BR-BR-2): chỉ đọc và lưu được. -->
+    <div class="banner" role="status" id="paused-banner" hidden>
+      <svg class="banner__icon" aria-hidden="true"><use href="/img/icons.svg#i-pause"></use></svg>
+      <div class="banner__body"><span class="banner__title">Cặp đôi đang tạm ngưng.</span></div>
+    </div>
+
+    <!-- Ô viết trang mới (BR-DI-1, BR-DI-2). Khi PAUSED: fieldset bị khóa. -->
+    <fieldset class="lockable" id="composer-lock">
+      <form class="composer" id="composer" novalidate>
+        <div class="field">
+          <label class="visually-hidden" for="composer-content">Viết trang mới</label>
+          <textarea class="textarea textarea--lined" id="composer-content" name="content" rows="4" data-max="5000" data-counter-from="500" placeholder="Viết vài dòng…" aria-describedby="composer-hint"></textarea>
+          <div class="field__footer"><span class="field__error"></span><span class="field__hint" id="composer-hint">Bạn có 5 phút để sửa sau khi ghi.</span><span class="counter"></span></div>
+        </div>
+        <div class="composer__actions">
+          <p class="locked-note" id="composer-locked-note" hidden><svg class="icon icon--sm" aria-hidden="true"><use href="/img/icons.svg#i-lock"></use></svg>Hai bạn chỉ đọc và lưu được.</p>
+          <button type="submit" class="btn btn--primary" id="composer-submit" disabled><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-quill"></use></svg>Viết</button>
+        </div>
+      </form>
+    </fieldset>
+
+    <!-- Dòng thời gian (BR-DI-6): diary.js đổi nội dung theo trạng thái đang tải / rỗng / lỗi / có trang. -->
+    <section class="stack stack--lg" aria-labelledby="timeline-title">
+      <h2 class="visually-hidden" id="timeline-title">Dòng thời gian</h2>
+      <!-- Báo cho trình đọc màn hình khi lần làm mới mang trang mới của người ấy tới. -->
+      <p class="visually-hidden" role="status" id="timeline-status"></p>
+      <div id="timeline-region" aria-busy="true">
+        <div class="stack" aria-label="Đang tải nhật ký">
+          <span class="skeleton skeleton--title"></span>
+          <span class="skeleton skeleton--line"></span>
+          <span class="skeleton skeleton--line"></span>
+          <span class="skeleton skeleton--line"></span>
+        </div>
+      </div>
+      <div class="load-more" id="load-more" hidden>
+        <button type="button" class="btn btn--secondary" id="load-more-button"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-chevron-down"></use></svg>Xem thêm</button>
+      </div>
+    </section>
+  </div>
+</main>
+</body>
+</html>

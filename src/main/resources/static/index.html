@@ -30,6 +30,21 @@
     <!-- Đã ghép đôi: dấu cặp đôi (home.js dựng). -->
     <div id="couple" hidden></div>
 
+    <!-- Đã ghép đôi: 3 trang nhật ký mới nhất (home.js dựng), trang đầy đủ ở diary/diary.html. -->
+    <section class="summary" aria-labelledby="diary-title" id="diary-summary" hidden>
+      <div class="summary__header">
+        <h2 class="section-title" id="diary-title"><svg class="section-title__petal" aria-hidden="true"><use href="/img/icons.svg#petal"></use></svg>Nhật ký</h2>
+        <a class="summary__more" href="/diary/diary.html" id="diary-more" hidden>Xem tất cả<svg class="icon icon--sm" aria-hidden="true"><use href="/img/icons.svg#i-chevron-right"></use></svg></a>
+      </div>
+      <div id="diary-summary-body" aria-busy="true">
+        <div class="stack" aria-label="Đang tải nhật ký">
+          <span class="skeleton skeleton--line"></span>
+          <span class="skeleton skeleton--line"></span>
+          <span class="skeleton skeleton--line"></span>
+        </div>
+      </div>
+    </section>
+
     <!-- Chưa ghép đôi: tóm tắt, trang đầy đủ ở pairing/pair.html. -->
     <section class="summary" aria-labelledby="pair-title" id="pair-summary" hidden>
       <div class="summary__header">

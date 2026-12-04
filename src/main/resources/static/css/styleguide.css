@@ -137,3 +137,12 @@
 .sg-postscripts .sg-code { display: none; }
 
 .sg-caption { font-size: var(--text-sm); line-height: var(--leading-normal); color: var(--color-text-muted); }
+
+/* Nhật ký: từng trường hợp của một trang, xếp lưới. */
+.sg-entries {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--space-5);
+}
+
+.sg-entries .sg-code { display: none; }
