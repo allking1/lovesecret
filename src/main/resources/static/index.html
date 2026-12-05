@@ -60,6 +60,20 @@
       </div>
     </section>
 
+    <!-- Đã ghép đôi: ví sao của mình, số sao còn tặng được hôm nay, lượt nhận gần nhất (home.js dựng),
+         trang đầy đủ ở secret/secret.html. -->
+    <section class="summary" aria-labelledby="star-title" id="star-summary" hidden>
+      <div class="summary__header">
+        <h2 class="section-title" id="star-title"><svg class="section-title__petal" aria-hidden="true"><use href="/img/icons.svg#petal"></use></svg>Bí mật</h2>
+        <a class="summary__more" href="/secret/secret.html">Xem tất cả<svg class="icon icon--sm" aria-hidden="true"><use href="/img/icons.svg#i-chevron-right"></use></svg></a>
+      </div>
+      <div id="star-summary-body" aria-busy="true">
+        <div class="stack" aria-label="Đang tải ví sao">
+          <span class="skeleton skeleton--block"></span>
+        </div>
+      </div>
+    </section>
+
     <!-- Chưa ghép đôi: tóm tắt, trang đầy đủ ở pairing/pair.html. -->
     <section class="summary" aria-labelledby="pair-title" id="pair-summary" hidden>
       <div class="summary__header">

@@ -6,7 +6,9 @@
 //   the pairing page formed the couple, and each person's Status as a thought cloud above their
 //   name (SPEC §5.4, js/postscript.js), then a "Nhật ký" summary with the three newest pages
 //   (§5.3, compact js/diary-entry.js cards) and "Xem tất cả", then a "Sự kiện" summary with the
-//   caller's two nearest milestones (§5.5, js/event-card.js). The page refreshes itself every 30 s
+//   caller's two nearest milestones (§5.2, js/event-card.js), then a "Bí mật" summary: the caller's
+//   star wallet as a small stamp, how many stars are left to give today and the latest gift received,
+//   which opens as a letter (§5.5, js/star-gift.js). The page refreshes itself every 30 s
 //   while visible, and once more right when a Status expires, so the cloud evaporates on time.
 // The other feature summaries come with later slices.
 
@@ -17,6 +19,7 @@ import { formatLocalDate, formatPairCode } from '/js/format.js';
 import { attachInviteCopy } from '/js/invite-card.js';
 import { mountEntry } from '/js/diary-entry.js';
 import { eventMilestone } from '/js/event-card.js';
+import { giftRow, openGiftLetter } from '/js/star-gift.js';
 import { mountPostscript } from '/js/postscript.js';
 import { mountFallingPetals } from '/js/falling-petals.js';
 import { everyWhileVisible } from '/js/refresh.js';
@@ -39,6 +42,9 @@ let shellMounted = false;
 /** How many events the home summary shows: the nearest next milestones (BR-EV-10). */
 const EVENT_SUMMARY_SIZE = 2;
 const events = { loaded: false, refreshing: false, skeleton: $('#event-summary-body')?.firstElementChild };
+
+/** The star summary (slice 7): loaded once, then refreshed with the rest. */
+const stars = { loaded: false, refreshing: false, me: '', skeleton: $('#star-summary-body')?.firstElementChild };
 
 /** The diary summary: cards on screen by entry id, and whether the first load went through. */
 const diary = { cards: new Map(), loaded: false, refreshing: false, skeleton: $('#diary-summary-body')?.firstElementChild };
@@ -104,6 +110,7 @@ function showHome(me, { couple, code, incoming, outgoing }) {
   // Feature pages need a couple (SPEC §8); the bell comes with the notifications page (slice 9).
   mount({ variant: 'app', active: 'home', nav: Boolean(couple), bell: false, user: me });
   $('#greeting').textContent = `Chào ${me.displayName},`;
+  stars.me = me.displayName;
   if (couple) showCouple(me, couple);
   else showPairSummary(code, incoming, outgoing);
   $('#dashboard').hidden = false;
@@ -151,6 +158,7 @@ function showCouple(me, couple) {
   loadStatuses();
   loadDiary();
   loadEvents();
+  loadStars();
 }
 
 /** Pale clouds with skeleton lines while the statuses load; the seal itself is already there. */
@@ -489,6 +497,97 @@ function showEventsError(error) {
       icon('i-alert', { className: 'error-state__icon' }),
       el('p', { text: messageOf(error) }),
       el('button', { type: 'button', class: 'btn btn--secondary', onClick: loadEvents }, icon('i-refresh'), 'Thử lại'),
+    ),
+  );
+}
+
+// ---------- Paired: the star summary ----------
+
+/** Own wallet (BR-SG-7) and the newest gift received (BR-SG-5); reloaded every 30 s while visible. */
+async function loadStars() {
+  $('#star-summary').hidden = false;
+  const body = $('#star-summary-body');
+  body.setAttribute('aria-busy', 'true');
+  if (stars.skeleton) body.replaceChildren(stars.skeleton);
+  try {
+    showStars(...(await fetchStars()));
+    if (!stars.loaded) everyWhileVisible(refreshStars, REFRESH_MS);
+    stars.loaded = true;
+  } catch (error) {
+    if (redirectIfSignedOut(error) || reloadIfUnpaired(error)) return;
+    showStarsError(error);
+  } finally {
+    body.removeAttribute('aria-busy');
+  }
+}
+
+function fetchStars() {
+  return Promise.all([api('GET', '/api/star-wallets/me'), api('GET', '/api/star-gifts?direction=received')]);
+}
+
+async function refreshStars() {
+  if (stars.refreshing) return;
+  stars.refreshing = true;
+  try {
+    showStars(...(await fetchStars()));
+  } catch (error) {
+    // A failed background refresh keeps what is on screen; the next one tries again.
+    if (redirectIfSignedOut(error) || reloadIfUnpaired(error)) return;
+    console.error(error);
+  } finally {
+    stars.refreshing = false;
+  }
+}
+
+/**
+ * Small stamp with the balance; beside it how many stars are left today and the latest gift received.
+ * Nothing received yet: an invitation to give, unless PAUSED or nothing is left today.
+ */
+function showStars(wallet, received) {
+  const partner = paired.couple.partner.displayName;
+  const latest = received.items[0];
+  const canGive = paired.couple.status !== 'PAUSED' && wallet.remainingToday > 0;
+  const side = el(
+    'div',
+    { class: 'star-summary__side stack stack--sm' },
+    el('p', { class: 'text-sm text-muted', text: `Hôm nay còn tặng được ${wallet.remainingToday} sao` }),
+    latest
+      ? [
+          el('p', { class: 'text-sm text-muted', text: 'Lần nhận gần nhất' }),
+          giftRow(latest, { onOpen: (gift) => openGiftLetter(gift, { me: stars.me, partner }) }),
+        ]
+      : canGive &&
+          el(
+            'div',
+            { class: 'cluster' },
+            el('a', { class: 'btn btn--secondary', href: '/secret/secret.html#give' }, icon('star'), `Tặng sao cho ${partner}`),
+          ),
+  );
+  $('#star-summary-body').replaceChildren(el('div', { class: 'star-summary' }, smallStamp(wallet.balance), side));
+}
+
+function smallStamp(balance) {
+  return el(
+    'div',
+    { class: 'stamp stamp--sm', role: 'img', 'aria-label': `${balance} sao trong ví` },
+    el(
+      'div',
+      { class: 'stamp__inner' },
+      icon('sprig', { className: 'stamp__sprig' }),
+      el('span', { class: 'stamp__value', 'aria-hidden': 'true', text: String(balance) }),
+      icon('star', { className: 'stamp__icon' }),
+    ),
+  );
+}
+
+function showStarsError(error) {
+  $('#star-summary-body').replaceChildren(
+    el(
+      'div',
+      { class: 'error-state', role: 'alert' },
+      icon('i-alert', { className: 'error-state__icon' }),
+      el('p', { text: messageOf(error) }),
+      el('button', { type: 'button', class: 'btn btn--secondary', onClick: loadStars }, icon('i-refresh'), 'Thử lại'),
     ),
   );
 }

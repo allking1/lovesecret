@@ -5,6 +5,7 @@ import { mountShell } from './shell.js';
 import { el, icon, $, $$ } from './dom.js';
 import { attachCounters, attachPasswordToggles, showFieldErrors, clearFieldErrors, withBusy } from './form.js';
 import { confirmDialog } from './dialog.js';
+import { openGiftLetter } from './star-gift.js';
 import { toast } from './toast.js';
 import { PAIR_CODE_ALPHABET, formatPairCode } from './format.js';
 import { attachPairCodeInput } from './pair-code-input.js';
@@ -417,6 +418,17 @@ $('#sg-dialog')?.addEventListener('click', async () => {
   });
   toast(ok ? 'Đã bỏ lưu.' : 'Vẫn giữ trang này.');
 });
+
+// ---- Star gifts in a modal ----
+const SG_GIFTS = [
+  { id: 1, direction: 'RECEIVED', amount: 3, message: 'Cảm ơn vì đã đợi mình tan ca, dù trời mưa to và quán đã đóng cửa từ lâu.', createdAt: '2026-11-21T13:41:00Z' },
+  { id: 2, direction: 'GIVEN', amount: 10, message: 'Sinh nhật vui nhé.', createdAt: '2026-11-20T01:05:00Z' },
+];
+const SG_NAMES = { me: 'Linh', partner: 'Khoa' };
+$$('[data-sg-gift]').forEach((row) =>
+  row.addEventListener('click', () => openGiftLetter(SG_GIFTS[Number(row.dataset.sgGift)], SG_NAMES)),
+);
+$('#sg-modal')?.addEventListener('click', () => openGiftLetter(SG_GIFTS[0], SG_NAMES));
 
 // ---- Tabs ----
 $$('[role="tablist"]').forEach((list) => {

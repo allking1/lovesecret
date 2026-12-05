@@ -18,8 +18,9 @@ export const NAV_ITEMS = [
   { key: 'home', label: 'Trang chủ', href: '/', icon: 'i-home' },
   { key: 'diary', label: 'Nhật ký', href: '/diary/diary.html', icon: 'i-diary' },
   { key: 'events', label: 'Sự kiện', href: '/event/events.html', icon: 'i-calendar' },
-  // Slice 8 adds { key: 'secret', label: 'Secret', href: '/secret/secret.html', icon: 'i-envelope' }:
-  // the navigation only lists pages that exist (SPEC §10, slice 5).
+  // Slice 7 opened the "Bí mật" page with star gifting; slice 8 adds the Secrets to it.
+  // The navigation only lists pages that exist (SPEC §10, slice 5).
+  { key: 'secret', label: 'Bí mật', href: '/secret/secret.html', icon: 'i-envelope' },
   { key: 'saved', label: 'Đã lưu', href: '/saved/saved.html', icon: 'i-bookmark' },
 ];
 

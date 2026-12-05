@@ -73,6 +73,7 @@
   --color-envelope: #F6E1E4;     /* phong thư, banner, nhãn */
   --color-envelope-flap: #F9E9EC;
   --color-backdrop: rgb(74 48 54 / 0.45); /* nền mờ sau hộp thoại */
+  --backdrop-blur: 6px;          /* độ nhòe trang phía sau modal (.modal::backdrop) */
 
   /* ---------- Màu: chữ ---------- */
   --color-text: #4A3036;         /* 10.6 / 9.5 */

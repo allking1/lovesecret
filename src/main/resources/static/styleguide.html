@@ -324,7 +324,6 @@
             <svg class="stamp__sprig" aria-hidden="true"><use href="/img/icons.svg#sprig"></use></svg>
             <span class="stamp__value" aria-hidden="true">24</span>
             <svg class="stamp__icon" aria-hidden="true"><use href="/img/icons.svg#star"></use></svg>
-            <span class="stamp__label" aria-hidden="true">sao trong ví</span>
           </div>
         </div>
         <div class="grid-auto" style="flex: 1 1 30rem">
@@ -347,6 +346,23 @@
     <h3 class="subheading sg-sub">Thẻ</h3>
     <div class="sg-example">
       <div class="card stack stack--sm"><span class="subheading">Tặng sao cho Khoa</span><span class="text-sm text-muted">Thẻ nổi trên tờ thư, cho form hoặc nhóm nội dung cần tách riêng.</span></div>
+    </div>
+    <h3 class="subheading sg-sub">Lịch sử tặng sao, ví nhỏ ở trang chủ</h3>
+    <p class="sg-note">Mỗi lượt tặng là một nút <code>.gift</code> trong <code>ul.gift-list</code> (dựng bằng <code>giftRow()</code> trong <code>js/star-gift.js</code>); bấm vào thì mở lá thư trong modal. <code>.stamp--sm</code> là con tem nhỏ của khối tóm tắt trang chủ.</p>
+    <div class="sg-example">
+      <div class="star-summary">
+        <div class="stamp stamp--sm" role="img" aria-label="12 sao trong ví">
+          <div class="stamp__inner">
+            <svg class="stamp__sprig" aria-hidden="true"><use href="/img/icons.svg#sprig"></use></svg>
+            <span class="stamp__value" aria-hidden="true">12</span>
+            <svg class="stamp__icon" aria-hidden="true"><use href="/img/icons.svg#star"></use></svg>
+          </div>
+        </div>
+        <ul class="gift-list star-summary__side">
+          <li><button type="button" class="gift" aria-haspopup="dialog" data-sg-gift="0"><span class="gift__stars"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#star"></use></svg><span>3</span><span class="visually-hidden"> sao</span></span><span class="gift__body"><span class="gift__message">Cảm ơn vì đã đợi mình tan ca, dù trời mưa to và quán đã đóng cửa từ lâu.</span><time class="gift__when" datetime="2026-11-21T13:41:00Z">21 tháng 11, 20:41</time></span></button></li>
+          <li><button type="button" class="gift" aria-haspopup="dialog" data-sg-gift="1"><span class="gift__stars"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#star"></use></svg><span>10</span><span class="visually-hidden"> sao</span></span><span class="gift__body"><span class="gift__message">Sinh nhật vui nhé.</span><time class="gift__when" datetime="2026-11-20T01:05:00Z">20 tháng 11, 08:05</time></span></button></li>
+        </ul>
+      </div>
     </div>
   </section>
 
@@ -708,10 +724,12 @@
     </div>
     <h3 class="subheading sg-sub">Toast và hộp thoại</h3>
     <p class="sg-note">Toast báo kết quả của thao tác vừa làm (<code>toast()</code> trong <code>js/toast.js</code>); lỗi của form hiện cạnh ô nhập, không dùng toast. Hộp thoại xác nhận cho thao tác không lấy lại được (<code>confirmDialog()</code> trong <code>js/dialog.js</code>); thao tác nguy hiểm thì con trỏ bắt đầu ở nút hủy.</p>
+    <p class="sg-note">Modal (<code>openModal()</code> trong <code>js/modal.js</code>) để đọc trọn một nội dung: một lượt tặng sao, một Bí mật. Nền phía sau làm mờ, khung là tờ giấy đặc; Esc, nút đóng hoặc bấm ra nền mờ đều đóng, con trỏ quay về chỗ đã mở.</p>
     <div class="cluster">
       <button type="button" class="btn btn--secondary" id="sg-toast">Hiện toast</button>
       <button type="button" class="btn btn--secondary" id="sg-toast-error">Hiện toast lỗi</button>
       <button type="button" class="btn btn--secondary" id="sg-dialog">Mở hộp thoại</button>
+      <button type="button" class="btn btn--secondary" id="sg-modal" aria-haspopup="dialog">Mở modal</button>
     </div>
     <h3 class="subheading sg-sub">Danh sách thông báo</h3>
     <div class="sg-example">

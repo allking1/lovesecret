@@ -363,7 +363,7 @@ a:hover {
     right: 0;
     bottom: 0;
     display: grid;
-    /* Một cột cho mỗi trang đang có (3 ở lát 5, 5 khi có Sự kiện và Secret). */
+    /* Một cột cho mỗi trang đang có (5 từ lát 7: Trang chủ, Nhật ký, Sự kiện, Bí mật, Đã lưu). */
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
     gap: 0;
@@ -1306,13 +1306,9 @@ fieldset.field > legend {
   line-height: 1;
 }
 
-.stamp__icon { width: 60px; height: 60px; }
-
-.stamp__label {
-  font-size: var(--text-xs);
-  line-height: 1.3;
-  color: var(--color-ink-strong);
-}
+/* Con tem chỉ có con số và ngôi sao (chữ "sao trong ví" nằm trong aria-label của .stamp):
+   sao nằm giữa khoảng còn lại dưới con số. */
+.stamp__icon { width: 60px; height: 60px; margin-block: auto; }
 
 .stamp__sprig {
   position: absolute;
@@ -1320,6 +1316,184 @@ fieldset.field > legend {
   right: 4px;
   width: 50px;
   height: 40px;
+}
+
+/* Con tem nhỏ: ví sao trong khối tóm tắt trang chủ. */
+.stamp--sm .stamp__inner { width: 96px; height: 112px; padding: var(--space-2); }
+.stamp--sm .stamp__value { font-size: var(--text-2xl); }
+.stamp--sm .stamp__icon { width: 40px; height: 40px; }
+.stamp--sm .stamp__sprig { width: 34px; height: 27px; }
+
+/* Khối "Bí mật" trên trang chủ: con tem nhỏ cạnh số sao còn tặng được và lượt nhận gần nhất. */
+.star-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4) var(--space-6);
+}
+
+.star-summary__side {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+/* Sao của lượt nhận gần nhất thẳng mép với hai dòng chữ phía trên; phần đệm chỉ để nền khi rê chuột. */
+.star-summary__side .gift {
+  width: calc(100% + var(--space-3));
+  margin-inline-start: calc(-1 * var(--space-3));
+}
+
+/* Trang Bí mật, phần tặng sao: ví (con tem + tổng đã nhận) cạnh form tặng.
+   Màn hẹp: ví thành một hàng (tem bên trái, chữ bên phải) trên form. */
+.star-desk {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-7);
+}
+
+.wallet {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  padding-top: var(--space-2);
+}
+
+.wallet__total {
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .star-desk { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
+  .wallet { flex-direction: row; gap: var(--space-5); padding-top: 0; }
+  .wallet__total { text-align: start; }
+}
+
+/* Form tặng sao: số sao (.stepper + input ẩn name="amount" để lỗi hiện đúng chỗ) và lời nhắn. */
+.give-form__amount {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+/* Lịch sử tặng sao: <ul class="gift-list">, mỗi lượt một <li> chứa nút .gift mở modal chi tiết.
+   Các lượt cách nhau bằng vạch mờ như dòng kẻ giấy. */
+.gift-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.gift-list > li + li { border-top: var(--border-thin) solid var(--color-border); }
+
+.gift {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-4);
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-4) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-field);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+}
+
+button.gift { cursor: pointer; transition: background-color var(--duration-fast) var(--ease); }
+button.gift:hover { background: var(--color-envelope); }
+
+/* Số sao: sao vàng + con số viết tay. */
+.gift__stars {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-family: var(--font-script);
+  font-weight: var(--weight-bold);
+  font-size: var(--text-2xl);
+  line-height: 1;
+  color: var(--color-ink);
+}
+
+.gift__stars .icon { width: 28px; height: 28px; }
+
+.gift__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+/* Lời nhắn rút gọn hai dòng; đọc đủ trong modal. */
+.gift__message {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  line-height: var(--leading-normal);
+}
+
+.gift__when {
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--color-text-muted);
+}
+
+/* Một lượt tặng đọc trong modal: đúng chừng ấy ngôi sao rải trên lá thư, lời nhắn, chữ ký. */
+.gift-letter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.gift-letter__stars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+
+.gift-letter__stars .icon { width: 40px; height: 40px; }
+/* Rải nhẹ như tem dán tay: mỗi sao lệch một chút, không xếp thẳng hàng. */
+.gift-letter__stars .icon:nth-child(3n + 1) { transform: rotate(-8deg) translateY(2px); }
+.gift-letter__stars .icon:nth-child(3n + 2) { transform: rotate(6deg) translateY(-3px); }
+.gift-letter__stars .icon:nth-child(3n) { transform: rotate(-2deg) translateY(1px); }
+
+.gift-letter__message {
+  max-width: var(--measure);
+  font-size: var(--text-lg);
+  line-height: var(--leading-body);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.gift-letter__footer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+  text-align: end;
+}
+
+.gift-letter__signature {
+  font-family: var(--font-script);
+  font-weight: var(--weight-bold);
+  font-size: var(--text-2xl);
+  line-height: var(--leading-tight);
+  color: var(--color-ink);
+}
+
+.gift-letter__when {
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--color-text-muted);
 }
 
 /* Phong thư: một Bí mật. .envelope--locked khi chưa đủ sao (dấu sáp nhạt). */
@@ -2173,6 +2347,95 @@ button.postscript__cloud:hover .postscript__prompt { color: var(--color-ink); }
   justify-content: flex-end;
   gap: var(--space-2);
   margin-top: var(--space-6);
+}
+
+/* Modal: xem trọn một nội dung (một lượt tặng sao; lát 8: một Bí mật). <dialog class="modal">,
+   dựng bằng js/modal.js. Chỉ trang phía sau bị làm mờ; khung là tờ giấy đặc có dòng kẻ, không trong suốt.
+   Trang phía sau không cuộn khi modal mở; nội dung dài cuộn bên trong khung. */
+:root:has(.modal[open]) { overflow: hidden; }
+
+.modal {
+  width: min(calc(100% - 2 * var(--space-4)), 34rem);
+  max-width: none;
+  max-height: calc(100dvh - 2 * var(--space-6));
+  padding: 0;
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-envelope);
+  background-color: var(--color-paper);
+  background-image: repeating-linear-gradient(
+    180deg,
+    transparent 0,
+    transparent 33px,
+    var(--color-paper-line) 33px,
+    var(--color-paper-line) 34px
+  );
+  color: var(--color-text);
+  box-shadow: var(--shadow-float);
+  overflow: hidden;
+}
+
+.modal[open] {
+  display: flex;
+  flex-direction: column;
+  animation: modal-in var(--duration-base) var(--ease);
+}
+
+.modal::backdrop {
+  background: var(--color-backdrop);
+  -webkit-backdrop-filter: blur(var(--backdrop-blur));
+  backdrop-filter: blur(var(--backdrop-blur));
+}
+
+.modal[open]::backdrop { animation: backdrop-in var(--duration-base) var(--ease); }
+
+/* Đóng nhanh hơn mở: lùi xuống và nhạt đi, nền phía sau rõ lại cùng lúc. */
+.modal--closing[open] { animation: modal-out var(--duration-fast) cubic-bezier(0.4, 0, 1, 1) forwards; }
+.modal--closing[open]::backdrop { animation: backdrop-out var(--duration-fast) cubic-bezier(0.4, 0, 1, 1) forwards; }
+
+.modal__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-5) 0 var(--space-6);
+}
+
+.modal__title {
+  padding-top: var(--space-1);
+  font-family: var(--font-script);
+  font-weight: var(--weight-bold);
+  font-size: var(--text-3xl);
+  line-height: var(--leading-tight);
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+.modal__close { flex-shrink: 0; }
+
+.modal__body {
+  padding: var(--space-5) var(--space-6) var(--space-7);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@keyframes modal-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+}
+
+@keyframes modal-out {
+  to { opacity: 0; transform: translateY(8px) scale(0.98); }
+}
+
+@keyframes backdrop-in { from { opacity: 0; } }
+@keyframes backdrop-out { to { opacity: 0; } }
+
+@media (max-width: 640px) {
+  .modal {
+    width: calc(100% - 2 * var(--space-3));
+    max-height: calc(100dvh - 2 * var(--space-4));
+  }
+  .modal__header { padding: var(--space-5) var(--space-3) 0 var(--space-5); }
+  .modal__body { padding: var(--space-4) var(--space-5) var(--space-6); }
 }
 
 /* Danh sách thông báo (mở từ chuông). */
