@@ -2228,6 +2228,118 @@ button.postscript__cloud:hover .postscript__prompt { color: var(--color-ink); }
   margin-inline: auto;
 }
 
+/* ---- Trang chào: hai link viết tay và cánh hoa rơi ----
+   Ngoại lệ duy nhất của luật "không animation trang trí tự chạy" (DESIGN-SYSTEM §8), chỉ ở trang chào;
+   tắt hết khi prefers-reduced-motion. */
+
+/* Hai link không khung, chữ viết tay màu mực, cách nhau một cánh hoa. */
+.welcome-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1) var(--space-5);
+}
+
+.welcome-links__petal {
+  width: var(--space-4);
+  height: var(--space-4);
+  flex-shrink: 0;
+}
+
+.welcome-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding-bottom: var(--space-2);
+  font-family: var(--font-script);
+  font-weight: var(--weight-bold);
+  font-size: var(--text-4xl);
+  line-height: var(--leading-tight);
+  color: var(--color-ink);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.welcome-link:hover { color: var(--color-ink-strong); }
+
+/* Nét lượn sóng dưới chữ (cùng nét với tab đang chọn), vẽ từ trái sang khi chữ đã hiện đủ. */
+.welcome-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--space-2);
+  background: url('/img/wave.svg') no-repeat center / 72px 8px;
+  animation: welcome-underline var(--duration-ink) var(--ease-ink) var(--type-in-done, 0ms) both;
+}
+
+@media (max-width: 640px) {
+  .welcome-links { column-gap: var(--space-3); }
+  .welcome-link { font-size: var(--text-3xl); }
+  .welcome-links__petal { width: var(--space-3); height: var(--space-3); }
+}
+
+/* Chữ hiện dần từng ký tự như mực vừa viết (js/type-in.js đặt --type-in-delay cho từng ký tự). */
+.type-in__char {
+  animation: ink-appear var(--duration-base) var(--ease-ink) var(--type-in-delay, 0ms) both;
+}
+
+@keyframes ink-appear { from { opacity: 0; filter: blur(3px); } }
+@keyframes welcome-underline { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+/* Lớp cánh hoa rơi phủ cả cửa sổ, không nhận chuột, dưới thanh điều hướng và toast.
+   js/falling-petals.js đặt cho mỗi cánh: --petal-x, --petal-size, --petal-fall (thời gian rơi),
+   --petal-delay, --petal-sway (độ lắc ngang), --petal-sway-time, --petal-spin, --petal-flip-time. */
+.petal-fall {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  pointer-events: none;
+  animation: petal-fall-in 2s var(--ease) both;
+}
+
+.petal-fall__petal {
+  position: absolute;
+  top: 0;
+  left: var(--petal-x);
+  animation: petal-drop var(--petal-fall) linear var(--petal-delay) infinite;
+  will-change: transform;
+}
+
+.petal-fall__sway {
+  display: block;
+  animation: petal-sway var(--petal-sway-time) ease-in-out var(--petal-delay) infinite alternate;
+}
+
+.petal-fall__art {
+  display: block;
+  width: var(--petal-size);
+  height: var(--petal-size);
+  color: var(--color-petal);
+  animation: petal-flip var(--petal-flip-time) ease-in-out infinite alternate;
+}
+.petal-fall__art--light { color: var(--color-petal-light); }
+
+@keyframes petal-fall-in { from { opacity: 0; } }
+@keyframes petal-drop {
+  from { transform: translateY(calc(var(--space-7) * -1)); }
+  to { transform: translateY(calc(100vh + var(--space-7))); }
+}
+@keyframes petal-sway {
+  from { transform: translateX(calc(var(--petal-sway) * -1)) rotate(calc(var(--petal-spin) * -0.5)); }
+  to { transform: translateX(var(--petal-sway)) rotate(calc(var(--petal-spin) * 0.5)); }
+}
+@keyframes petal-flip { to { transform: scaleX(0.35) rotate(20deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .petal-fall { display: none; }
+  .type-in__char,
+  .welcome-link::after { animation: none; }
+}
+
 .empty__title {
   font-family: var(--font-script);
   font-weight: var(--weight-bold);

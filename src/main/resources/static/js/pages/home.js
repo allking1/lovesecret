@@ -1,4 +1,5 @@
-// Home page (index.html). Visitors see the welcome page; signed-in users their home page:
+// Home page (index.html). Visitors see the welcome page (the two links write themselves in,
+// petals keep falling); signed-in users their home page:
 // - not paired yet: a "Ghép đôi" summary (own code with a copy button, how many invitations are
 //   waiting, who the caller's own invitation is waiting on) leading to pairing/pair.html;
 // - paired: the couple seal (both names, "Ngày thứ N"), with its one-time animation right after
@@ -17,9 +18,11 @@ import { attachInviteCopy } from '/js/invite-card.js';
 import { mountEntry } from '/js/diary-entry.js';
 import { eventMilestone } from '/js/event-card.js';
 import { mountPostscript } from '/js/postscript.js';
+import { mountFallingPetals } from '/js/falling-petals.js';
 import { everyWhileVisible } from '/js/refresh.js';
 import { JUST_PAIRED_KEY, getCurrentCouple, getCurrentUser, redirectIfSignedOut } from '/js/session.js';
 import { toast } from '/js/toast.js';
+import { typeIn } from '/js/type-in.js';
 
 // Everything the module body uses is declared before the top-level await below: a `let`/`const`
 // further down would still be uninitialised while that await's continuation runs.
@@ -90,7 +93,10 @@ function mount(options) {
 
 function showWelcome() {
   mount({ variant: 'auth' });
+  // Split before showing, so the links never flash in whole before writing themselves in.
+  typeIn([...document.querySelectorAll('.welcome-link')]);
   $('#welcome').hidden = false;
+  mountFallingPetals($('#petal-fall'));
   main.removeAttribute('aria-busy');
 }
 

@@ -17,11 +17,13 @@
 
   <div class="stack stack--xl stack--center" id="welcome" hidden>
     <h1 class="visually-hidden">LoveSecret</h1>
-    <img class="illustration" src="/img/romeo-juliet.svg" width="400" height="340" alt="Romeo đứng dưới ban công với tay lên, Juliet nghiêng người với xuống dưới trăng.">
-    <div class="cluster cluster--center">
-      <a class="btn btn--primary" href="/auth/login.html">Đăng nhập</a>
-      <a class="btn btn--secondary" href="/auth/register.html">Tạo tài khoản</a>
+    <!-- Hai link viết tay, không khung; home.js cho chữ hiện dần từng ký tự (js/type-in.js). -->
+    <div class="welcome-links">
+      <a class="welcome-link" href="/auth/login.html">Đăng nhập</a>
+      <svg class="welcome-links__petal" aria-hidden="true"><use href="/img/icons.svg#petal"></use></svg>
+      <a class="welcome-link" href="/auth/register.html">Tạo tài khoản</a>
     </div>
+    <img class="illustration" src="/img/romeo-juliet.svg" width="400" height="340" alt="Romeo đứng dưới ban công với tay lên, Juliet nghiêng người với xuống dưới trăng.">
   </div>
 
   <div class="stack stack--xl" id="dashboard" hidden>
@@ -68,5 +70,7 @@
     </section>
   </div>
 </main>
+<!-- Trang chào: cánh hoa rơi liên tục (js/falling-petals.js dựng), trang trí nên ẩn với trình đọc màn hình. -->
+<div class="petal-fall" id="petal-fall" aria-hidden="true" hidden></div>
 </body>
 </html>

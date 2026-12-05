@@ -760,9 +760,14 @@
         </div>
       </div>
     </div>
-    <h3 class="subheading sg-sub">Hình minh họa trang chào</h3>
-    <p class="sg-note">Chỉ dùng ở trang chào (<code>index.html</code>). Hình có nghĩa nên có <code>alt</code> mô tả.</p>
+    <h3 class="subheading sg-sub">Trang chào</h3>
+    <p class="sg-note">Chỉ dùng ở trang chào (<code>index.html</code>). Hai link viết tay không khung nằm trên hình minh họa; ở trang thật <code>typeIn()</code> cho chữ hiện dần từng ký tự và <code>mountFallingPetals()</code> thả cánh hoa rơi liên tục (lớp <code>.petal-fall</code>, không có ở đây). Hình có nghĩa nên có <code>alt</code> mô tả.</p>
     <div class="sg-example">
+      <div class="welcome-links">
+        <a class="welcome-link" href="/auth/login.html">Đăng nhập</a>
+        <svg class="welcome-links__petal" aria-hidden="true"><use href="/img/icons.svg#petal"></use></svg>
+        <a class="welcome-link" href="/auth/register.html">Tạo tài khoản</a>
+      </div>
       <img class="illustration" src="/img/romeo-juliet.svg" width="400" height="340" alt="Romeo đứng dưới ban công với tay lên, Juliet nghiêng người với xuống dưới trăng.">
     </div>
   </section>
