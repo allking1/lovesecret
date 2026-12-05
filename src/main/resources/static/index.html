@@ -45,6 +45,19 @@
       </div>
     </section>
 
+    <!-- Đã ghép đôi: 2 mốc sắp tới gần nhất của chính mình (home.js dựng), trang đầy đủ ở event/events.html. -->
+    <section class="summary" aria-labelledby="event-title" id="event-summary" hidden>
+      <div class="summary__header">
+        <h2 class="section-title" id="event-title"><svg class="section-title__petal" aria-hidden="true"><use href="/img/icons.svg#petal"></use></svg>Sự kiện</h2>
+        <a class="summary__more" href="/event/events.html" id="event-more" hidden>Xem tất cả<svg class="icon icon--sm" aria-hidden="true"><use href="/img/icons.svg#i-chevron-right"></use></svg></a>
+      </div>
+      <div id="event-summary-body" aria-busy="true">
+        <div class="stack" aria-label="Đang tải sự kiện">
+          <span class="skeleton skeleton--block"></span>
+        </div>
+      </div>
+    </section>
+
     <!-- Chưa ghép đôi: tóm tắt, trang đầy đủ ở pairing/pair.html. -->
     <section class="summary" aria-labelledby="pair-title" id="pair-summary" hidden>
       <div class="summary__header">

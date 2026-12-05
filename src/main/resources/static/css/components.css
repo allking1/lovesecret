@@ -723,6 +723,72 @@ button.avatar { cursor: pointer; padding: 0; }
   outline-offset: 2px;
 }
 
+/* Bốn lựa chọn (cách đếm sự kiện) vẫn nằm trên một hàng ở màn 375px. */
+@media (max-width: 640px) {
+  .segmented__option span { padding: 0 var(--space-2); }
+}
+
+/* Nhóm ô là một trường (ngày gõ ba ô, nhóm lựa chọn): <fieldset class="field" name="…"> + <legend
+   class="field__label">. Fieldset mang name của trường, nên showFieldErrors() đặt lỗi dưới cả nhóm. */
+fieldset.field {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+fieldset.field > legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+}
+
+/* Ngày gõ thành ba ô ngày / tháng / năm trong một khung như một ô nhập (js/date-input.js). */
+
+.date-input__box {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  height: var(--tap);
+  padding: 0 var(--space-2);
+  border: var(--border-field) solid var(--color-border-field);
+  border-radius: var(--radius-field);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.date-input__part {
+  box-sizing: content-box;
+  width: 2ch;
+  height: calc(var(--tap) - var(--space-3));
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-paper);
+  background: transparent;
+  color: inherit;
+  line-height: var(--leading-tight);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.date-input__part[data-part="year"] { width: 4ch; }
+
+.date-input__part::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+
+.date-input__slash { color: var(--color-text-muted); }
+
+.date-input[aria-invalid="true"] .date-input__box {
+  border: var(--border-error) solid var(--color-danger);
+}
+
+.date-input__box:has(:disabled) {
+  border-style: dashed;
+  background: var(--color-envelope);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
 /* Công tắc: <label class="switch"><input type="checkbox" role="switch" class="switch__input">
    <span class="switch__track"></span> Nhắc qua email</label> */
 .switch {
@@ -1134,6 +1200,77 @@ button.avatar { cursor: pointer; padding: 0; }
   font-size: var(--text-xs);
   line-height: 1.3;
 }
+
+/* Sự kiện (event/events.html): <ol class="event-list">, mỗi sự kiện một .card.event-card gồm dấu bưu điện
+   (.milestone: thời gian đã qua) và dòng mốc tiếp theo; đúng ngày mốc thì dòng mốc là .badge có i-gift.
+   --today: con dấu ghi "Hôm nay" (sinh nhật). Sửa tại chỗ: thẻ thay bằng .event-form. */
+.event-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+/* Màn hẹp: chữ không còn đủ chỗ cạnh con dấu thì xuống dưới con dấu (cả khối tóm tắt trang chủ). */
+.event-list .milestone {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.event-card > .milestone { flex: 1 1 18rem; }
+
+.event-list .badge { white-space: normal; }
+
+.event-card__body {
+  flex: 1 1 11rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.event-card__name {
+  font-family: var(--font-body);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-normal);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.event-card__origin {
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.event-card__next {
+  font-size: var(--text-md);
+  line-height: var(--leading-normal);
+}
+
+.event-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.postmark--today .postmark__value { font-size: var(--text-xl); }
+
+.event-form .segmented { align-self: flex-start; }
 
 /* Con tem: ví sao. */
 .stamp {

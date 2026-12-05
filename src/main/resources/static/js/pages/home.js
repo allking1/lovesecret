@@ -4,7 +4,8 @@
 // - paired: the couple seal (both names, "Ngày thứ N"), with its one-time animation right after
 //   the pairing page formed the couple, and each person's Status as a thought cloud above their
 //   name (SPEC §5.4, js/postscript.js), then a "Nhật ký" summary with the three newest pages
-//   (§5.3, compact js/diary-entry.js cards) and "Xem tất cả". The page refreshes itself every 30 s
+//   (§5.3, compact js/diary-entry.js cards) and "Xem tất cả", then a "Sự kiện" summary with the
+//   caller's two nearest milestones (§5.5, js/event-card.js). The page refreshes itself every 30 s
 //   while visible, and once more right when a Status expires, so the cloud evaporates on time.
 // The other feature summaries come with later slices.
 
@@ -14,6 +15,7 @@ import { $, el, icon } from '/js/dom.js';
 import { formatLocalDate, formatPairCode } from '/js/format.js';
 import { attachInviteCopy } from '/js/invite-card.js';
 import { mountEntry } from '/js/diary-entry.js';
+import { eventMilestone } from '/js/event-card.js';
 import { mountPostscript } from '/js/postscript.js';
 import { everyWhileVisible } from '/js/refresh.js';
 import { JUST_PAIRED_KEY, getCurrentCouple, getCurrentUser, redirectIfSignedOut } from '/js/session.js';
@@ -30,6 +32,10 @@ const DIARY_SUMMARY_SIZE = 3;
 /** Ask the server again this long after a Status's expiresAt, so it is surely gone (BR-ST-2). */
 const EXPIRY_MARGIN_MS = 500;
 let shellMounted = false;
+
+/** How many events the home summary shows: the nearest next milestones (BR-EV-10). */
+const EVENT_SUMMARY_SIZE = 2;
+const events = { loaded: false, refreshing: false, skeleton: $('#event-summary-body')?.firstElementChild };
 
 /** The diary summary: cards on screen by entry id, and whether the first load went through. */
 const diary = { cards: new Map(), loaded: false, refreshing: false, skeleton: $('#diary-summary-body')?.firstElementChild };
@@ -138,6 +144,7 @@ function showCouple(me, couple) {
   $('#couple').hidden = false;
   loadStatuses();
   loadDiary();
+  loadEvents();
 }
 
 /** Pale clouds with skeleton lines while the statuses load; the seal itself is already there. */
@@ -408,6 +415,74 @@ function showDiaryError(error) {
       icon('i-alert', { className: 'error-state__icon' }),
       el('p', { text: messageOf(error) }),
       el('button', { type: 'button', class: 'btn btn--secondary', onClick: loadDiary }, icon('i-refresh'), 'Thử lại'),
+    ),
+  );
+}
+
+// ---------- Paired: the events summary ----------
+
+/** The caller's nearest milestones; reloaded every 30 s while visible (the counts change at midnight). */
+async function loadEvents() {
+  $('#event-summary').hidden = false;
+  const body = $('#event-summary-body');
+  body.setAttribute('aria-busy', 'true');
+  if (events.skeleton) body.replaceChildren(events.skeleton);
+  try {
+    showEvents(await api('GET', '/api/events'));
+    if (!events.loaded) everyWhileVisible(refreshEvents, REFRESH_MS);
+    events.loaded = true;
+  } catch (error) {
+    if (redirectIfSignedOut(error) || reloadIfUnpaired(error)) return;
+    showEventsError(error);
+  } finally {
+    body.removeAttribute('aria-busy');
+  }
+}
+
+async function refreshEvents() {
+  if (events.refreshing) return;
+  events.refreshing = true;
+  try {
+    showEvents(await api('GET', '/api/events'));
+  } catch (error) {
+    // A failed background refresh keeps what is on screen; the next one tries again.
+    if (redirectIfSignedOut(error) || reloadIfUnpaired(error)) return;
+    console.error(error);
+  } finally {
+    events.refreshing = false;
+  }
+}
+
+/**
+ * The first EVENT_SUMMARY_SIZE events (the list is nearest milestone first). None: an invitation to add
+ * one, or while PAUSED (nothing can be added, BR-BR-2) just a line saying so.
+ */
+function showEvents(page) {
+  const items = page.items.slice(0, EVENT_SUMMARY_SIZE);
+  $('#event-more').hidden = items.length === 0;
+  const invitation =
+    paired.couple?.status === 'PAUSED'
+      ? el('p', { class: 'text-muted', text: 'Chưa có ngày nào được đánh dấu.' })
+      : el('a', { class: 'btn btn--secondary', href: '/event/events.html#add' }, icon('i-plus'), 'Thêm ngày đáng nhớ');
+  $('#event-summary-body').replaceChildren(
+    items.length === 0
+      ? invitation
+      : el(
+          'ul',
+          { class: 'event-list', 'aria-label': 'Mốc sắp tới' },
+          items.map((event) => el('li', {}, eventMilestone(event))),
+        ),
+  );
+}
+
+function showEventsError(error) {
+  $('#event-summary-body').replaceChildren(
+    el(
+      'div',
+      { class: 'error-state', role: 'alert' },
+      icon('i-alert', { className: 'error-state__icon' }),
+      el('p', { text: messageOf(error) }),
+      el('button', { type: 'button', class: 'btn btn--secondary', onClick: loadEvents }, icon('i-refresh'), 'Thử lại'),
     ),
   );
 }

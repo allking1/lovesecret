@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sự kiện – LoveSecret</title>
+  <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <script type="module" src="/event/events.js"></script>
+</head>
+<body>
+<main id="main" class="sheet" aria-busy="true">
+  <div class="stack stack--xl">
+    <div class="stack stack--sm">
+      <div class="cluster cluster--between">
+        <h1 class="display-title">Sự kiện</h1>
+        <!-- Khi PAUSED (BR-BR-2) fieldset bị khóa: chỉ xem được. -->
+        <fieldset class="lockable" id="add-lock">
+          <button type="button" class="btn btn--primary" id="add-button" disabled><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-plus"></use></svg>Thêm sự kiện</button>
+        </fieldset>
+      </div>
+      <!-- Cặp đôi PAUSED (BR-BR-2). -->
+      <div class="banner" role="status" id="paused-banner" hidden>
+        <svg class="banner__icon" aria-hidden="true"><use href="/img/icons.svg#i-pause"></use></svg>
+        <div class="banner__body"><span class="banner__title">Cặp đôi đang tạm ngưng.</span></div>
+      </div>
+      <p class="locked-note" id="locked-note" hidden><svg class="icon icon--sm" aria-hidden="true"><use href="/img/icons.svg#i-lock"></use></svg>Bạn chỉ xem được các ngày đã đánh dấu.</p>
+    </div>
+
+    <!-- Form thêm sự kiện (events.js dựng khi bấm "Thêm sự kiện"), rồi danh sách theo mốc gần nhất (BR-EV-10). -->
+    <section class="stack stack--lg" aria-labelledby="list-title">
+      <h2 class="visually-hidden" id="list-title">Các ngày đáng nhớ</h2>
+      <div id="add-slot"></div>
+      <div id="list-region" aria-busy="true">
+        <div class="stack" aria-label="Đang tải sự kiện">
+          <span class="skeleton skeleton--block"></span>
+          <span class="skeleton skeleton--block"></span>
+        </div>
+      </div>
+      <div class="load-more" id="load-more" hidden>
+        <button type="button" class="btn btn--secondary" id="load-more-button"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-chevron-down"></use></svg>Xem thêm</button>
+      </div>
+    </section>
+  </div>
+</main>
+</body>
+</html>

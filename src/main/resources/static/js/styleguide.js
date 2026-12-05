@@ -8,6 +8,7 @@ import { confirmDialog } from './dialog.js';
 import { toast } from './toast.js';
 import { PAIR_CODE_ALPHABET, formatPairCode } from './format.js';
 import { attachPairCodeInput } from './pair-code-input.js';
+import { mountDateInput } from './date-input.js';
 import { attachInviteCopy } from './invite-card.js';
 import { ApiError } from './api.js';
 import { mountPostscript, STATUS_MAX_LENGTH } from './postscript.js';
@@ -130,6 +131,7 @@ if (invite) {
 }
 
 $$('.code-entry__input').forEach((input) => attachPairCodeInput(input));
+$$('[data-sg-date]').forEach((fieldset) => mountDateInput(fieldset));
 
 const letters = $('#sg-letters');
 const letterTemplates = letters ? $$('.letter', letters).map((letter) => letter.cloneNode(true)) : [];

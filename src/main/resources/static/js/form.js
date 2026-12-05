@@ -78,7 +78,8 @@ export function showFieldErrors(form, error, { focus = true } = {}) {
     addDescribedBy(field, slot.id);
     first ??= field;
   }
-  if (focus) first?.focus();
+  // A group named by its <fieldset> (js/date-input.js) is not focusable itself: focus its first box.
+  if (focus) (first instanceof HTMLFieldSetElement ? $('input', first) : first)?.focus();
   if (!error?.fields && error?.message) leftover.push(error.message);
   return leftover;
 }

@@ -1,0 +1,666 @@
+# Sự kiện (lát 6, SPEC §5.5 BR-EV-1…10) — IntelliJ HTTP Client.
+#
+# Chạy app trước: ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+# Chạy cả file từ trên xuống ("Run All Requests in File"). Mỗi lần chạy đăng ký 3 email ngẫu nhiên mới,
+# nên chạy lại bao nhiêu lần cũng được. Các request phụ thuộc nhau (biến lưu ở request trước), không chạy lẻ.
+# Con số trong sự kiện phụ thuộc hôm nay, nên request 12 tính ngày hôm nay theo giờ Việt Nam (BR-EV-6)
+# trong pre-request script và chỉ kiểm tra số chính xác cho sự kiện bắt đầu từ hôm nay.
+#
+# Một cookie jar nên một trình duyệt: ba người đóng vai lần lượt bằng đăng ký/đăng nhập rồi đăng xuất.
+#   Khoa: đăng ký, ghi lại mã ghép đôi                                   (request 1–3)
+#   Lan:  đăng ký, gửi lời mời cho Khoa                                  (5–7)
+#   Khoa: đồng ý → thành cặp đôi; tạo 4 cách đếm, danh sách, xem, sửa,
+#         các ca lỗi, xóa                                                (9–31)
+#   Lan:  không thấy sự kiện của Khoa (404 như không có, BR-EV-1)        (34–38)
+#   Minh: chưa ghép đôi → 403 NOT_IN_COUPLE                              (41–43)
+#
+# CSRF (SPEC §2): như auth.http. Token đổi sau đăng ký, đăng nhập và đăng xuất, nên các request đó lưu lại
+# token mới vào {{xsrf}}; sau mỗi lần đăng xuất có một GET /index.html để lấy token mới.
+# Gặp 403 CSRF_INVALID: xóa cookie của localhost (.idea/httpRequests/http-client.cookies) rồi chạy lại từ đầu.
+#
+# Các ca cần tua thời gian, dữ liệu lớn hoặc chạy song song do test Java kiểm tra:
+#   bảng mốc tháng/năm, 29/02, cuối tháng             MilestonesTest (BR_EV_3_4_5_specTable…)
+#   đúng ngày mốc còn 0 ngày, mốc sau từ hôm sau       BR_EV_8_milestoneToday_daysUntilZero
+#   hôm nay theo giờ Việt Nam, không theo UTC          BR_EV_6_todayIsHoChiMinhDate_notUtcDate
+#   tối đa 100 sự kiện, kể cả hai lần tạo cùng lúc    BR_EV_8_hundredthEventAccepted_hundredAndFirstRejected,
+#                                                      EventConcurrencyTest
+#   phân trang 20 mục theo mốc gần nhất                BR_EV_10_cursorPaging_twentyThenFive_sortedByMilestoneThenId
+#   PAUSED: đọc được, thêm/sửa/xóa 409                 BR_BR_2_paused_readAllowed_writesRefused
+#   nhắc D-3, D-1 lúc 08:00, một lần, không bù         EventReminderJobTest, EventReminderSchedulingTest
+
+@baseUrl = http://localhost:8080
+@password = matkhau-su-kien-1
+
+### 0. Lấy token CSRF (và xóa biến của lần chạy trước, để không request nào dùng nhầm id cũ)
+GET {{baseUrl}}/index.html
+
+> {%
+    client.global.clearAll();
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.test("có token CSRF", () => client.assert(!!client.global.get("xsrf"), "chưa có token CSRF"));
+%}
+
+### 1. Khoa đăng ký — 201
+POST {{baseUrl}}/api/users
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{$random.uuid}}@mail.com",
+  "password": "{{password}}",
+  "displayName": "Khoa",
+  "rememberMe": false
+}
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.global.set("khoaEmail", response.body.email);
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 2. Mã ghép đôi của Khoa — 200
+GET {{baseUrl}}/api/users/me/pair-code
+
+> {%
+    client.global.set("khoaCode", response.body.pairCode);
+    client.test("200, có mã", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(!!response.body.pairCode, "không có mã");
+    });
+%}
+
+### 3. Khoa đăng xuất — 204
+DELETE {{baseUrl}}/api/sessions/current
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("204 No Content", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### 4. Lấy token CSRF mới
+GET {{baseUrl}}/index.html
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+%}
+
+### 5. Lan đăng ký — 201
+POST {{baseUrl}}/api/users
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{$random.uuid}}@mail.com",
+  "password": "{{password}}",
+  "displayName": "Lan",
+  "rememberMe": false
+}
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.global.set("lanEmail", response.body.email);
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 6. Lan gửi lời mời cho Khoa — 201
+POST {{baseUrl}}/api/pair-requests
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "pairCode": "{{khoaCode}}"
+}
+
+> {%
+    client.global.set("lanToKhoaId", response.body.id);
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 7. Lan đăng xuất — 204
+DELETE {{baseUrl}}/api/sessions/current
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("204 No Content", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### 8. Lấy token CSRF mới
+GET {{baseUrl}}/index.html
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+%}
+
+### 9. Khoa đăng nhập — 201
+POST {{baseUrl}}/api/sessions
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{khoaEmail}}",
+  "password": "{{password}}",
+  "rememberMe": false
+}
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 10. Khoa đồng ý — 200, cặp đôi ACTIVE với Lan
+POST {{baseUrl}}/api/pair-requests/{{lanToKhoaId}}/accept
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("200 ACTIVE", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.status === "ACTIVE", "status " + response.body.status);
+    });
+%}
+
+### 11. Danh sách lúc chưa có sự kiện — 200, trang rỗng
+GET {{baseUrl}}/api/events
+
+> {%
+    client.test("200, items rỗng, hết trang", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.items.length === 0, "items " + JSON.stringify(response.body.items));
+        client.assert(response.body.hasMore === false && response.body.nextCursor === null, "còn trang");
+    });
+%}
+
+### 12. Thêm sự kiện đếm ngày, bắt đầu từ hôm nay — 201, ngày gốc là ngày thứ 1, mốc 100 ngày còn 99 ngày (BR-EV-3)
+< {%
+    // Hôm nay theo Asia/Ho_Chi_Minh (UTC+7, không đổi giờ mùa hè), dạng yyyy-MM-dd.
+    client.global.set("today", new Date(Date.now() + 7 * 3600 * 1000).toISOString().substring(0, 10));
+%}
+POST {{baseUrl}}/api/events
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "name": "  Ngày yêu nhau ",
+  "originDate": "{{today}}",
+  "countType": "DAY"
+}
+
+> {%
+    client.global.set("dayId", response.body.id);
+    client.test("201, tên đã bỏ khoảng trắng, con dấu 1 ngày, mốc 100 còn 99 ngày, có Location", () => {
+        const b = response.body;
+        client.assert(response.status === 201, "status " + response.status);
+        client.assert(String(response.headers.valueOf("Location")).endsWith("/api/events/" + b.id), "Location");
+        client.assert(b.name === "Ngày yêu nhau", "name \"" + b.name + "\"");
+        client.assert(b.originDate === client.global.get("today"), "originDate " + b.originDate);
+        client.assert(b.elapsed.value === 1 && b.elapsed.unit === "DAY", "elapsed " + JSON.stringify(b.elapsed));
+        client.assert(b.nextMilestone.ordinal === 100 && b.nextMilestone.daysUntil === 99,
+            "nextMilestone " + JSON.stringify(b.nextMilestone));
+    });
+%}
+
+### 13. Thêm sự kiện đếm tháng, ngày gốc 31/01 — 201, con dấu theo tháng đã tròn (BR-EV-4, BR-EV-10)
+POST {{baseUrl}}/api/events
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "name": "Ngày cưới",
+  "originDate": "2025-01-31",
+  "countType": "MONTH"
+}
+
+> {%
+    client.global.set("monthId", response.body.id);
+    client.test("201, con dấu tính bằng tháng, mốc tiếp theo là tháng sau đó", () => {
+        const b = response.body;
+        client.assert(response.status === 201, "status " + response.status);
+        client.assert(b.elapsed.unit === "MONTH" && b.elapsed.value >= 22, "elapsed " + JSON.stringify(b.elapsed));
+        client.assert(b.nextMilestone.ordinal === b.elapsed.value + 1, "nextMilestone " + JSON.stringify(b.nextMilestone));
+        client.assert(b.nextMilestone.daysUntil > 0 && b.nextMilestone.daysUntil <= 31, "daysUntil " + b.nextMilestone.daysUntil);
+    });
+%}
+
+### 14. Thêm sự kiện đếm năm, ngày gốc 29/02 — 201 (BR-EV-5)
+POST {{baseUrl}}/api/events
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "name": "Lần đầu gặp",
+  "originDate": "2020-02-29",
+  "countType": "YEAR"
+}
+
+> {%
+    client.test("201, con dấu tính bằng năm", () => {
+        const b = response.body;
+        client.assert(response.status === 201, "status " + response.status);
+        client.assert(b.elapsed.unit === "YEAR" && b.elapsed.value >= 6, "elapsed " + JSON.stringify(b.elapsed));
+        client.assert(b.nextMilestone.ordinal === b.elapsed.value + 1, "nextMilestone " + JSON.stringify(b.nextMilestone));
+    });
+%}
+
+### 15. Thêm sinh nhật — 201, con dấu là số ngày từ sinh nhật gần nhất, mốc là tuổi tròn (BR-EV-10)
+POST {{baseUrl}}/api/events
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "name": "Sinh nhật em",
+  "originDate": "2000-02-14",
+  "countType": "BIRTHDAY"
+}
+
+> {%
+    client.test("201, con dấu tính bằng ngày, mốc tiếp theo là ngày 14/02", () => {
+        const b = response.body;
+        client.assert(response.status === 201, "status " + response.status);
+        client.assert(b.countType === "BIRTHDAY", "countType " + b.countType);
+        client.assert(b.elapsed.unit === "DAY", "elapsed " + JSON.stringify(b.elapsed));
+        client.assert(b.nextMilestone.date.endsWith("-02-14"), "date " + b.nextMilestone.date);
+        client.assert(b.nextMilestone.ordinal >= 27, "ordinal (tuổi) " + b.nextMilestone.ordinal);
+    });
+%}
+
+### 16. Danh sách — 200, 4 sự kiện, mốc gần nhất trước (BR-EV-10)
+GET {{baseUrl}}/api/events
+
+> {%
+    client.test("200, 4 mục, xếp theo nextMilestone.date tăng dần", () => {
+        const items = response.body.items;
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(items.length === 4, "items " + items.length);
+        for (let i = 1; i < items.length; i++) {
+            client.assert(items[i - 1].nextMilestone.date <= items[i].nextMilestone.date,
+                "sai thứ tự: " + items.map(e => e.nextMilestone.date).join(", "));
+        }
+        client.assert(response.body.hasMore === false, "hasMore");
+    });
+%}
+
+### 17. Xem một sự kiện — 200
+GET {{baseUrl}}/api/events/{{dayId}}
+
+> {%
+    client.test("200, đúng sự kiện", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.name === "Ngày yêu nhau", "name " + response.body.name);
+    });
+%}
+
+### 18. Đổi tên và đổi ngày gốc lùi 1 ngày — 200, chỉ đổi trường có gửi; ngày thứ 2, còn 98 ngày (BR-EV-2)
+< {%
+    client.global.set("yesterday", new Date(Date.now() + 7 * 3600 * 1000 - 24 * 3600 * 1000).toISOString().substring(0, 10));
+%}
+PATCH {{baseUrl}}/api/events/{{dayId}}
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "name": "Ngày mình yêu nhau",
+  "originDate": "{{yesterday}}"
+}
+
+> {%
+    client.test("200, tên và ngày mới, cách đếm giữ nguyên", () => {
+        const b = response.body;
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(b.name === "Ngày mình yêu nhau", "name " + b.name);
+        client.assert(b.countType === "DAY", "countType " + b.countType);
+        client.assert(b.elapsed.value === 2 && b.nextMilestone.daysUntil === 98,
+            "elapsed " + JSON.stringify(b.elapsed) + ", next " + JSON.stringify(b.nextMilestone));
+    });
+%}
+
+### 19. Lỗi: tên chỉ có khoảng trắng — 400 VALIDATION_ERROR, fields.name (BR-EV-2)
+POST {{baseUrl}}/api/events
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "name": "   ",
+  "originDate": "2024-05-01",
+  "countType": "DAY"
+}
+
+> {%
+    client.test("400 VALIDATION_ERROR, fields.name", () => {
+        client.assert(response.status === 400, "status " + response.status);
+        client.assert(response.body.code === "VALIDATION_ERROR", "code " + response.body.code);
+        client.assert(response.body.fields && response.body.fields.name === "Không được để trống.",
+            "fields " + JSON.stringify(response.body.fields));
+    });
+%}
+
+### 20. Lỗi: thiếu cách đếm — 400 VALIDATION_ERROR, fields.countType
+POST {{baseUrl}}/api/events
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "name": "Tên",
+  "originDate": "2024-05-01"
+}
+
+> {%
+    client.test("400 VALIDATION_ERROR, fields.countType", () => {
+        client.assert(response.status === 400, "status " + response.status);
+        client.assert(response.body.code === "VALIDATION_ERROR", "code " + response.body.code);
+        client.assert(response.body.fields && response.body.fields.countType === "Chọn cách đếm: theo ngày, tháng, năm hoặc sinh nhật.",
+            "fields " + JSON.stringify(response.body.fields));
+    });
+%}
+
+### 21. Lỗi: cách đếm không có trong danh sách — 400 VALIDATION_ERROR, fields.countType
+POST {{baseUrl}}/api/events
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "name": "Tên",
+  "originDate": "2024-05-01",
+  "countType": "WEEK"
+}
+
+> {%
+    client.test("400 VALIDATION_ERROR, fields.countType", () => {
+        client.assert(response.status === 400, "status " + response.status);
+        client.assert(response.body.code === "VALIDATION_ERROR", "code " + response.body.code);
+        client.assert(response.body.fields && response.body.fields.countType === "Giá trị này không được nhận. Chọn một trong: DAY, MONTH, YEAR, BIRTHDAY.",
+            "fields " + JSON.stringify(response.body.fields));
+    });
+%}
+
+### 22. Lỗi: thiếu ngày gốc — 400 VALIDATION_ERROR, fields.originDate
+POST {{baseUrl}}/api/events
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "name": "Tên",
+  "countType": "DAY"
+}
+
+> {%
+    client.test("400 VALIDATION_ERROR, fields.originDate", () => {
+        client.assert(response.status === 400, "status " + response.status);
+        client.assert(response.body.code === "VALIDATION_ERROR", "code " + response.body.code);
+        client.assert(response.body.fields && response.body.fields.originDate === "Chọn ngày gốc của sự kiện.",
+            "fields " + JSON.stringify(response.body.fields));
+    });
+%}
+
+### 23. Lỗi: ngày không có thật (30/02) — 400 VALIDATION_ERROR, fields.originDate
+POST {{baseUrl}}/api/events
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "name": "Tên",
+  "originDate": "2026-02-30",
+  "countType": "DAY"
+}
+
+> {%
+    client.test("400 VALIDATION_ERROR, fields.originDate", () => {
+        client.assert(response.status === 400, "status " + response.status);
+        client.assert(response.body.code === "VALIDATION_ERROR", "code " + response.body.code);
+        client.assert(response.body.fields && response.body.fields.originDate === "Ngày phải có dạng năm-tháng-ngày (yyyy-MM-dd) và là ngày có thật, ví dụ 2026-02-14.",
+            "fields " + JSON.stringify(response.body.fields));
+    });
+%}
+
+### 24. Lỗi: ngày gốc chưa tới — 400 VALIDATION_ERROR, fields.originDate (BR-EV-8)
+POST {{baseUrl}}/api/events
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "name": "Tên",
+  "originDate": "2999-12-31",
+  "countType": "DAY"
+}
+
+> {%
+    client.test("400 VALIDATION_ERROR, fields.originDate", () => {
+        client.assert(response.status === 400, "status " + response.status);
+        client.assert(response.body.code === "VALIDATION_ERROR", "code " + response.body.code);
+        client.assert(response.body.fields && response.body.fields.originDate === "Ngày này chưa tới. Sự kiện đếm từ một ngày đã qua, chọn hôm nay hoặc một ngày trước đó.",
+            "fields " + JSON.stringify(response.body.fields));
+    });
+%}
+
+### 25. Lỗi: ngày gốc trước 01/01/1900 — 400 VALIDATION_ERROR, fields.originDate (BR-EV-8)
+POST {{baseUrl}}/api/events
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "name": "Tên",
+  "originDate": "1899-12-31",
+  "countType": "YEAR"
+}
+
+> {%
+    client.test("400 VALIDATION_ERROR, fields.originDate", () => {
+        client.assert(response.status === 400, "status " + response.status);
+        client.assert(response.body.code === "VALIDATION_ERROR", "code " + response.body.code);
+        client.assert(response.body.fields && response.body.fields.originDate === "Chọn ngày từ 01/01/1900 trở đi.",
+            "fields " + JSON.stringify(response.body.fields));
+    });
+%}
+
+### 26. Lỗi: sửa ngày gốc thành ngày chưa tới — 400 VALIDATION_ERROR, fields.originDate (BR-EV-8)
+PATCH {{baseUrl}}/api/events/{{monthId}}
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "originDate": "2999-12-31"
+}
+
+> {%
+    client.test("400 VALIDATION_ERROR, fields.originDate", () => {
+        client.assert(response.status === 400, "status " + response.status);
+        client.assert(response.body.code === "VALIDATION_ERROR", "code " + response.body.code);
+        client.assert(response.body.fields && response.body.fields.originDate === "Ngày này chưa tới. Sự kiện đếm từ một ngày đã qua, chọn hôm nay hoặc một ngày trước đó.",
+            "fields " + JSON.stringify(response.body.fields));
+    });
+%}
+
+### 27. Lỗi: con trỏ hỏng — 400 VALIDATION_ERROR, fields.cursor
+GET {{baseUrl}}/api/events?cursor=khong-phai-con-tro
+
+> {%
+    client.test("400 VALIDATION_ERROR, fields.cursor", () => {
+        client.assert(response.status === 400, "status " + response.status);
+        client.assert(response.body.code === "VALIDATION_ERROR", "code " + response.body.code);
+        client.assert(response.body.fields && !!response.body.fields.cursor, "fields " + JSON.stringify(response.body.fields));
+    });
+%}
+
+### 28. Các request lỗi không tạo thêm sự kiện — vẫn 4 mục
+GET {{baseUrl}}/api/events
+
+> {%
+    client.test("200, 4 mục", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.items.length === 4, "items " + response.body.items.length);
+    });
+%}
+
+### 29. Xóa sự kiện đếm tháng — 204, không cần xác nhận ở API (giao diện hỏi lại)
+DELETE {{baseUrl}}/api/events/{{monthId}}
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("204 No Content", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### 30. Sự kiện đã xóa — 404 NOT_FOUND
+GET {{baseUrl}}/api/events/{{monthId}}
+
+> {%
+    client.test("404 NOT_FOUND", () => {
+        client.assert(response.status === 404, "status " + response.status);
+        client.assert(response.body.code === "NOT_FOUND", "code " + response.body.code);
+    });
+%}
+
+### 31. Danh sách sau khi xóa — 200, còn 3 mục
+GET {{baseUrl}}/api/events
+
+> {%
+    client.test("200, 3 mục", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.items.length === 3, "items " + response.body.items.length);
+    });
+%}
+
+### 32. Khoa đăng xuất — 204
+DELETE {{baseUrl}}/api/sessions/current
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("204 No Content", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### 33. Lấy token CSRF mới
+GET {{baseUrl}}/index.html
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+%}
+
+### 34. Lan đăng nhập — 201
+POST {{baseUrl}}/api/sessions
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{lanEmail}}",
+  "password": "{{password}}",
+  "rememberMe": false
+}
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 35. Lan xem danh sách — 200, rỗng: sự kiện của Khoa chỉ Khoa thấy (BR-EV-1)
+GET {{baseUrl}}/api/events
+
+> {%
+    client.test("200, items rỗng", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.items.length === 0, "items " + JSON.stringify(response.body.items));
+    });
+%}
+
+### 36. Lan xem sự kiện của Khoa — 404 NOT_FOUND, như sự kiện không có (BR-EV-1)
+GET {{baseUrl}}/api/events/{{dayId}}
+
+> {%
+    client.test("404 NOT_FOUND", () => {
+        client.assert(response.status === 404, "status " + response.status);
+        client.assert(response.body.code === "NOT_FOUND", "code " + response.body.code);
+    });
+%}
+
+### 37. Lan sửa sự kiện của Khoa — 404 NOT_FOUND (BR-EV-1)
+PATCH {{baseUrl}}/api/events/{{dayId}}
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "name": "Đổi tên"
+}
+
+> {%
+    client.test("404 NOT_FOUND", () => {
+        client.assert(response.status === 404, "status " + response.status);
+        client.assert(response.body.code === "NOT_FOUND", "code " + response.body.code);
+    });
+%}
+
+### 38. Lan xóa sự kiện của Khoa — 404 NOT_FOUND (BR-EV-1)
+DELETE {{baseUrl}}/api/events/{{dayId}}
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("404 NOT_FOUND", () => {
+        client.assert(response.status === 404, "status " + response.status);
+        client.assert(response.body.code === "NOT_FOUND", "code " + response.body.code);
+    });
+%}
+
+### 39. Lan đăng xuất — 204
+DELETE {{baseUrl}}/api/sessions/current
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("204 No Content", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### 40. Lấy token CSRF mới
+GET {{baseUrl}}/index.html
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+%}
+
+### 41. Minh đăng ký — 201
+POST {{baseUrl}}/api/users
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{$random.uuid}}@mail.com",
+  "password": "{{password}}",
+  "displayName": "Minh",
+  "rememberMe": false
+}
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 42. Lỗi: chưa ghép đôi xem sự kiện — 403 NOT_IN_COUPLE
+GET {{baseUrl}}/api/events
+
+> {%
+    client.test("403 NOT_IN_COUPLE", () => {
+        client.assert(response.status === 403, "status " + response.status);
+        client.assert(response.body.code === "NOT_IN_COUPLE", "code " + response.body.code);
+    });
+%}
+
+### 43. Lỗi: chưa ghép đôi thêm sự kiện — 403 NOT_IN_COUPLE
+POST {{baseUrl}}/api/events
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "name": "Không ai thấy",
+  "originDate": "2024-05-01",
+  "countType": "DAY"
+}
+
+> {%
+    client.test("403 NOT_IN_COUPLE", () => {
+        client.assert(response.status === 403, "status " + response.status);
+        client.assert(response.body.code === "NOT_IN_COUPLE", "code " + response.body.code);
+    });
+%}
