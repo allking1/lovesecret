@@ -68,8 +68,10 @@
   /* ---------- Màu: nền ---------- */
   --color-desk: #F4E2E5;         /* nền bàn, ngoài tờ thư */
   --color-paper: #FBEFF0;        /* tờ thư */
-  --color-paper-line: #F7E5E8;   /* dòng kẻ trên tờ thư (trang trí) */
+  --color-paper-line: #F7E5E8;   /* dòng kẻ trên trang vở, ô viết, modal (trang trí) */
   --color-surface: #FFFAFA;      /* ô nhập, thẻ nổi trên giấy */
+  --color-letter: #FDF0EA;       /* giấy viết thư màu mơ hồng: trang nhật ký đọc trong modal */
+  --color-letter-line: #F0D2D4;  /* dòng kẻ trên giấy viết thư (trang trí) */
   --color-envelope: #F6E1E4;     /* phong thư, banner, nhãn */
   --color-envelope-flap: #F9E9EC;
   --color-backdrop: rgb(74 48 54 / 0.45); /* nền mờ sau hộp thoại */
@@ -137,6 +139,10 @@
   --space-7: 2rem;    /* 32 */
   --space-8: 3rem;    /* 48 */
   --space-9: 4rem;    /* 64 */
+
+  /* Lá thư (.letter-paper): mỗi dòng chữ trang nhật ký là một dòng kẻ. */
+  --ruled-pitch: 2rem;       /* 32px — khoảng cách dòng kẻ = line-height của chữ trang */
+  --ruled-offset: -7px;      /* dòng kẻ ngay dưới chân chữ Lora: 2px dưới chân chữ thân trang (đo ở styleguide) */
 
   --measure: 64ch;           /* độ dài dòng tối đa của đoạn văn */
   --sheet-width: 55rem;      /* 880px — bề rộng tờ thư */

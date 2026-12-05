@@ -20,20 +20,16 @@
       <div class="banner__body"><span class="banner__title">Cặp đôi đang tạm ngưng.</span></div>
     </div>
 
-    <!-- Ô viết trang mới (BR-DI-1, BR-DI-2), Lưu nháp cất vào "Đang viết" (BR-DI-8). Khi PAUSED: fieldset bị khóa. -->
+    <!-- Ô viết trang mới (BR-DI-1, BR-DI-2): một lá thư, bấm vào thì mở modal viết (js/diary-writer.js),
+         có Lưu nháp cất vào "Đang viết" (BR-DI-8). Khi PAUSED: fieldset bị khóa. -->
     <fieldset class="lockable" id="composer-lock">
-      <form class="composer" id="composer" novalidate>
-        <div class="field">
-          <label class="visually-hidden" for="composer-content">Viết trang mới</label>
-          <textarea class="textarea textarea--lined" id="composer-content" name="content" rows="4" data-max="5000" data-counter-from="500" placeholder="Viết vài dòng…" aria-describedby="composer-hint"></textarea>
-          <div class="field__footer"><span class="field__error"></span><span class="field__hint" id="composer-hint">Bạn có 5 phút để sửa sau khi ghi.</span><span class="counter"></span></div>
-        </div>
-        <div class="composer__actions">
-          <p class="locked-note" id="composer-locked-note" hidden><svg class="icon icon--sm" aria-hidden="true"><use href="/img/icons.svg#i-lock"></use></svg>Hai bạn chỉ đọc và lưu được.</p>
-          <button type="button" class="btn btn--secondary" id="composer-draft" disabled><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-check"></use></svg>Lưu nháp</button>
-          <button type="submit" class="btn btn--primary" id="composer-submit" disabled><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-quill"></use></svg>Viết</button>
-        </div>
-      </form>
+      <button type="button" class="composer letter-paper" id="composer" aria-haspopup="dialog" aria-describedby="composer-hint" disabled>
+        <span class="visually-hidden">Viết trang mới: </span><span class="composer__text" id="composer-text">Viết vài dòng…</span>
+      </button>
+      <div class="composer__footer">
+        <p class="locked-note" id="composer-locked-note" hidden><svg class="icon icon--sm" aria-hidden="true"><use href="/img/icons.svg#i-lock"></use></svg>Hai bạn chỉ đọc và lưu được.</p>
+        <span class="field__hint" id="composer-hint">Bạn có 5 phút để sửa sau khi ghi.</span>
+      </div>
     </fieldset>
 
     <!-- Đang viết (BR-DI-8): trang người viết đã bấm "Viết lại", chỉ người viết thấy. diary.js chỉ hiện khi có trang. -->

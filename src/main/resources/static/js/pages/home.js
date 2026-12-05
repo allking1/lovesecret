@@ -5,7 +5,8 @@
 // - paired: the couple seal (both names, "Ngày thứ N"), with its one-time animation right after
 //   the pairing page formed the couple, and each person's Status as a thought cloud above their
 //   name (SPEC §5.4, js/postscript.js), then a "Nhật ký" summary with the three newest pages
-//   (§5.3, compact js/diary-entry.js cards) and "Xem tất cả", then a "Sự kiện" summary with the
+//   (§5.3, compact js/diary-entry.js cards that open in full, with Lưu for the partner's) and
+//   "Xem tất cả", then a "Sự kiện" summary with the
 //   caller's two nearest milestones (§5.2, js/event-card.js), then a "Bí mật" summary: the caller's
 //   star wallet as a small stamp, how many stars are left to give today and the latest gift received,
 //   which opens as a letter (§5.5, js/star-gift.js). The page refreshes itself every 30 s
@@ -47,7 +48,8 @@ const events = { loaded: false, refreshing: false, skeleton: $('#event-summary-b
 const stars = { loaded: false, refreshing: false, me: '', skeleton: $('#star-summary-body')?.firstElementChild };
 
 /** The diary summary: cards on screen by entry id, and whether the first load went through. */
-const diary = { cards: new Map(), loaded: false, refreshing: false, skeleton: $('#diary-summary-body')?.firstElementChild };
+// `version` moves on around each save, so a refresh that read the list before it is thrown away.
+const diary = { cards: new Map(), loaded: false, refreshing: false, version: 0, skeleton: $('#diary-summary-body')?.firstElementChild };
 
 /** The paired home page: the seal's parts, both clouds and what the server said last. */
 const paired = {
@@ -369,8 +371,11 @@ async function loadDiary() {
 async function refreshDiary() {
   if (diary.refreshing) return;
   diary.refreshing = true;
+  const startedAt = diary.version;
   try {
-    showDiary(await api('GET', '/api/diary-entries'), performance.now(), { arriving: true });
+    const page = await api('GET', '/api/diary-entries');
+    if (diary.version !== startedAt) return;
+    showDiary(page, performance.now(), { arriving: true });
   } catch (error) {
     // A failed background refresh keeps what is on screen; the next one tries again.
     if (redirectIfSignedOut(error) || reloadIfUnpaired(error)) return;
@@ -403,7 +408,16 @@ function showDiary(page, receivedAt, { arriving = false } = {}) {
     if (card) {
       card.lock(locked);
       card.update(entry, undefined, receivedAt);
-    } else card = mountEntry(entry, { compact: true, locked, receivedAt, arriving: arriving && !entry.mine });
+    } else {
+      card = mountEntry(entry, {
+        compact: true,
+        locked,
+        receivedAt,
+        arriving: arriving && !entry.mine,
+        onToggleSave: toggleDiarySave,
+        onError: showDiaryActionError,
+      });
+    }
     cards.set(entry.id, card);
     return card.node.parentElement ?? el('li', {}, card.node);
   });
@@ -418,6 +432,25 @@ function showDiary(page, receivedAt, { arriving = false } = {}) {
     if (list.children[index] !== item) list.insertBefore(item, list.children[index] ?? null);
   });
   while (list.children.length > items.length) list.lastElementChild.remove();
+}
+
+/** Lưu / bỏ lưu the partner's page from the reader (BR-DI-4, BR-SV-2): resolves with savedItemId. */
+async function toggleDiarySave(entry, save) {
+  diary.version++;
+  try {
+    if (save) return (await api('POST', '/api/saved-items', { sourceType: 'DIARY_ENTRY', sourceId: entry.id })).id;
+    await api('DELETE', `/api/saved-items/${entry.savedItemId}`);
+    return null;
+  } finally {
+    diary.version++;
+  }
+}
+
+/** Saving a page failed: say what the server said; a page gone or already saved shows the truth. */
+function showDiaryActionError(error) {
+  if (redirectIfSignedOut(error) || reloadIfUnpaired(error)) return;
+  toast(error?.message || UNEXPECTED_ERROR, { type: 'error' });
+  if (error instanceof ApiError && (error.status === 404 || error.status === 409)) refreshDiary();
 }
 
 function showDiaryError(error) {

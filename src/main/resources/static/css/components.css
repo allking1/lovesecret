@@ -172,14 +172,7 @@ a:hover {
   margin: var(--space-8) auto var(--space-9);
   padding: var(--space-9) var(--space-9) var(--space-9);
   border-radius: var(--radius-paper);
-  background-color: var(--color-paper);
-  background-image: repeating-linear-gradient(
-    180deg,
-    transparent 0,
-    transparent 33px,
-    var(--color-paper-line) 33px,
-    var(--color-paper-line) 34px
-  );
+  background-color: var(--color-paper); /* giấy trơn: dòng kẻ chỉ có trên trang vở, lá thư, ô viết */
   box-shadow: var(--shadow-sheet);
 }
 
@@ -941,22 +934,95 @@ fieldset.field > legend {
   list-style: none;
 }
 
-.timeline > li + li {
-  padding-top: var(--space-7);
-  border-top: var(--border-thin) solid var(--color-border);
-}
-
 .timeline--compact { gap: var(--space-5); }
-.timeline--compact > li + li { padding-top: var(--space-5); }
 
-/* Ô viết trang mới: ô kẻ dòng + bộ đếm, nút "Viết" ở góc phải dưới. */
-.composer {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+/* Lá thư (giấy viết thư): giấy mơ hồng, dòng kẻ chỉ trong vùng chữ, nhịp --ruled-pitch và nâng lên
+   --ruled-offset cho sát chân chữ; ren vỏ sò trên và dưới. Mọi khối bên trong cao đúng bội số của
+   --ruled-pitch (line-height: var(--ruled-pitch)) nên chữ nào cũng ngồi trên một dòng kẻ. Viền 1.5px
+   trong suốt để trang còn sửa được (đứt nét) không làm chữ xê dịch.
+   Dùng cho trang nhật ký (.entry), ô viết trang mới (.composer), lá thư trong modal đọc và viết. */
+.letter-paper {
+  --letter-lace: 14px;
+  position: relative;
+  padding: calc(var(--letter-lace) + var(--space-3)) var(--space-6);
+  border: 1.5px solid transparent;
+  border-radius: var(--radius-paper);
+  /* Dòng kẻ cắt theo vùng chữ; giấy là lớp riêng phủ cả tờ (màu nền bị cắt theo lớp cuối cùng). */
+  background-image:
+    linear-gradient(180deg, transparent calc(var(--ruled-pitch) - 1px), var(--color-letter-line) calc(var(--ruled-pitch) - 1px)),
+    linear-gradient(var(--color-letter), var(--color-letter));
+  background-size: 100% var(--ruled-pitch), auto;
+  background-repeat: repeat, no-repeat;
+  background-origin: content-box, border-box;
+  background-clip: content-box, border-box;
+  background-position: 0 var(--ruled-offset), 0 0;
+  box-shadow: var(--shadow-sheet);
+  line-height: var(--ruled-pitch);
 }
 
-.composer__actions,
+/* Ren: một dải hồng có lỗ nhỏ, mép dưới là hàng vỏ sò; dải dưới lật ngược lại. */
+.letter-paper::before,
+.letter-paper::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: var(--letter-lace);
+  background:
+    radial-gradient(circle, var(--color-letter) 1.3px, transparent 1.8px) 0 0 / 12px 5px repeat-x,
+    radial-gradient(circle at 50% 0, var(--color-petal-light) 5px, transparent 5.5px) 0 5px / 12px 9px repeat-x,
+    linear-gradient(var(--color-petal-light), var(--color-petal-light)) 0 0 / 100% 5px no-repeat;
+  pointer-events: none;
+}
+.letter-paper::before {
+  top: 0;
+  border-radius: var(--radius-paper) var(--radius-paper) 0 0;
+}
+.letter-paper::after {
+  bottom: 0;
+  border-radius: var(--radius-paper) var(--radius-paper) 0 0;
+  transform: scaleY(-1);
+}
+
+@media (max-width: 640px) {
+  .letter-paper { padding-inline: var(--space-4); }
+}
+
+/* Ô viết trang mới: một lá thư (nút); bấm vào thì mở modal viết (js/diary-writer.js). Có chữ đang
+   viết dở (--draft) thì hiện ba dòng đầu của chữ đó, không thì chữ gợi ý. */
+.composer {
+  display: block;
+  width: 100%;
+  color: var(--color-text-muted);
+  font: inherit;
+  line-height: var(--ruled-pitch);
+  text-align: left;
+  cursor: text;
+}
+.composer:hover:not(:disabled) { box-shadow: var(--shadow-sheet), var(--shadow-float); }
+.composer:disabled { cursor: not-allowed; }
+
+.composer__text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  min-height: calc(3 * var(--ruled-pitch));
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.composer--draft { color: var(--color-text); }
+
+.composer__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-3);
+}
+
 .entry__actions {
   display: flex;
   flex-wrap: wrap;
@@ -964,40 +1030,61 @@ fieldset.field > legend {
   gap: var(--space-2);
 }
 
-.composer__actions { justify-content: flex-end; }
-
-/* Trang nhật ký (và bản đã lưu) trên dòng thời gian. Viền trong suốt có sẵn để khi khung
-   đứt nét của trang EDITABLE khô đi, chữ không xê dịch. */
+/* Trang nhật ký (và bản đã lưu) trên dòng thời gian: một .letter-paper, giống lá thư trong modal đọc
+   nhưng không có hoa lá. Hàng ngày, thân, chân trang nối nhau không khoảng cách để giữ nhịp dòng
+   kẻ. --readable: bấm vào trang thì mở modal đọc. */
 .entry {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: 0 var(--space-3); /* bằng đệm của ô nhập: chữ trang thẳng hàng với chữ trong ô viết */
-  border: 1.5px dashed transparent;
-  border-radius: var(--radius-button);
 }
 
-/* Trang còn EDITABLE (trong 5 phút) hoặc DRAFT (đang viết lại, không tính giờ): khung đứt nét,
-   chỉ người viết thấy. */
+.entry--readable { cursor: pointer; }
+.entry--readable:hover { box-shadow: var(--shadow-sheet), var(--shadow-float); }
+
+/* Trang còn EDITABLE (trong 5 phút) hoặc DRAFT (đang viết lại, không tính giờ): viền đứt nét,
+   chỉ người viết thấy. Trang thường có viền trong suốt cùng độ dày nên chữ không xê dịch khi khô. */
 .entry--editable,
 .entry--draft {
-  padding: var(--space-5) var(--space-3);
+  border-style: dashed;
   border-color: var(--color-petal-edge);
-  background: var(--color-surface);
 }
 
 /* Bản đã lưu của Bí mật có tiêu đề (lát 8). */
-.entry__title {
+.entry__title,
+.diary-reader__title {
   font-weight: var(--weight-semibold);
-  line-height: var(--leading-normal);
+  line-height: var(--ruled-pitch);
 }
 
-/* Sửa ngay tại chỗ: ô kẻ dòng thay cho nội dung, nút ở dưới. */
-.entry__edit {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+/* "Đọc tiếp": chỉ có khi thân trang bị cắt; cao đúng một dòng kẻ, vùng bấm nới ra bằng ::before. */
+.entry__more {
+  position: relative;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--ruled-pitch);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  line-height: var(--ruled-pitch);
+  cursor: pointer;
 }
+.entry__more::before {
+  content: '';
+  position: absolute;
+  inset: -6px -8px;
+}
+.entry__more:hover { text-decoration: underline; }
+.entry__more[hidden] { display: none; }
+
+/* Nút trên trang: mỗi hàng nút cao đúng hai dòng kẻ (44px + 2 × 10px = 64px), các hàng sát nhau,
+   nên chữ ký sau hàng nút vẫn ngồi trên dòng kẻ dù nút xuống hàng trên điện thoại. */
+.entry .entry__actions { gap: 0 var(--space-2); }
+.entry .entry__actions .btn { margin-block: calc((2 * var(--ruled-pitch) - var(--tap)) / 2); }
 
 /* Lưu / Đã lưu (aria-pressed). Đã lưu: nền phong thư, dấu trang tô kín. */
 .entry__save[aria-pressed="true"] {
@@ -1006,14 +1093,10 @@ fieldset.field > legend {
 }
 
 /* Trang chủ: trang gọn, cắt còn 3 dòng, không có nút. */
-.entry--compact { gap: var(--space-2); }
 .entry--compact .entry__signature { font-size: var(--text-xl); }
 .entry--compact .entry__body {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   line-clamp: 3;
-  overflow: hidden;
 }
 
 /* ---- Chuyển động của trang nhật ký (chỉ đáp lại thao tác hoặc dữ liệu mới) ---- */
@@ -1046,16 +1129,8 @@ fieldset.field > legend {
 .entry__save--marking .icon { animation: bookmark-drop var(--duration-base) var(--ease) both; }
 
 @keyframes entry-dry {
-  from {
-    padding-block: var(--space-5);
-    border-color: var(--color-petal-edge);
-    background-color: var(--color-surface);
-  }
-  to {
-    padding-block: 0;
-    border-color: transparent;
-    background-color: transparent;
-  }
+  from { border-color: var(--color-petal-edge); }
+  to { border-color: transparent; }
 }
 @keyframes ink-flow {
   from { -webkit-mask-position: 0 100%; mask-position: 0 100%; }
@@ -1066,11 +1141,20 @@ fieldset.field > legend {
   70% { transform: translateY(1px) scaleY(1.08); }
 }
 
+/* Hàng ngày viết: mỗi hàng cao đúng một dòng kẻ; nhãn và đồng hồ cao 24px, cách trên dưới 4px. */
 .entry__header {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-3);
+  align-items: center;
+  gap: 0 var(--space-3);
+  min-height: var(--ruled-pitch);
+}
+
+.entry__header .badge,
+.entry__header .countdown {
+  height: 24px;
+  margin-block: calc((var(--ruled-pitch) - 24px) / 2);
+  line-height: 22px;
 }
 
 /* Ngày viết tay, cùng cỡ với chữ trang nhật ký. */
@@ -1078,7 +1162,7 @@ fieldset.field > legend {
   font-family: var(--font-script);
   font-weight: var(--weight-semibold);
   font-size: var(--text-base);
-  line-height: 1.3;
+  line-height: var(--ruled-pitch);
   color: var(--color-ink);
 }
 
@@ -1103,17 +1187,27 @@ fieldset.field > legend {
   animation: rise-in var(--duration-base) var(--ease) both;
 }
 
+/* Thân trang: cắt còn 4 dòng (trang chủ 3); đọc trọn trong modal (js/diary-reader.js). */
 .entry__body {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  overflow: hidden;
   max-width: var(--measure);
+  line-height: var(--ruled-pitch);
   text-wrap: pretty;
   white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
+/* Chân trang: nút bên trái, chữ ký bên phải trên dòng kẻ cuối. Không khoảng cách giữa các hàng
+   để chiều cao luôn là bội số của dòng kẻ. */
 .entry__footer {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
+  align-items: flex-end;
+  gap: 0 var(--space-2);
 }
 
 .entry__signature {
@@ -1121,7 +1215,7 @@ fieldset.field > legend {
   font-family: var(--font-script);
   font-weight: var(--weight-semibold);
   font-size: 1.625rem;
-  line-height: 1.2;
+  line-height: var(--ruled-pitch);
 }
 
 /* Nhãn trạng thái. */
@@ -2279,6 +2373,13 @@ button.postscript__cloud:hover .postscript__prompt { color: var(--color-ink); }
 
 /* Toast: <div class="toast-region" aria-live="polite"> chứa các .toast. */
 .toast-region {
+  /* Một popover (top layer, js/toast.js): bỏ khung mặc định của popover. */
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
   position: fixed;
   z-index: 50;
   left: 50%;
@@ -2416,6 +2517,204 @@ button.postscript__cloud:hover .postscript__prompt { color: var(--color-ink); }
   padding: var(--space-5) var(--space-6) var(--space-7);
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* Modal đọc một trang nhật ký (js/diary-reader.js): mặt bàn hồng chấm bi, trên đó là một lá thư.
+   Chữ lấp đủ --diary-lines dòng ở mọi trang (trừ trang cuối), chữ ký nằm ở góc dưới, nên lá thư
+   như nhau ở mọi trang và modal không đổi cỡ khi lật. */
+.modal--diary {
+  width: min(calc(100% - 2 * var(--space-4)), 42rem);
+  background-color: var(--color-envelope);
+  background-image: radial-gradient(circle, var(--color-surface) 1.2px, transparent 1.7px);
+  background-size: 18px 18px;
+}
+
+.diary-reader {
+  --diary-lines: 12;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+/* Lá thư trong modal đọc và viết: một .letter-paper rộng hơn, có nhành lá leo mép phải, chùm hoa
+   hồng góc dưới phải và (trang cuối) chữ ký góc dưới trái. */
+.diary-reader__page {
+  --letter-corner: var(--space-6); /* chùm hồng cách mép phải = chữ ký cách mép trái */
+  --letter-roses: 12rem;           /* bề rộng chùm hồng */
+  align-self: stretch;
+  padding:
+    calc(var(--letter-lace) + var(--space-5)) 4.5rem
+    calc(var(--letter-lace) + 6rem) var(--space-7);
+  touch-action: pan-y; /* vuốt ngang để lật trang, cuộn dọc vẫn như thường */
+}
+
+.diary-reader__vine {
+  position: absolute;
+  top: calc(var(--letter-lace) + var(--space-3));
+  right: var(--space-2);
+  width: 3.5rem;
+  height: calc(100% - 2 * var(--letter-lace) - 8rem);
+  object-fit: contain;
+  object-position: 50% 0;
+  pointer-events: none;
+}
+
+.diary-reader__roses {
+  position: absolute;
+  right: var(--letter-corner);
+  bottom: calc(var(--letter-lace) - var(--space-1));
+  width: var(--letter-roses);
+  height: auto;
+  pointer-events: none;
+}
+
+@media (max-width: 640px) {
+  .letter-paper.diary-reader__page {
+    --letter-corner: var(--space-4);
+    --letter-roses: 8rem;
+    padding:
+      calc(var(--letter-lace) + var(--space-4)) var(--space-4)
+      calc(var(--letter-lace) + 4.5rem) var(--space-4);
+  }
+  .diary-reader__vine { display: none; }
+  .diary-reader__signature { font-size: var(--text-2xl); }
+}
+
+.diary-reader__text {
+  height: calc(var(--diary-lines) * var(--ruled-pitch));
+  overflow: hidden;
+}
+
+.diary-reader__body {
+  line-height: var(--ruled-pitch);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* Chữ ký (trang cuối): góc dưới trái, đối xứng với chùm hoa hồng góc dưới phải: cùng khoảng cách
+   --letter-corner tới mép giấy, tâm chữ ngang tâm hai bông hồng (khoảng 1/3 chiều cao hình tính từ
+   dưới lên; hình letter-roses.svg tỉ lệ 170 : 96). */
+.diary-reader__signature {
+  position: absolute;
+  left: var(--letter-corner);
+  bottom: calc(var(--letter-lace) - var(--space-1) + var(--letter-roses) * 96 / 170 * 0.32);
+  max-width: calc(100% - var(--letter-roses) - 3 * var(--letter-corner));
+  transform: translateY(50%);
+  font-family: var(--font-script);
+  font-weight: var(--weight-bold);
+  font-size: var(--text-3xl);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+/* Bản sao để đo chữ khi chia trang: cùng bề rộng với thân trang, không chiếm chỗ, không hiện. */
+.diary-reader__measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+.diary-reader__measure > .diary-reader__text { height: auto; overflow: visible; }
+
+.diary-reader__bar {
+  align-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.diary-reader__pager {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+.diary-reader__pager[hidden] { display: none; }
+
+.diary-reader__count {
+  min-width: 4.5ch;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Modal viết (js/diary-writer.js): ô chữ cao theo chữ nằm trong một khung đúng một trang; khung
+   cuộn theo từng trang tới trang có con trỏ, nên chữ luôn ngồi trên dòng kẻ của lá thư. */
+.diary-writer__field {
+  align-self: stretch;
+  gap: var(--space-2);
+}
+
+.diary-writer__viewport {
+  height: calc(var(--diary-lines) * var(--ruled-pitch));
+  overflow: hidden;
+}
+
+.diary-writer__spacer { height: calc(var(--diary-lines) * var(--ruled-pitch)); }
+
+.diary-writer__input {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  line-height: var(--ruled-pitch);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  overflow: hidden;
+  resize: none;
+  outline: none; /* viền focus vẽ quanh cả lá thư, bên dưới */
+}
+.diary-writer__input::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+
+.diary-writer__page:has(.diary-writer__input:focus-visible) {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 3px;
+}
+.diary-writer__page:has(.diary-writer__input[aria-invalid="true"]) {
+  outline: var(--border-error) solid var(--color-danger);
+  outline-offset: 3px;
+}
+
+/* Bản sao ẩn để biết con trỏ đang ở dòng thứ mấy (cùng cách xuống dòng với ô chữ). */
+.diary-writer__mirror {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  line-height: var(--ruled-pitch);
+}
+
+.diary-writer .diary-reader__pager { margin-left: 0; }
+
+.diary-writer__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+/* Lật trang: trang mới trượt vào từ phía được lật tới. */
+.diary-reader__page--next { animation: page-turn-next var(--duration-base) var(--ease); }
+.diary-reader__page--prev { animation: page-turn-prev var(--duration-base) var(--ease); }
+
+@keyframes page-turn-next {
+  from { opacity: 0; transform: translateX(var(--space-5)); }
+}
+@keyframes page-turn-prev {
+  from { opacity: 0; transform: translateX(calc(-1 * var(--space-5))); }
 }
 
 @keyframes modal-in {

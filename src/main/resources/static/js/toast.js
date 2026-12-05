@@ -12,7 +12,16 @@ function getRegion() {
     region = el('div', { class: 'toast-region', 'aria-live': 'polite' });
     document.body.append(region);
   }
+  // A manual popover lives in the top layer, so a toast also shows above an open modal.
+  if (!region.hasAttribute('popover')) region.setAttribute('popover', 'manual');
   return region;
+}
+
+/** Put the region on top of the top layer (above a modal opened since the last toast). */
+function raise(live) {
+  if (typeof live.showPopover !== 'function') return;
+  if (live.matches(':popover-open')) live.hidePopover();
+  live.showPopover();
 }
 
 /**
@@ -21,6 +30,7 @@ function getRegion() {
  */
 export function toast(message, { type = 'success' } = {}) {
   const live = getRegion();
+  raise(live);
   const item = el(
     'div',
     { class: type === 'error' ? 'toast toast--error' : 'toast', role: type === 'error' ? 'alert' : null },

@@ -15,22 +15,30 @@
 // The own EDITABLE page also has "Đăng ngay" (BR-DI-7: the frame dries at once) and "Viết lại"
 // (BR-DI-8: the page slides out and the caller shows it again as a DRAFT, in "Đang viết"). A DRAFT
 // page has no countdown; it has "Đăng" (a fresh 5 minutes: the page slides out and the caller puts
-// it on the timeline), Sửa (its editor saves with "Lưu nháp" or posts with "Đăng") and Thu hồi.
+// it on the timeline), Sửa (the writer saves with "Lưu nháp" or posts with "Đăng") and Thu hồi.
+// Sửa opens js/diary-writer.js (a letter in a modal, turning pages as the text grows); the
+// countdown runs there too, and text left unsaved when it closes comes back the next time.
+//
+// Every page is a letter (.letter-paper) whose text is cut to 4 lines (3 when compact).
+// A click anywhere on the page (not on a button, not while editing, not after selecting text) or
+// Enter on the focused page opens it in full in js/diary-reader.js; a cut page also has "Đọc tiếp".
+// The reader offers Lưu / Đã lưu (partner's page) or Bỏ lưu (saved copy) through the same code as
+// the page's own button, so both always agree.
 //
 // User text only enters the page through el() (text nodes).
 
 import { $, el, icon } from './dom.js';
 import { confirmDialog } from './dialog.js';
-import { attachCounter, clearFieldErrors, showFieldErrors, withBusy } from './form.js';
+import { openDiaryReader } from './diary-reader.js';
+import { openDiaryWriter } from './diary-writer.js';
+import { withBusy } from './form.js';
 import { formatLetterDay, formatRemaining, formatTime } from './format.js';
 import { toast } from './toast.js';
 
-/** limits.diary-content on the server (BR-DI-1). Only drives the counter: the server decides. */
-export const DIARY_MAX_LENGTH = 5000;
+export { COUNTER_FROM, DIARY_MAX_LENGTH } from './diary-writer.js';
+
 /** Error code of a change the server refused because the page is PUBLISHED (or was just saved). */
 const WINDOW_CLOSED = 'DIARY_EDIT_WINDOW_CLOSED';
-/** The counter appears once at most this many characters are left (a permanent "0/5000" is noise). */
-export const COUNTER_FROM = 500;
 
 let sequence = 0;
 
@@ -42,6 +50,7 @@ let sequence = 0;
  *   now?: string,                 // server time of the response (year shown when not this year)
  *   receivedAt?: number,          // performance.now() when the response arrived
  *   compact?: boolean,            // home summary: three lines, no buttons
+ *   reader?: boolean,             // a click opens the page in full (default true)
  *   locked?: boolean,             // couple PAUSED: no change of the page (saving still works)
  *   arriving?: boolean,           // the partner's page just appeared: written in top to bottom
  *   fresh?: boolean,              // just written: the ink dries
@@ -59,26 +68,38 @@ let sequence = 0;
  *   onError?: (error: Error) => void,        // errors not tied to the field
  * }} [options]
  * @returns {{node: HTMLElement, update(entry, now?, receivedAt?): void, lock(locked: boolean): void,
- *   edit(text?: string, options?: {focus?: boolean}): void, isEditing(): boolean}}
+ *   edit(text?: string): void, isEditing(): boolean, open(): void}}
  */
 export function mountEntry(data, options = {}) {
-  const { compact = false, onError = showErrorToast } = options;
+  const { compact = false, reader: readable = true, onError = showErrorToast } = options;
   const saved = 'savedAt' in data;
   const id = `entry-${++sequence}`;
   let entry = data;
   let now = options.now;
   let locked = Boolean(options.locked);
   let deadline = deadlineOf(entry, options.receivedAt);
-  let editing = null; // { form, input }
+  let editing = null; // { writer, timer } while the writer is open
+  let unsaved = null; // text the writer was closed with, not saved yet
   let busy = false;
   let pending = null; // latest update() that arrived while editing or busy
   let countdown = null; // the .countdown span of the current render
+  let clamped = null; // the .entry__body watched for being cut
+  let reader = null; // the open reader, if any
 
   // Named by its date and signature, so a list of pages reads "1 tháng 12, 21:19, Khoa". Focusable
   // by a click or a tap (not by Tab): on a touch screen, tapping the page shows the time, as hovering
   // does with a mouse (.entry__time).
   const node = el('article', { class: 'entry', id, tabindex: '-1', 'aria-labelledby': `${id}-date ${id}-by` });
   const clock = { tick };
+  if (readable) {
+    node.addEventListener('click', onPageClick);
+    node.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && event.target === node) {
+        event.preventDefault();
+        open();
+      }
+    });
+  }
   render();
   if (options.arriving) play('entry--arriving', 'ink-flow');
   else if (options.fresh) play('entry--fresh', 'ink-dry');
@@ -89,12 +110,79 @@ export function mountEntry(data, options = {}) {
     lock(value) {
       if (locked === Boolean(value)) return;
       locked = Boolean(value);
-      if (locked) editing = null;
+      if (locked) editing?.writer.close(); // PAUSED: nothing can be changed (its onClose keeps the text)
       if (!busy) renderKeepingFocus();
     },
     edit: startEditing,
     isEditing: () => editing != null,
+    open,
   };
+
+  // ---------- Reading in full ----------
+
+  /** A click on the page itself opens it; buttons, the editor and a text selection do not. */
+  function onPageClick(event) {
+    if (event.target.closest('button, a, input, textarea, select, label, form')) return;
+    const selection = getSelection();
+    if (selection && !selection.isCollapsed && node.contains(selection.anchorNode)) return;
+    open();
+  }
+
+  function open() {
+    if (!readable || editing || reader || !node.isConnected) return;
+    // Closing the reader gives the focus back to what had it: make that this page (Safari does not
+    // focus a clicked button, a script's click() focuses nothing).
+    if (!node.contains(document.activeElement)) node.focus({ preventScroll: true });
+    const handle = openDiaryReader(entry, {
+      now,
+      privateNote: isEditable() || isDraft(),
+      action: readerAction,
+    });
+    reader = handle;
+    handle.dialog.addEventListener('close', () => {
+      if (reader === handle) reader = null;
+    });
+  }
+
+  /** The button under the reader's page: same action, same state as the page's own button. */
+  function readerAction() {
+    if (saved) return options.onUnsave ? readerUnsaveButton() : null;
+    if (entry.mine || !options.onToggleSave) return null;
+    return readerSaveButton();
+  }
+
+  function readerSaveButton() {
+    const isSaved = entry.savedItemId != null;
+    const target = el(
+      'button',
+      {
+        type: 'button',
+        class: 'btn btn--secondary entry__save',
+        'aria-pressed': String(isSaved),
+        onClick: () =>
+          changeSaved(target, (save) => {
+            const next = readerSaveButton();
+            target.replaceWith(next);
+            next.focus();
+            if (save) next.classList.add('entry__save--marking');
+            $('[data-role="save"]', node)?.replaceWith(saveButton());
+          }),
+      },
+      icon(isSaved ? 'i-bookmark-filled' : 'i-bookmark'),
+      isSaved ? 'Đã lưu' : 'Lưu',
+    );
+    return target;
+  }
+
+  function readerUnsaveButton() {
+    const target = el(
+      'button',
+      { type: 'button', class: 'btn btn--quiet', onClick: () => removeCopy(target, () => reader?.close()) },
+      icon('i-bookmark-filled'),
+      'Bỏ lưu',
+    );
+    return target;
+  }
 
   // ---------- State ----------
 
@@ -137,8 +225,10 @@ export function mountEntry(data, options = {}) {
     deadline = null;
     unwatch(clock);
     if (editing) {
-      // Keep the text (saving it shows the server's answer), but the page is no longer private.
-      node.firstChild.replaceWith(header());
+      // Keep the text in the writer (saving it shows the server's answer); the page is public now.
+      editing.timer = null;
+      editing.writer.setNote(timeUp());
+      render();
       return Promise.resolve();
     }
     return play('entry--drying', 'entry-dry').then(() => {
@@ -153,18 +243,22 @@ export function mountEntry(data, options = {}) {
       publish();
       return;
     }
-    if (countdown) countdown.lastChild.textContent = `còn ${formatRemaining(left)} để sửa`;
+    const remaining = `còn ${formatRemaining(left)} để sửa`;
+    if (countdown) countdown.lastChild.textContent = remaining;
+    if (editing?.timer) editing.timer.lastChild.textContent = remaining;
   }
 
   // ---------- Rendering ----------
 
   function render() {
-    node.className = 'entry';
+    node.className = 'entry letter-paper';
     node.classList.toggle('entry--editable', isEditable());
     node.classList.toggle('entry--draft', isDraft());
     node.classList.toggle('entry--compact', compact);
+    node.classList.toggle('entry--readable', readable && !editing);
     countdown = null;
-    node.replaceChildren(header(), ...(editing ? [editing.form] : body()), footer());
+    unwatchClamp();
+    node.replaceChildren(header(), ...body(), footer());
     if (isEditable()) watch(clock);
     else unwatch(clock);
   }
@@ -203,9 +297,6 @@ export function mountEntry(data, options = {}) {
         countdown = el('span', { class: 'countdown push entry__private', role: 'timer' }, icon('i-clock', { size: 'sm' }), '');
         parts.push(countdown);
       }
-    } else if (editing && entry.mine && !saved) {
-      // The page turned PUBLISHED while editing: it is public now, the text stays in the box.
-      parts.push(el('span', { class: 'countdown push' }, icon('i-clock', { size: 'sm' }), 'hết giờ sửa'));
     }
     if (saved && !entry.sourceExists) parts.push(el('span', { class: 'badge badge--muted' }, 'Bản gốc đã bị xóa'));
     return el('div', { class: 'entry__header' }, parts);
@@ -215,9 +306,31 @@ export function mountEntry(data, options = {}) {
     return el('span', { class: 'badge entry__private' }, icon('i-eye-off', { size: 'sm' }), 'Chỉ mình bạn thấy');
   }
 
+  /** Title (saved Secret), the text cut to a few lines, and "Đọc tiếp" while it is cut. */
   function body() {
     const text = el('p', { class: 'entry__body', text: entry.content });
-    return saved && entry.title ? [el('h3', { class: 'entry__title', text: entry.title }), text] : [text];
+    const parts = saved && entry.title ? [el('h3', { class: 'entry__title', text: entry.title }), text] : [text];
+    if (!readable) return parts;
+    const more = el(
+      'button',
+      { type: 'button', class: 'entry__more', hidden: true, dataset: { role: 'more' }, onClick: open },
+      'Đọc tiếp',
+      icon('i-chevron-right', { size: 'sm' }),
+    );
+    clamped = text;
+    // A cut page drops its blank lines, so the few lines shown hold text (not a lone "…" on the
+    // empty line between two paragraphs). The reader shows the paragraphs as written.
+    watchClamp(text, () => {
+      text.textContent = entry.content;
+      if (isCut(text)) text.textContent = withoutBlankLines(entry.content);
+      more.hidden = !isCut(text);
+    });
+    return [...parts, more];
+  }
+
+  function unwatchClamp() {
+    if (clamped) unwatchClampOf(clamped);
+    clamped = null;
   }
 
   function footer() {
@@ -275,137 +388,120 @@ export function mountEntry(data, options = {}) {
     );
   }
 
-  // ---------- Editing (own EDITABLE or DRAFT page) ----------
+  // ---------- Editing (own EDITABLE or DRAFT page), in js/diary-writer.js ----------
 
-  function startEditing(text = entry.content, { focus = true } = {}) {
-    if (locked || busy || !entry.mine || saved) return;
+  /**
+   * "Sửa": the page opens in the writer, on the same letter as the reader. Text left there unsaved
+   * (the writer closed without saving) comes back the next time.
+   */
+  function startEditing(text = unsaved ?? entry.content) {
+    if (locked || busy || editing || !entry.mine || saved) return;
     const draft = isDraft();
-    const input = el('textarea', {
-      class: 'textarea textarea--lined',
-      id: `${id}-content`,
-      name: 'content',
-      rows: '4',
-      'data-max': String(DIARY_MAX_LENGTH),
-      'data-counter-from': String(COUNTER_FROM),
-    });
-    input.value = text;
-    // A DRAFT posts with the form's submit (Ctrl+Enter, like the composer) and keeps the text with
-    // "Lưu nháp"; an EDITABLE page only saves its change.
-    const submitButton = draft
-      ? el('button', { type: 'submit', class: 'btn btn--primary', dataset: { role: 'submit-edit' } }, icon('i-send'), 'Đăng')
-      : el('button', { type: 'submit', class: 'btn btn--secondary', dataset: { role: 'save-edit' } }, icon('i-check'), 'Lưu thay đổi');
-    const keepDraft = draft
-      ? el(
-          'button',
-          { type: 'button', class: 'btn btn--secondary', dataset: { role: 'save-draft' }, onClick: (event) => saveEdit(input, event.currentTarget) },
-          icon('i-check'),
-          'Lưu nháp',
-        )
-      : null;
-    const cancel = el('button', { type: 'button', class: 'btn btn--quiet', dataset: { role: 'cancel' }, onClick: stopEditing }, 'Hủy');
-    const form = el(
-      'form',
-      {
-        class: 'entry__edit',
-        novalidate: true,
-        onSubmit: (event) => {
-          event.preventDefault();
-          if (draft) submit(submitButton, input.value);
-          else saveEdit(input, submitButton);
-        },
+    const timer = isEditable() ? el('span', { class: 'countdown', role: 'timer' }, icon('i-clock', { size: 'sm' }), '') : null;
+    const writer = openDiaryWriter({
+      title: letterTitle(),
+      label: draft ? 'Viết lại trang nhật ký' : 'Sửa trang nhật ký',
+      text,
+      note: el('div', { class: 'cluster' }, privateBadge(), timer),
+      signature: 'Bạn',
+      // A DRAFT posts with Đăng (Ctrl+Enter) and keeps the text with Lưu nháp; an EDITABLE page only
+      // saves its change, within the same 5 minutes.
+      actions: draft
+        ? [
+            { label: 'Lưu nháp', icon: 'i-check', variant: 'secondary', role: 'save-draft', run: saveEdit },
+            { label: 'Đăng', icon: 'i-send', variant: 'primary', role: 'submit-edit', submit: true, run: (value, button) => submit(button, value) },
+          ]
+        : [{ label: 'Lưu thay đổi', icon: 'i-check', variant: 'primary', role: 'save-edit', submit: true, run: saveEdit }],
+      onClose: (value) => {
+        if (editing?.writer !== writer) return; // saved, posted or moved on: nothing left to keep
+        editing = null;
+        unsaved = value === entry.content ? null : value;
+        render();
+        focusRole('edit');
+        applyPending();
       },
-      el(
-        'div',
-        { class: 'field' },
-        el('label', { class: 'visually-hidden', for: input.id, text: draft ? 'Viết lại trang nhật ký' : 'Sửa trang nhật ký' }),
-        input,
-        el('div', { class: 'field__footer' }, el('span', { class: 'field__error' }), el('span', { class: 'counter' })),
-      ),
-      el('div', { class: 'entry__actions' }, [submitButton, keepDraft, cancel].filter(Boolean)),
-    );
-    form.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-        event.preventDefault();
-        form.requestSubmit();
-      } else if (event.key === 'Escape') {
-        event.preventDefault();
-        stopEditing();
-      }
     });
-    editing = { form, input };
-    render();
-    attachCounter(input);
-    if (focus) {
-      input.focus();
-      input.setSelectionRange(input.value.length, input.value.length);
-    }
+    editing = { writer, timer };
+    if (timer) tick(performance.now());
   }
 
-  function stopEditing() {
+  /** The writer's work is done: close it, show the page as it is now, focus Sửa once it is gone. */
+  function finishEditing() {
+    const { writer } = editing;
     editing = null;
+    unsaved = null;
+    writer.dialog.addEventListener('close', () => focusRole('edit'), { once: true });
+    writer.close();
     render();
-    focusRole('edit');
-    applyPending();
   }
 
   /** "Lưu thay đổi" (EDITABLE, same deadline) or "Lưu nháp" (DRAFT): PATCH the text. */
-  async function saveEdit(input, submitButton) {
+  async function saveEdit(value, button) {
     if (busy || !editing) return;
-    clearFieldErrors(editing.form);
     busy = true;
     const draft = isDraft();
     try {
-      const next = await withBusy(submitButton, 'Đang lưu', () => options.onEdit(entry, input.value));
+      const next = await withBusy(button, 'Đang lưu', () => options.onEdit(entry, value));
       entry = next;
       deadline = deadlineOf(next, performance.now());
-      editing = null;
       busy = false;
-      render();
-      focusRole('edit');
+      finishEditing();
       play('entry--fresh', 'ink-dry');
       toast(draft ? 'Đã lưu nháp.' : 'Đã lưu thay đổi.');
       applyPending();
     } catch (error) {
       busy = false;
-      showChangeError(error, input);
+      showChangeError(error);
     }
   }
 
-  /** A refusal while the editor is open: under the field when it concerns the text. */
-  function showChangeError(error, input) {
+  /** A refusal while the writer is open: under the letter when it concerns the text. */
+  function showChangeError(error) {
     if (!editing) return onError(error);
-    if (error.fields) showFieldErrors(editing.form, error);
-    else if (error.code === WINDOW_CLOSED) showWindowClosed(error, input);
+    if (error.fields) editing.writer.showErrors(error);
+    else if (error.code === WINDOW_CLOSED) showWindowClosed(error);
     else onError(error);
   }
 
   /** The server refused the change: keep the text and offer to carry it into a new page. */
-  function showWindowClosed(error, input) {
+  function showWindowClosed(error) {
     deadline = null;
     unwatch(clock);
     entry = { ...entry, state: 'PUBLISHED' }; // public now: no "Chỉ mình bạn thấy"
-    node.classList.remove('entry--editable', 'entry--draft');
-    node.firstChild.replaceWith(header());
-    showFieldErrors(editing.form, { fields: { content: error.message } });
-    const actions = $('.entry__actions', editing.form);
-    const copy = options.onCopyToDraft
-      ? el(
-          'button',
-          {
-            type: 'button',
-            class: 'btn btn--secondary',
-            dataset: { role: 'copy' },
-            onClick: () => {
-              const text = input.value;
-              stopEditing(); // first: it focuses this page, the composer must win
-              options.onCopyToDraft(text);
+    render();
+    const { writer } = editing;
+    editing.timer = null;
+    writer.setNote(timeUp());
+    writer.showErrors({ fields: { content: error.message } });
+    writer.setActions(
+      options.onCopyToDraft
+        ? [
+            {
+              label: 'Chép vào trang mới',
+              icon: 'i-copy',
+              variant: 'secondary',
+              role: 'copy',
+              run: (value) => {
+                editing = null;
+                unsaved = null;
+                // Once this writer is gone, the composer opens with the text: one modal at a time.
+                writer.dialog.addEventListener('close', () => options.onCopyToDraft(value), { once: true });
+                writer.close();
+                render();
+              },
             },
-          },
-          icon('i-copy'),
-          'Chép vào trang mới',
-        )
-      : null;
-    actions.replaceChildren(...[copy, el('button', { type: 'button', class: 'btn btn--quiet', dataset: { role: 'cancel' }, onClick: stopEditing }, 'Đóng')].filter(Boolean));
+          ]
+        : [],
+    );
+  }
+
+  /** In the writer, instead of the countdown, once the page is public. */
+  function timeUp() {
+    return el('div', { class: 'cluster' }, el('span', { class: 'countdown' }, icon('i-clock', { size: 'sm' }), 'hết giờ sửa'));
+  }
+
+  function letterTitle() {
+    return `${formatLetterDay(entry.writtenAt, toDate(now))}, ${formatTime(entry.writtenAt)}`;
   }
 
   // ---------- Publish now, rewrite, post again (BR-DI-7, BR-DI-8) ----------
@@ -456,16 +552,20 @@ export function mountEntry(data, options = {}) {
   /** "Đăng" a DRAFT with {@code text}: a fresh 5 minutes, the page moves to the top of the timeline. */
   async function submit(target, text) {
     if (busy) return;
-    if (editing) clearFieldErrors(editing.form);
     busy = true;
     try {
       const next = await withBusy(target, 'Đang đăng', () => options.onSubmit(entry, text));
-      editing = null;
+      if (editing) {
+        const { writer } = editing;
+        editing = null;
+        unsaved = null;
+        writer.close();
+      }
       await moveOut(next);
       toast('Đã đăng trang nhật ký, còn 5 phút để sửa.');
     } catch (error) {
       busy = false;
-      showChangeError(error, editing?.input);
+      showChangeError(error);
       applyPending();
     }
   }
@@ -473,6 +573,7 @@ export function mountEntry(data, options = {}) {
   /** Slide out, then hand the changed entry to the caller, who shows it in its new place. */
   async function moveOut(next) {
     unwatch(clock);
+    unwatchClamp();
     await play('entry--leaving', 'letter-leave');
     node.remove();
     options.onMoved?.(next);
@@ -507,18 +608,28 @@ export function mountEntry(data, options = {}) {
     }
   }
 
-  async function toggleSave(event) {
-    if (busy) return;
+  function toggleSave(event) {
     const target = event.currentTarget;
+    return changeSaved(target, (save) => {
+      const next = saveButton();
+      target.replaceWith(next);
+      next.focus();
+      if (save) next.classList.add('entry__save--marking');
+    });
+  }
+
+  /**
+   * Lưu / bỏ lưu the partner's page from {@code target} (the page's button or the reader's), then
+   * {@code shown(save)} puts the new button(s) on screen before any refresh is applied.
+   */
+  async function changeSaved(target, shown) {
+    if (busy) return;
     const save = entry.savedItemId == null;
     busy = true;
     try {
       const savedItemId = await withBusy(target, save ? 'Đang lưu' : 'Đang bỏ lưu', () => options.onToggleSave(entry, save));
       entry = { ...entry, savedItemId: save ? savedItemId : null };
-      const next = saveButton();
-      target.replaceWith(next);
-      next.focus();
-      if (save) next.classList.add('entry__save--marking');
+      shown(save);
       toast(save ? `Đã lưu trang của ${entry.authorName}.` : 'Đã bỏ lưu.');
     } catch (error) {
       onError(error);
@@ -528,9 +639,13 @@ export function mountEntry(data, options = {}) {
     }
   }
 
-  async function unsave(event) {
+  function unsave(event) {
+    return removeCopy(event.currentTarget);
+  }
+
+  /** "Bỏ lưu" a saved copy from {@code target}; {@code beforeLeave} runs once the server agreed. */
+  async function removeCopy(target, beforeLeave) {
     if (busy) return;
-    const target = event.currentTarget;
     if (!entry.sourceExists) {
       const ok = await confirmDialog({
         title: 'Bỏ lưu trang này?',
@@ -545,6 +660,7 @@ export function mountEntry(data, options = {}) {
     busy = true;
     try {
       await withBusy(target, 'Đang bỏ lưu', () => options.onUnsave(entry));
+      beforeLeave?.();
       await leave();
       toast('Đã bỏ lưu.');
     } catch (error) {
@@ -557,6 +673,7 @@ export function mountEntry(data, options = {}) {
   /** Slide out, then leave the page (the caller removes the list item in onRemoved). */
   async function leave() {
     unwatch(clock);
+    unwatchClamp();
     await play('entry--leaving', 'letter-leave');
     node.remove();
     options.onRemoved?.(entry);
@@ -609,6 +726,25 @@ function tickAll() {
   for (const clock of [...clocks]) clock.tick(t);
 }
 
+// ---------- One observer for every cut page on screen ----------
+
+// Whether a page's text is cut depends on its width, so it is checked whenever the text box changes
+// size (a ResizeObserver also reports once as soon as the box is laid out).
+const clampChecks = new WeakMap();
+const clampObserver = new ResizeObserver((records) => {
+  for (const { target } of records) clampChecks.get(target)?.();
+});
+
+function watchClamp(text, check) {
+  clampChecks.set(text, check);
+  clampObserver.observe(text);
+}
+
+function unwatchClampOf(text) {
+  clampChecks.delete(text);
+  clampObserver.unobserve(text);
+}
+
 // Background tabs slow timers down; catch up as soon as the tab is visible again.
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') tickAll();
@@ -619,6 +755,15 @@ document.addEventListener('visibilitychange', () => {
 /** performance.now() at which the own EDITABLE page closes, or null. */
 function deadlineOf(entry, receivedAt = performance.now()) {
   return entry.mine && entry.editRemainingMs > 0 ? receivedAt + entry.editRemainingMs : null;
+}
+
+/** The text box shows fewer lines than its text has (line-clamp). */
+function isCut(text) {
+  return text.scrollHeight > text.clientHeight + 1;
+}
+
+function withoutBlankLines(content) {
+  return content.replace(/\n[^\S\n]*(?:\n[^\S\n]*)+/g, '\n');
 }
 
 function toDate(value) {

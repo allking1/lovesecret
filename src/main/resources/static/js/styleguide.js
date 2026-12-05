@@ -7,13 +7,14 @@ import { attachCounters, attachPasswordToggles, showFieldErrors, clearFieldError
 import { confirmDialog } from './dialog.js';
 import { openGiftLetter } from './star-gift.js';
 import { toast } from './toast.js';
-import { PAIR_CODE_ALPHABET, formatPairCode } from './format.js';
+import { PAIR_CODE_ALPHABET, formatLetterDay, formatPairCode } from './format.js';
 import { attachPairCodeInput } from './pair-code-input.js';
 import { mountDateInput } from './date-input.js';
 import { attachInviteCopy } from './invite-card.js';
 import { ApiError } from './api.js';
 import { mountPostscript, STATUS_MAX_LENGTH } from './postscript.js';
 import { mountEntry, DIARY_MAX_LENGTH } from './diary-entry.js';
+import { openDiaryWriter } from './diary-writer.js';
 import { normalizeText, textLength } from './text.js';
 
 const shell = mountShell({ variant: 'app', user: { displayName: 'Linh' } });
@@ -288,17 +289,16 @@ function mountDiaryExamples() {
       })),
     onToggleSave: (entry, save) => wait(400, save ? nextId++ : null),
     onUnsave: () => wait(400),
+    // Like the diary page: the text joins the unsent text and the composer's writer opens.
     onCopyToDraft: (text) => {
-      const box = $('#sg-composer-content');
-      box.value = text;
-      box.dispatchEvent(new Event('input'));
-      box.focus();
+      unsent = unsent.trim() ? `${unsent.trimEnd()}\n\n${text}` : text;
+      showComposer();
+      openComposer();
     },
   };
   const now = () => new Date().toISOString();
   const mount = (data, options = {}) => mountEntry(data, { now: now(), ...fake, ...options });
   const slot = (key) => $(`[data-sg-diary="${key}"]`);
-  const still = { focus: false }; // static examples must not grab focus on load
   // A list item whose page takes itself out of the list once withdrawn or unsaved, and comes back
   // in the same place after Viết lại / Đăng (the diary page moves it to the other list instead).
   const listed = (data, options) => {
@@ -320,50 +320,94 @@ function mountDiaryExamples() {
     listed(page('Đi dạo hồ Xuân Hương, gió lạnh mà vui.', { mine: true, minutesAgo: 2900 })),
   );
 
-  // The composer adds a fresh page at the top, as the diary page will; "Lưu nháp" adds it to "Đang viết".
+  // The composer opens the writer; Viết adds a fresh page at the top, Lưu nháp adds it to "Đang viết".
   const composer = $('#sg-composer');
-  $('#sg-composer-draft').addEventListener('click', () => {
-    clearFieldErrors(composer);
-    try {
-      const content = validate(composer.elements.content.value);
-      slot('drafts').prepend(listed(page(content, { mine: true, minutesAgo: 0, draft: true }), { fresh: true }));
-      composer.reset();
-      composer.elements.content.dispatchEvent(new Event('input'));
-      toast('Đã lưu nháp vào Đang viết.');
-    } catch (error) {
-      showFieldErrors(composer, error);
-    }
-  });
-  composer.addEventListener('submit', (event) => {
-    event.preventDefault();
-    clearFieldErrors(composer);
-    try {
-      const content = validate(composer.elements.content.value);
-      timeline.prepend(listed(page(content, { mine: true, minutesAgo: 0, left: 5 * MINUTE }), { fresh: true }));
-      composer.reset();
-      composer.elements.content.dispatchEvent(new Event('input'));
-      toast('Đã viết trang mới.');
-    } catch (error) {
-      showFieldErrors(composer, error);
-    }
-  });
+  let unsent = '';
+  const showComposer = () => {
+    composer.classList.toggle('composer--draft', unsent.trim() !== '');
+    $('#sg-composer-text').textContent = unsent.trim() ? unsent : 'Viết vài dòng cho Khoa đọc…';
+  };
+  let composing = null;
+  const openComposer = () => {
+    if (composing) return;
+    // Like diary.js: a sent text empties the draft; a closed writer keeps what was left in it.
+    const post = (label, show) => async (value, button) => {
+      try {
+        const content = await withBusy(button, label, () => wait(500).then(() => validate(value)));
+        composing = null;
+        unsent = '';
+        writer.close();
+        showComposer();
+        show(content);
+      } catch (error) {
+        writer.showErrors(error);
+      }
+    };
+    const writer = openDiaryWriter({
+      title: formatLetterDay(new Date()),
+      label: 'Viết trang mới',
+      text: unsent,
+      placeholder: 'Viết vài dòng cho Khoa đọc…',
+      signature: 'Bạn',
+      actions: [
+        {
+          label: 'Lưu nháp',
+          icon: 'i-check',
+          variant: 'secondary',
+          run: post('Đang lưu', (content) => {
+            slot('drafts').prepend(listed(page(content, { mine: true, minutesAgo: 0, draft: true }), { fresh: true }));
+            toast('Đã lưu nháp vào Đang viết.');
+          }),
+        },
+        {
+          label: 'Viết',
+          icon: 'i-quill',
+          variant: 'primary',
+          submit: true,
+          run: post('Đang ghi', (content) => {
+            timeline.prepend(listed(page(content, { mine: true, minutesAgo: 0, left: 5 * MINUTE }), { fresh: true }));
+            toast('Đã viết trang mới.');
+          }),
+        },
+      ],
+      onClose: (value) => {
+        if (composing !== writer) return;
+        composing = null;
+        unsent = value;
+        showComposer();
+      },
+    });
+    composing = writer;
+  };
+  composer.addEventListener('click', openComposer);
 
   const longText =
     'Hôm nay là ngày đầu tiên hai đứa nấu ăn chung. Khoa rửa rau, mình thái thịt, cuối cùng nồi canh mặn chát mà vẫn ăn hết. Sau đó đi bộ ra công viên, ngồi đếm máy bay bay qua đến tận khuya, kể chuyện hồi nhỏ ở quê.';
+  // About 5 000 characters (limits.diary-content), paragraphs, and one word too long for a line.
+  const paragraphs = [
+    'Hôm nay là ngày đầu tiên hai đứa nấu ăn chung ở căn phòng nhỏ. Khoa rửa rau, mình thái thịt, cuối cùng nồi canh mặn chát mà vẫn ăn hết, vừa ăn vừa cười.',
+    'Chiều đi bộ ra công viên gần nhà, ngồi trên băng ghế đá đếm máy bay bay qua. Khoa kể chuyện hồi nhỏ ở quê, những buổi trưa trốn ngủ đi bắt chuồn chuồn, bị mẹ cầm roi đuổi khắp xóm.',
+    'Mình thì kể về bà ngoại, người dạy mình viết nhật ký từ năm lớp ba. Bà bảo: chuyện vui viết ra thì nhớ lâu, chuyện buồn viết ra thì nhẹ lòng.',
+  ];
+  const veryLong = `${Array.from({ length: 12 }, (_, i) => paragraphs[i % paragraphs.length]).join('\n\n')}\n\nhahahahahahahahahahahahahahahahahahahahahahahahahahahahahahahahahahahahahahahahahahaha\n\n${Array.from({ length: 14 }, (_, i) => paragraphs[(i + 1) % paragraphs.length]).join(' ')}`.slice(0, DIARY_MAX_LENGTH);
+  slot('long').append(
+    listed(page(veryLong, { minutesAgo: 200 })),
+    listed(page(paragraphs.slice(0, 2).join('\n\n'), { mine: true, minutesAgo: 400 })),
+  );
+
   slot('drafts').append(
     listed(page('Hôm qua anh nói vội quá. Viết lại cho đàng hoàng đã rồi mới gửi em.', { mine: true, minutesAgo: 90, draft: true })),
   );
+  // Sửa opens the writer: these pages only show where it starts from.
   mountEditing('editing', 'Mai nhớ mang ô nhé, trời báo chiều mưa.');
-  const draftEditing = mount(page('Viết lại cho kỹ.', { mine: true, minutesAgo: 30, draft: true }));
-  slot('editing-draft').replaceChildren(draftEditing.node);
-  draftEditing.edit('Hôm qua anh nói vội quá, cho anh xin lỗi nhé.', still);
-  mountEditing('edit-error', '   ').form.requestSubmit();
+  slot('editing-draft').replaceChildren(mount(page('Hôm qua anh nói vội quá, cho anh xin lỗi nhé.', { mine: true, minutesAgo: 30, draft: true })).node);
+  mountEditing('edit-error', 'Xóa hết chữ rồi bấm Lưu thay đổi.');
   mountEditing('edit-closed', 'Thêm một dòng nữa cho trang này…', {
     onEdit: () =>
       wait(300).then(() => {
         throw new ApiError(409, 'DIARY_EDIT_WINDOW_CLOSED', 'Trang này đã quá 5 phút nên không sửa được nữa.');
       }),
-  }).form.requestSubmit();
+  });
   slot('locked').append(mount(page('Hôm nay trời đẹp, đi chợ hoa với mẹ.', { minutesAgo: 600 }), { locked: true }).node);
   slot('locked-draft').append(mount(page('Đang viết dở thì tạm ngưng.', { mine: true, minutesAgo: 600, draft: true }), { locked: true }).node);
   slot('compact').append(
@@ -376,10 +420,9 @@ function mountDiaryExamples() {
   );
 
   function mountEditing(key, text, options = {}) {
-    const controller = mount(page('Mai nhớ mang ô nhé.', { mine: true, minutesAgo: 2, left: 3 * MINUTE }), options);
+    const controller = mount(page(text, { mine: true, minutesAgo: 2, left: 3 * MINUTE }), options);
     slot(key).replaceChildren(controller.node);
-    controller.edit(text, still);
-    return { controller, form: $('form', controller.node) };
+    return controller;
   }
 
   // Each replay mounts a fresh page on the stage, then triggers one motion.

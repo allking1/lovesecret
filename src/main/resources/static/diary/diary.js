@@ -1,5 +1,9 @@
 // Diary page (diary/diary.html), SPEC §5.3 and saving (§5.9): the composer, then the shared timeline,
 // newest first (BR-DI-6), with "Xem thêm" for older pages.
+// - The composer is a letter; a click opens js/diary-writer.js (pages turn as the text grows) with
+//   "Lưu nháp" and "Viết". Closing the writer keeps the text: the composer shows its first lines and
+//   the writer opens with it again. "Viết trang đầu tiên" and /diary/diary.html#composer-content
+//   (the home page's link) open it too.
 // - The caller's own EDITABLE pages (only the caller sees them, BR-DI-2) show "Chỉ mình bạn thấy", a
 //   countdown, Đăng ngay (BR-DI-7), Sửa, Viết lại (BR-DI-8) and Thu hồi; the partner's pages a Lưu /
 //   Đã lưu button (BR-DI-4). Each page is a js/diary-entry.js card.
@@ -17,7 +21,9 @@ import { mountShell } from '/js/shell.js';
 import { ApiError, api } from '/js/api.js';
 import { $, el, icon } from '/js/dom.js';
 import { mountEntry } from '/js/diary-entry.js';
-import { attachCounters, clearFieldErrors, showFieldErrors, withBusy } from '/js/form.js';
+import { openDiaryWriter } from '/js/diary-writer.js';
+import { withBusy } from '/js/form.js';
+import { formatLetterDay } from '/js/format.js';
 import { everyWhileVisible } from '/js/refresh.js';
 import { getCurrentCouple, redirectIfSignedOut, requireUser } from '/js/session.js';
 import { toast } from '/js/toast.js';
@@ -33,9 +39,7 @@ const main = $('#main');
 const region = $('#timeline-region');
 const composer = $('#composer');
 const composerLock = $('#composer-lock');
-const content = $('#composer-content');
-const submit = $('#composer-submit');
-const saveDraftButton = $('#composer-draft');
+const composerText = $('#composer-text');
 const loadMore = $('#load-more');
 const loadMoreButton = $('#load-more-button');
 const draftsSection = $('#drafts-section');
@@ -55,6 +59,10 @@ let cursor = null;
 let paused = false;
 let partnerName = '';
 let loaded = false;
+/** Text of a new page not written yet (the writer was closed with it). */
+let unsent = '';
+/** The writer of a new page while it is open. */
+let composing = null;
 
 // A background refresh must not overwrite what writing, editing, withdrawing or saving just
 // changed: it may have read the timeline before that action committed. `version` moves on at the
@@ -64,18 +72,9 @@ let version = 0;
 let pending = 0;
 let refreshing = false;
 
-attachCounters(composer);
-composer.addEventListener('submit', write);
-composer.addEventListener('keydown', (event) => {
-  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-    event.preventDefault();
-    composer.requestSubmit();
-  }
-});
+composer.addEventListener('click', () => openComposer());
 loadMoreButton.addEventListener('click', showOlder);
-saveDraftButton.addEventListener('click', saveDraft);
-submit.disabled = false;
-saveDraftButton.disabled = false;
+composer.disabled = false;
 
 start();
 
@@ -87,10 +86,10 @@ async function start() {
     const couple = await getCurrentCouple();
     if (!couple) return location.replace('/');
     partnerName = couple.partner.displayName;
-    content.placeholder = `Viết vài dòng cho ${partnerName} đọc…`;
+    showComposer();
     setPaused(couple.status === 'PAUSED');
     main.removeAttribute('aria-busy');
-    if (location.hash === '#composer-content' && !paused) content.focus();
+    if (location.hash === '#composer-content' && !paused) openComposer();
     await loadFirst();
     everyWhileVisible(refresh, REFRESH_MS);
   } catch (error) {
@@ -254,9 +253,9 @@ function remove(id, { focusNeighbour = false } = {}) {
   known.li.remove();
   if (pages.size === 0) showTimeline();
   if (!focusNeighbour) return;
-  const target = neighbour?.querySelector('.entry') ?? (paused ? null : content);
+  const target = neighbour?.querySelector('.entry') ?? (paused ? null : composer);
   if (target) {
-    if (target !== content) target.tabIndex = -1;
+    if (target !== composer) target.tabIndex = -1;
     target.focus();
   }
 }
@@ -270,9 +269,9 @@ function removeDraft(id, { focusNeighbour = false } = {}) {
   known.li.remove();
   showDrafts();
   if (!focusNeighbour) return;
-  const target = neighbour?.querySelector('.entry') ?? (paused ? null : content);
+  const target = neighbour?.querySelector('.entry') ?? (paused ? null : composer);
   if (target) {
-    if (target !== content) target.tabIndex = -1;
+    if (target !== composer) target.tabIndex = -1;
     target.focus();
   }
 }
@@ -308,7 +307,7 @@ function showTimeline() {
         ? null
         : el(
             'button',
-            { type: 'button', class: 'btn btn--secondary', onClick: () => content.focus() },
+            { type: 'button', class: 'btn btn--secondary', onClick: () => openComposer() },
             icon('i-quill'),
             'Viết trang đầu tiên',
           ),
@@ -342,38 +341,68 @@ async function act(task) {
   }
 }
 
-/** "Viết": a new EDITABLE page at the top of the timeline (BR-DI-1, BR-DI-2). */
-function write(event) {
-  event.preventDefault();
-  return compose(submit, 'Đang ghi', ENTRIES, (entry) => {
-    place(entry, { fresh: true });
-    showTimeline();
-    toast('Đã viết trang mới.');
+// ---------- The composer ----------
+
+/** The composer letter: the first lines of the unsent text, or the prompt. */
+function showComposer() {
+  const text = unsent.trim();
+  composer.classList.toggle('composer--draft', text !== '');
+  composerText.textContent = text ? unsent : `Viết vài dòng cho ${partnerName} đọc…`;
+}
+
+/** Open the writer for a new page, with the unsent text (or {@code text}). */
+function openComposer(text = unsent) {
+  if (paused || composing) return;
+  const writer = openDiaryWriter({
+    title: formatLetterDay(new Date()),
+    label: 'Viết trang mới',
+    text,
+    placeholder: `Viết vài dòng cho ${partnerName} đọc…`,
+    signature: 'Bạn',
+    actions: [
+      { label: 'Lưu nháp', icon: 'i-check', variant: 'secondary', run: (value, button) => compose(button, 'Đang lưu', DRAFTS, value, saved) },
+      { label: 'Viết', icon: 'i-quill', variant: 'primary', submit: true, run: (value, button) => compose(button, 'Đang ghi', ENTRIES, value, written) },
+    ],
+    onClose: (value) => {
+      if (composing !== writer) return; // sent: compose() already emptied the draft
+      composing = null;
+      unsent = value;
+      showComposer();
+    },
   });
+  composing = writer;
+}
+
+/** "Viết": a new EDITABLE page at the top of the timeline (BR-DI-1, BR-DI-2). */
+function written(entry) {
+  place(entry, { fresh: true });
+  showTimeline();
+  toast('Đã viết trang mới.');
 }
 
 /** "Lưu nháp": the text goes to "Đang viết" as a DRAFT, never counted down (BR-DI-8). */
-function saveDraft() {
-  return compose(saveDraftButton, 'Đang lưu', DRAFTS, (entry) => {
-    place(entry, { fresh: true });
-    toast('Đã lưu nháp vào Đang viết.');
-  });
+function saved(entry) {
+  place(entry, { fresh: true });
+  toast('Đã lưu nháp vào Đang viết.');
 }
 
-/** Send the composer's text to {@code url}; on success empty the composer and show the new page. */
-async function compose(button, busyLabel, url, show) {
-  // One request at a time: both buttons send the same text.
-  if (paused || [submit, saveDraftButton].some((b) => b.getAttribute('aria-busy') === 'true')) return;
-  clearFieldErrors(composer);
+/** Send the writer's text to {@code url}; on success close the writer, empty the draft, show the page. */
+async function compose(button, busyLabel, url, text, show) {
+  const writer = composing;
   try {
-    const entry = await withBusy(button, busyLabel, () => act(() => api('POST', url, { content: content.value })));
-    composer.reset();
-    content.dispatchEvent(new Event('input')); // recount: the counter hides again
+    const entry = await withBusy(button, busyLabel, () => act(() => api('POST', url, { content: text })));
+    unsent = '';
+    composing = null; // its onClose would keep the text
+    writer.close();
+    showComposer();
     show(entry);
   } catch (error) {
     if (redirectIfSignedOut(error) || reloadIfUnpaired(error)) return;
-    const leftover = showFieldErrors(composer, error);
-    if (error instanceof ApiError && error.code === 'COUPLE_PAUSED') setPaused(true);
+    const leftover = writer.showErrors(error);
+    if (error instanceof ApiError && error.code === 'COUPLE_PAUSED') {
+      setPaused(true);
+      writer.close();
+    }
     leftover.forEach((message) => toast(message, { type: 'error' }));
   }
 }
@@ -411,12 +440,11 @@ async function toggleSave(entry, save) {
   return null;
 }
 
-/** "Chép vào trang mới": the edit came too late, so the text moves into the composer. */
+/** "Chép vào trang mới": the edit came too late, so the text moves into a new page's writer. */
 function copyToDraft(text) {
-  content.value = content.value.trim() ? `${content.value.trimEnd()}\n\n${text}` : text;
-  content.dispatchEvent(new Event('input'));
-  content.focus();
-  content.setSelectionRange(content.value.length, content.value.length);
+  unsent = unsent.trim() ? `${unsent.trimEnd()}\n\n${text}` : text;
+  showComposer();
+  openComposer();
 }
 
 /** An action failed for a reason not tied to a field: say what the server said. */
@@ -439,6 +467,7 @@ function setPaused(value) {
   $('#composer-locked-note').hidden = !paused;
   $('#composer-hint').hidden = paused; // "5 phút để sửa" means nothing while nothing can be written
   composerLock.disabled = paused;
+  if (paused) composing?.close(); // its onClose keeps the text for later
   for (const { page } of [...pages.values(), ...drafts.values()]) page.lock(paused);
   if (pages.size === 0 && loaded) showTimeline(); // the empty state's "Viết trang đầu tiên"
 }
