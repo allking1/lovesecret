@@ -13,6 +13,11 @@ spring:
     compose:
       enabled: false   # turned on only in application-dev.yml
 
+  jackson:
+    deserialization:
+      # A whole-number field (e.g. the stars of a gift, BR-SG-1) refuses 2.7 instead of silently taking 2.
+      accept-float-as-int: false
+
   jpa:
     open-in-view: false            # transactions end in the service layer, never in the controller
     hibernate:

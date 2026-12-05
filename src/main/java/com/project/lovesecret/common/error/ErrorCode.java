@@ -89,7 +89,14 @@ public enum ErrorCode {
     CANNOT_SAVE_OWN(
             HttpStatus.FORBIDDEN,
             SYSTEM,
-            "Bạn chỉ lưu được bài của người kia. Bài của chính bạn không cần lưu: nó vẫn ở trong mục của bạn.");
+            "Bạn chỉ lưu được bài của người kia. Bài của chính bạn không cần lưu: nó vẫn ở trong mục của bạn."),
+
+    // --- Stars (SPEC 5.5) ---
+    /**
+     * BR-SG-2: the stars would pass today's {@code star.daily-limit}. The star module says how many are left
+     * (none: come back tomorrow; some: choose at most that many).
+     */
+    STAR_DAILY_LIMIT(HttpStatus.TOO_MANY_REQUESTS, CLIENT, "Hôm nay bạn đã tặng đủ số sao rồi, mai tặng tiếp nhé.");
 
     /**
      * Who can act on the error, which decides how much the message may say

@@ -125,7 +125,7 @@ erDiagram
     event ||--o{ event_reminder : "đã nhắc"
     couple ||--o{ diary_entry : "có"
     couple ||--o{ status : "có (tối đa 2)"
-    couple ||--|{ star_wallet : "có đúng 2"
+    couple ||--o{ star_wallet : "có (tối đa 2)"
     couple ||--o{ star_gift : "có"
     couple ||--o{ secret : "có"
     couple ||--o{ saved_item : "có"
@@ -402,8 +402,10 @@ Index: `idx_status_couple_id (couple_id)` (index cho FK, cũng dùng khi đọc 
 **UNIQUE(`couple_id`, `user_id`)**.
 
 - **Ví thuộc về (cặp, người)**, không thuộc người: cặp mới bắt đầu với ví trống (BR-BR-6), và ví bị xóa khi `ENDED` (BR-BR-5).
-- **Tạo đủ 2 ví ngay khi tạo `Couple`**, nên lúc tặng hay mở không phải "chèn nếu chưa có" và không có tranh chấp chèn dòng. Migration của lát 7 phải tạo thêm ví cho các cặp đang có (`INSERT … SELECT`), vì bảng ra đời sau lát 3.
-- Cộng/trừ bằng UPDATE nguyên tử (`balance = balance + :n`; khi mở thì `… - :price WHERE balance >= :price`). `CHECK ≥ 0` là hàng rào cuối: nếu code có lỗi thì CSDL báo lỗi chứ không để số dư âm.
+- **Ví tạo ở lượt nhận sao đầu tiên** (quyết định 05/12/2026), không tạo lúc ghép đôi: người chưa có dòng có ví 0 sao. Tạo lúc ghép đôi thì `pairing` phải gọi `star` trong transaction "đồng ý", tạo phụ thuộc vòng giữa hai module, và cần migration bù ví cho các cặp đã có.
+- **Cộng sao** bằng một câu upsert nguyên tử (`StarWalletRepository.credit`): `INSERT … VALUES (:c, :u, :n, :n) AS new ON DUPLICATE KEY UPDATE balance = star_wallet.balance + new.balance, total_received = star_wallet.total_received + new.total_received`. Câu lệnh lấy thẳng khóa ghi trên dòng (hoặc chèn mới), nên hai lượt cộng cùng lúc chỉ xếp hàng, không mất sao. Dòng cũ phải ghi rõ tên bảng (`star_wallet.balance`) vì bí danh `new` có cùng tên cột.
+- **Trừ sao** (mở Bí mật, lát 8): `UPDATE … SET balance = balance - :price WHERE couple_id = ? AND user_id = ? AND balance >= :price`; 0 dòng (kể cả khi chưa có ví) = không đủ sao. `CHECK ≥ 0` là hàng rào cuối: nếu code có lỗi thì CSDL báo lỗi chứ không để số dư âm.
+- `balance`, `total_received` không nằm trong index nào, nên cộng/trừ không làm InnoDB kiểm tra lại khóa ngoại.
 
 ### 3.9. `star_gift` (`star`, lát 7)
 
@@ -416,9 +418,11 @@ Index: `idx_status_couple_id (couple_id)` (index cho FK, cũng dùng khi đọc 
 | `message` | VARCHAR(200) | NOT NULL |
 | `created_at` | DATETIME(6) | NOT NULL |
 
-Index:
-- `(couple_id, receiver_id, created_at)`: lịch sử nhận (BR-SG-5).
-- `(couple_id, giver_id, created_at)`: lịch sử tặng (BR-SG-7).
+Index (ngoài index riêng cho từng khóa ngoại):
+- `idx_star_gift_couple_receiver_created (couple_id, receiver_id, created_at)`: lịch sử nhận (BR-SG-5), phân trang con trỏ `(created_at, id)` giảm dần.
+- `idx_star_gift_couple_giver_created (couple_id, giver_id, created_at)`: lịch sử tặng (BR-SG-7).
+
+Dòng không bao giờ bị sửa hay xóa trong khi cặp còn (BR-SG-4).
 
 ### 3.10. `daily_quota`: bộ đếm theo ngày dùng chung (`common`, lát 3)
 
@@ -611,7 +615,7 @@ Quy tắc chung (§7.3): kiểm tra nghiệp vụ luôn dùng các phép suy ra 
 |---|---|
 | `PairRequest` PENDING → ACCEPTED / DECLINED / CANCELLED | `UPDATE pair_request SET status = ?, resolved_at = :now WHERE id = ? AND status = 'PENDING' AND created_at > :cutoff` (gồm cả tự hủy hàng loạt theo BR-PR-10) |
 | `PairRequest` PENDING → EXPIRED (job) | `… SET status = 'EXPIRED', resolved_at = :now WHERE id = ? AND status = 'PENDING' AND created_at <= :cutoff` |
-| Tạo `Couple` | (Chốt muộn `ENDED` nếu cần, §3.1) → `READ_COMMITTED`, khóa 2 dòng `users` theo id tăng dần → chèn `couple` → gán `current_couple_id` (phải đúng 2 dòng) → tạo 2 `star_wallet` → hủy các lời mời PENDING khác của hai người |
+| Tạo `Couple` | (Chốt muộn `ENDED` nếu cần, §3.1) → `READ_COMMITTED`, khóa 2 dòng `users` theo id tăng dần → chèn `couple` → gán `current_couple_id` (phải đúng 2 dòng) → hủy các lời mời PENDING khác của hai người |
 | `Couple` ACTIVE → PAUSED | `UPDATE couple SET status = 'PAUSED', paused_at = :now, paused_by_id = :me WHERE id = ? AND status = 'ACTIVE'` |
 | `Couple` PAUSED → ACTIVE | `… SET status = 'ACTIVE', paused_at = NULL, paused_by_id = NULL WHERE id = ? AND status = 'PAUSED' AND paused_by_id = :me AND paused_at > :cutoff` |
 | `Couple` PAUSED → ENDED (job) | `… SET status = 'ENDED', ended_at = :now WHERE id = ? AND status = 'PAUSED' AND paused_at <= :cutoff`, rồi chạy kịch bản §6 |
@@ -643,7 +647,8 @@ Chạy lại sau khi đã commit thì bước 1 trả `0` dòng, nên không có
 | A gửi B và B gửi A cùng lúc | Khóa bi quan 2 dòng `users` theo id tăng dần, dưới `READ_COMMITTED` để kiểm tra sau khóa đọc bản mới nhất |
 | Đồng ý hai lời mời cùng lúc / người gửi vừa có cặp | `users.current_couple_id` gán có điều kiện `IS NULL`, phải đủ 2 dòng |
 | Đồng ý đúng lúc hủy / hết hạn | UPDATE `pair_request` có điều kiện `status = 'PENDING'` |
-| Hai lượt tặng vượt giới hạn ngày | `daily_quota` UNIQUE + `UPDATE … used + n <= limit` |
+| Hai lượt tặng vượt giới hạn ngày | `daily_quota` UNIQUE + `UPDATE … used + n <= limit` (cùng transaction với lượt tặng) |
+| Hai lượt cộng vào ví chưa có dòng | `star_wallet` UNIQUE(`couple_id`, `user_id`) + upsert nguyên tử |
 | Mở hai lần / hai Bí mật với số dư chỉ đủ một | UPDATE `secret` có điều kiện; `star_wallet` `WHERE balance >= price` + `CHECK balance >= 0` |
 | Mở đúng lúc đổi giá / rút lại / xóa | Điều kiện `status = 'SEALED' AND price = :seenPrice` |
 | Khôi phục đúng lúc hết 3 ngày | Hai điều kiện thời gian loại trừ nhau trên dòng `couple` |
@@ -670,7 +675,7 @@ Chạy lại sau khi đã commit thì bước 1 trả `0` dòng, nên không có
 | `diary_entry` | `diary` | 5 |
 | `saved_item` | `saved` | 5 |
 | `event`, `event_reminder` | `event` | 6 |
-| `star_wallet`, `star_gift` | `star` | 7 (tạo ví cho các cặp đang có) |
+| `star_wallet`, `star_gift` | `star` | 7 (ví tạo ở lượt nhận đầu tiên) |
 | `secret` | `secret` | 8 |
 | `notification` | `notification` | 6 (phần ghi, cho nhắc Sự kiện; danh sách ở lát 9) |
 | `archive`, `archive_item` | `breakup` | 10 |

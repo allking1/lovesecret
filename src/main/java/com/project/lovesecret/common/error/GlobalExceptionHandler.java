@@ -26,6 +26,7 @@ import org.springframework.validation.method.ParameterErrors;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -150,9 +151,16 @@ public class GlobalExceptionHandler {
         return validationError(Map.of(field, wrongTypeMessage(mismatch.getTargetType())));
     }
 
-    /** A path or query parameter of the wrong type. */
+    /**
+     * A path or query parameter of the wrong type. A query parameter is something the page chose (a tab, a
+     * filter), so it is reported under its name with what it accepts, like a body field; a path variable is not an
+     * input of the page and gets the generic message.
+     */
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     ResponseEntity<ApiError> handleUnreadableParameter(MethodArgumentTypeMismatchException ex) {
+        if (ex.getParameter().hasParameterAnnotation(RequestParam.class)) {
+            return validationError(Map.of(ex.getName(), wrongTypeMessage(ex.getRequiredType())));
+        }
         return respond(ErrorCode.VALIDATION_ERROR, ApiError.of(ErrorCode.VALIDATION_ERROR));
     }
 
@@ -201,6 +209,9 @@ public class GlobalExceptionHandler {
         if (targetType == LocalDate.class) {
             return "Ngày phải có dạng năm-tháng-ngày (yyyy-MM-dd) và là ngày có thật, ví dụ 2026-02-14.";
         }
+        if (isWholeNumber(targetType)) {
+            return "Ô này cần một số nguyên, không có phần thập phân.";
+        }
         if (targetType != null && (Number.class.isAssignableFrom(targetType) || isPrimitiveNumber(targetType))) {
             return "Ô này cần một số.";
         }
@@ -208,6 +219,17 @@ public class GlobalExceptionHandler {
             return "Ô này chỉ nhận true hoặc false.";
         }
         return "Giá trị không đúng kiểu dữ liệu của ô này.";
+    }
+
+    private static boolean isWholeNumber(Class<?> type) {
+        return type == Integer.class
+                || type == int.class
+                || type == Long.class
+                || type == long.class
+                || type == Short.class
+                || type == short.class
+                || type == Byte.class
+                || type == byte.class;
     }
 
     private static boolean isPrimitiveNumber(Class<?> type) {

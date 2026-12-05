@@ -6,5 +6,7 @@ package com.project.lovesecret.notification.api;
  */
 public enum NotificationType {
     /** A milestone of an event is 3 or 1 days away (BR-EV-7). */
-    EVENT_REMINDER
+    EVENT_REMINDER,
+    /** The partner gave the person stars (BR-SG-6). */
+    STAR_GIFT_RECEIVED
 }
