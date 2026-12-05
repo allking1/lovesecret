@@ -56,7 +56,7 @@ Response thành công trả thẳng dữ liệu (không bọc `{success, data}`)
 | 401 | Chưa đăng nhập, phiên đã hết hiệu lực, sai email/mật khẩu | `UNAUTHENTICATED`, `BAD_CREDENTIALS` |
 | 403 | Đã đăng nhập, thấy được dữ liệu nhưng không được làm thao tác này | `NOT_IN_COUPLE`, `NOT_AUTHOR`, `CANNOT_SAVE_OWN` |
 | 404 | Dữ liệu không tồn tại **hoặc** người gọi không được phép thấy (không phân biệt hai trường hợp, xem §7.1) | `NOT_FOUND` |
-| 409 | Thao tác hợp lệ nhưng xung đột với trạng thái hiện tại hoặc dữ liệu đã có | `EMAIL_TAKEN`, `ALREADY_PAIRED`, `PAIR_REQUEST_NOT_PENDING`, `COUPLE_PAUSED`, `SECRET_PRICE_CHANGED`, `DIARY_EDIT_WINDOW_CLOSED`, `ALREADY_SAVED`, `CONFLICT` |
+| 409 | Thao tác hợp lệ nhưng xung đột với trạng thái hiện tại hoặc dữ liệu đã có | `EMAIL_TAKEN`, `ALREADY_PAIRED`, `PAIR_REQUEST_NOT_PENDING`, `COUPLE_PAUSED`, `EVENT_LIMIT_REACHED`, `SECRET_PRICE_CHANGED`, `DIARY_EDIT_WINDOW_CLOSED`, `ALREADY_SAVED`, `CONFLICT` |
 | 422 | Vi phạm luật nghiệp vụ không thuộc các nhóm trên | `PAIR_REQUEST_REJECTED` (BR-PR-5) |
 | 429 | Vượt giới hạn tần suất / giới hạn theo ngày | `STAR_DAILY_LIMIT`, `PAIR_REQUEST_DAILY_LIMIT`, `PAIR_CODE_CHANGE_DAILY_LIMIT`, `LOGIN_LOCKED` |
 
@@ -191,14 +191,31 @@ Người không thuộc cặp đôi gọi API cần cặp đôi → `NOT_IN_COUP
 
 ### 5.2. Sự kiện (`Event`)
 - **BR-EV-1** Mỗi `Event` thuộc **một người** và **chỉ người đó thấy** (giữ bất ngờ).
-- **BR-EV-2** Trường: tên, ngày gốc, cách đếm `countType` ∈ {`DAY`, `MONTH`, `YEAR`}. Người tạo được sửa, xóa.
+- **BR-EV-2** Trường: tên, ngày gốc, cách đếm `countType` ∈ {`DAY`, `MONTH`, `YEAR`, `BIRTHDAY`}. Người tạo được sửa (chỉ các trường gửi lên), xóa (xóa hẳn, kèm các lượt nhắc đã ghi).
 - **BR-EV-3** **Đếm theo ngày:** ngày gốc là **ngày 1**. Ngày thứ N hôm nay = `ChronoUnit.DAYS.between(ngàyGốc, hômNay) + 1`. Mốc là mỗi **100 ngày** (`event.day-milestone-step`): mốc 100 ngày = ngày gốc + 99 ngày.
 - **BR-EV-4** **Đếm theo tháng / năm:** mốc thứ n = `ngàyGốc.plusMonths(n)` / `ngàyGốc.plusYears(n)`, **luôn tính từ ngày gốc**, không cộng nối tiếp từ mốc trước.
 - **BR-EV-5** Tháng đích không có ngày đó → **ngày cuối tháng** (hành vi mặc định của `LocalDate.plusMonths/plusYears`).
 - **BR-EV-6** "Hôm nay" tính theo `Asia/Ho_Chi_Minh`.
 - **BR-EV-7** Nhắc **trước 3 ngày và trước 1 ngày** mỗi mốc (`event.reminder-days-before`): tạo `Notification` trong web **và** gửi **email**.
-- **BR-EV-8** Ngày gốc từ **01/01/1900** đến **hôm nay** (không đếm ngược tới ngày tương lai). Mỗi người tối đa `limits.events-per-user` sự kiện. **Mốc tiếp theo** là mốc đầu tiên **≥ hôm nay**; nếu mốc rơi đúng hôm nay thì hiển thị "Hôm nay".
+- **BR-EV-8** Ngày gốc từ **01/01/1900** đến **hôm nay** (không đếm ngược tới ngày tương lai); hai cận có thông báo lỗi riêng trên ô `originDate`. Mỗi người tối đa `limits.events-per-user` sự kiện; tạo thêm khi đã đủ → `EVENT_LIMIT_REACHED` (409), kể cả khi hai tab tạo cùng lúc (§7.2). **Mốc tiếp theo** là mốc đầu tiên **≥ hôm nay**; nếu mốc rơi đúng hôm nay thì hiển thị "Hôm nay".
 - **BR-EV-9** Job nhắc chạy mỗi ngày lúc `event.reminder-time` (giờ `Asia/Ho_Chi_Minh`), chỉ nhắc khi hôm nay **đúng** là D-3 hoặc D-1 của mốc tiếp theo; **không nhắc bù** (sự kiện tạo khi đã qua D-3, hoặc ngày server không chạy). Mỗi bộ (sự kiện, ngày mốc, số ngày trước) chỉ nhắc **một lần**, đảm bảo bằng ràng buộc unique trong CSDL.
+
+- **BR-EV-10** **Hiển thị.** Mọi con số do server tính theo ngày `Asia/Ho_Chi_Minh` (BR-EV-6), frontend chỉ định dạng. Mỗi sự kiện có **con dấu** (`elapsed`: số + đơn vị) và **mốc tiếp theo** (`nextMilestone`: ngày, số đạt được ở mốc, số ngày còn lại; đúng ngày mốc thì còn 0 ngày):
+
+  | Loại | Con dấu | Dòng dưới | Đúng ngày mốc |
+  |---|---|---|---|
+  | `DAY` | ngày thứ N (BR-EV-3), vd "412 ngày" | "Còn 88 ngày nữa là tròn 500 ngày" | "Hôm nay tròn 500 ngày" |
+  | `MONTH` | số tháng đã tròn, vd "21 tháng" | "Còn 15 ngày nữa là tròn 22 tháng" | "Hôm nay tròn 22 tháng" |
+  | `YEAR` | số năm đã tròn, vd "1 năm" | "Còn 166 ngày nữa là tròn 2 năm" | "Hôm nay tròn 2 năm" |
+  | `BIRTHDAY` | số ngày kể từ sinh nhật gần nhất, vd "294 ngày" | "Sinh nhật vào ngày 14/02/2027, còn 71 ngày" | con dấu "Hôm nay", huy hiệu quà "Hôm nay là sinh nhật" |
+
+  - **Số đã tròn** là n lớn nhất mà mốc thứ n ≤ hôm nay, tính bằng chính các mốc của BR-EV-4/5 (không dùng `ChronoUnit.MONTHS.between`, vì ngày gốc 31/01 thì hôm 28/02 đã tròn 1 tháng theo BR-EV-5 mà `between` cho 0).
+  - `MONTH`/`YEAR` chưa tròn 1 đơn vị: con dấu ghi ngày thứ N như `DAY` (vd "12 ngày", không ghi "0 tháng").
+  - `BIRTHDAY`: mốc là `ngàyGốc.plusYears(n)`, n ≥ 1, như `YEAR` (sinh 29/02 thì năm thường là 28/02, BR-EV-5); số ở mốc là tuổi tròn. Ngày gốc vẫn theo BR-EV-8.
+  - Giao diện hiện "Hôm nay" khi `nextMilestone.daysUntil = 0`, không dựa vào con dấu: sinh nhật có ngày gốc là hôm nay có con dấu 0 ngày nhưng sinh nhật đầu tiên còn 365 ngày.
+  - **Danh sách** xếp theo mốc tiếp theo gần nhất trước, cùng ngày thì theo id; phân trang con trỏ như mọi danh sách (§2).
+  - Còn 1 ngày tới mốc thì dòng dưới ghi "Ngày mai tròn 100 ngày" (`BIRTHDAY`: "Ngày mai là sinh nhật"); đúng ngày mốc dòng dưới là huy hiệu quà. Thẻ ghi tên, dưới tên là ngày gốc viết gọn ("20/10/2025"), không liệt kê kiểu "quen nhau từ ngày 20/12". Giọng ngọt ngào, ít chữ.
+  - Thông báo nhắc (BR-EV-7): "Còn 3 ngày nữa là “Ngày yêu nhau” tròn 500 ngày." / "Ngày mai là “Ngày yêu nhau” tròn 500 ngày."; sinh nhật: "Còn 3 ngày nữa là “Sinh nhật em” (14/02)." / "Ngày mai là “Sinh nhật em” (14/02)."
 
 Bảng kiểm thử bắt buộc cho tính mốc:
 
@@ -405,6 +422,8 @@ Mỗi tình huống sau phải cho kết quả đúng luật và có test đồn
 | Lưu | Lưu đúng lúc `PAUSED` → `ENDED` | Hoặc được lưu và có trong `Archive`, hoặc bị từ chối; không mất dữ liệu đã lưu thành công |
 | Chia tay | Một thao tác ghi (tặng sao, mở Bí mật, viết nhật ký, đổi Status…) đúng lúc người kia bấm chia tay | Thao tác hoặc hoàn tất trước khi `PAUSED`, hoặc bị từ chối với `COUPLE_PAUSED`. Cơ chế (chốt ở lát 4): mọi thao tác ghi khóa chia sẻ dòng `couple` rồi mới kiểm tra `ACTIVE`, trong cùng transaction với lệnh ghi |
 | Chia tay | Hai người cùng bấm chia tay | Chỉ một lần chuyển `PAUSED`, ghi đúng một người bấm |
+| Sự kiện | Tạo sự kiện thứ 100 ở hai tab cùng lúc (đang có 99) | Đúng một lượt thành công, lượt kia `EVENT_LIMIT_REACHED`; không bao giờ có 101. Cơ chế (chốt ở lát 6): khóa chia sẻ dòng `couple`, rồi khóa dòng `users` của chủ (`FOR UPDATE`), rồi mới đếm, ở `READ_COMMITTED` |
+| Sự kiện | Job nhắc chạy hai lần (kể cả song song); chạy đúng lúc chủ sự kiện sửa / xóa sự kiện; đúng lúc chia tay | Mỗi bộ (sự kiện, mốc, số ngày trước) nhắc tối đa một lần; nhắc theo ngày gốc sau khi sửa, không nhắc sự kiện vừa xóa; cặp vừa `PAUSED` thì không nhắc (và không nhắc bù). Cơ chế (chốt ở lát 6): mỗi lượt nhắc một transaction `READ_COMMITTED`, khóa chia sẻ dòng `couple` → khóa dòng `event` rồi tính lại mốc → kiểm tra `event_reminder` → chèn `event_reminder` + `notification`; UNIQUE là hàng rào cuối |
 | Ghép đôi | Đổi `pairCode` đúng lúc có người gửi yêu cầu bằng mã cũ | Yêu cầu dùng mã cũ hoặc tới trước khi đổi, hoặc thất bại theo BR-PR-5 |
 
 ### 7.3. Tác vụ định kỳ
@@ -433,7 +452,7 @@ Từ lát 2, mỗi lát gồm: **backend + test BR → file `http/<chức-năng>
 6. Sự kiện (5.2) kèm bảng test tính mốc.
 7. Tặng sao (5.5).
 8. Bí mật (5.6) kèm test đồng thời.
-9. Thông báo trong web (5.8), bổ sung dần vào các lát trên.
+9. Thông báo trong web (5.8), bổ sung dần vào các lát trên. Phần **ghi** (bảng `notification`, `NotificationApi.notify`) đã làm sớm ở lát 6 cho nhắc Sự kiện; lát 9 làm danh sách, chuông, đánh dấu đã đọc và nối các điểm phát còn lại.
 10. Chia tay & sao lưu (5.7).
 11. Email nhắc Sự kiện.
 
@@ -476,3 +495,5 @@ Ghi lại các quyết định đã chốt với người phát triển (dùng c
 | 01/12/2026 | Icon và hình nhật ký (lát 5) | Người phát triển chọn bằng ảnh so sánh: `i-quill` từ Tabler (MIT), `i-undo` từ Lucide (ISC, tương đương MIT nên cũng được dùng), `i-book-open` từ Oreo Doodle (MIT, nét vẽ tay); hình sổ nhật ký còn trắng tự sinh bằng hình học (Icons8 chỉ có tranh phẳng nhiều màu, không hợp nét mực). Giấy phép ghi ở `img/LICENSE-icons.txt` | §8 |
 | 04/12/2026 | Nhật ký: đăng ngay và viết lại (sửa lát 5) | Thêm nút **Đăng ngay** (bỏ qua thời gian còn lại, `PUBLISHED` luôn; bấm khi đã `PUBLISHED` vẫn thành công) và **Viết lại** (trang về trạng thái mới `DRAFT`: dừng đếm giờ, chỉ người viết thấy, sửa bao lâu cũng được). Đăng lại từ `DRAFT` cho 5 phút mới, thời điểm viết đổi thành lúc đăng lại (trang lên đầu dòng thời gian); trang `DRAFT` ghim ở khu "Đang viết" trên dòng thời gian. Trạng thái suy ra từ một mốc `publishAt` thay vì `createdAt + 5 phút`; một thao tác không được coi là xảy ra trước lần thay đổi trang gần nhất | §3, §4.3, BR-DI-2, BR-DI-3, BR-DI-6…8, BR-BR-2, §7.1, §7.2 |
 | 05/12/2026 | Nhật ký: lưu nháp từ ô viết (sửa lát 5) | Cạnh nút Viết có nút **Lưu nháp**: tạo thẳng trang `DRAFT` bằng `POST /api/diary-entries/drafts`, không ghép "viết rồi viết lại" thành hai request (nếu request thứ hai lỗi, trang kẹt ở `EDITABLE` và tự hiện cho người kia sau 5 phút). Kiểm tra nội dung, khóa cặp đôi và `PAUSED` như viết | BR-DI-8, BR-BR-2 |
+| 05/12/2026 | Sự kiện (lát 6) | Làm luôn job nhắc + thông báo trong web ở lát 6 (phần ghi của `notification` làm sớm; chuông, danh sách, đã đọc để lát 9; email để lát 11). Thêm cách đếm **Sinh nhật** (`BIRTHDAY`). Luật hiển thị BR-EV-10: con dấu ghi thời gian đã qua (số đã tròn tính theo chính các mốc), dòng dưới ghi số ngày còn tới mốc tiếp theo; `MONTH`/`YEAR` chưa tròn 1 đơn vị thì đếm ngày. Danh sách xếp mốc gần nhất trước. Ô ngày gốc gồm ba ô ngày / tháng / năm. Giọng văn ngọt ngào, trang trọng, ít chữ, không liệt kê kiểu "quen nhau từ ngày 20/12". Thêm mã `EVENT_LIMIT_REACHED`; giá trị sai kiểu trong JSON (cách đếm không có, ngày không có thật) báo lỗi theo ô | BR-EV-2, BR-EV-8…10, BR-NT-1, §2, §8 |
+| 05/12/2026 | Đồng thời Sự kiện (lát 6) | Tạo sự kiện khóa dòng `users` của chủ trước khi đếm (thứ tự `couple` → `users`); job nhắc mỗi lượt một transaction, khóa `couple` → `event`, tính lại mốc từ dòng mới nhất, UNIQUE `event_reminder` là hàng rào cuối; không dùng `INSERT … ON DUPLICATE KEY` vì Connector/J báo 1 dòng cả khi trùng nên không biết có cần tạo thông báo hay không. Thêm hai dòng vào §7.2 | BR-EV-8, BR-EV-9, BR-BR-2, §7.2, §7.3 |

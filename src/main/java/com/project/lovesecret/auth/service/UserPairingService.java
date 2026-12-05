@@ -15,7 +15,8 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * What the pairing module may do with {@code users}, published through {@code auth.api.UserApi}.
+ * What other modules may do with {@code users} (pairing, and the per-person lock of events), published through
+ * {@code auth.api.UserApi}.
  *
  * <p>Locks and the couple assignment are {@link Propagation#MANDATORY}: a lock taken outside the
  * pairing transaction would be released right after the statement, so the checks that follow would
@@ -52,6 +53,12 @@ public class UserPairingService {
         return users.findPairingRowsForUpdate(ids).stream()
                 .map(UserPairingService::toProfile)
                 .toList();
+    }
+
+    /** See {@code UserApi.lockUser}: serializes per-person counted inserts (BR-EV-8). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockUser(long userId) {
+        users.findPairingRowsForUpdate(List.of(userId));
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

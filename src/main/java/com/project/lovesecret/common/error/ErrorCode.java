@@ -63,6 +63,11 @@ public enum ErrorCode {
     /** A write while the couple is PAUSED (BR-BR-2). */
     COUPLE_PAUSED(HttpStatus.CONFLICT, CLIENT, "Cặp đôi đang tạm ngưng nên không thể thay đổi dữ liệu."),
 
+    // --- Events (SPEC 5.2) ---
+    /** BR-EV-8: the person already has {@code limits.events-per-user} events; the service puts the number in. */
+    EVENT_LIMIT_REACHED(
+            HttpStatus.CONFLICT, CLIENT, "Bạn đã có đủ số sự kiện tối đa. Xóa bớt một sự kiện để thêm sự kiện mới."),
+
     // --- Diary (SPEC 5.3) ---
     /**
      * Changing the partner's PUBLISHED entry in any way (BR-DI-3). Their EDITABLE or DRAFT entry is a 404

@@ -6,7 +6,8 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * The only way other modules read or change {@code users} (DATA-MODEL §3.1). Used by {@code pairing}.
+ * The only way other modules read or change {@code users} (DATA-MODEL §3.1). Used by {@code pairing},
+ * {@code diary} and {@code event}.
  *
  * <p>The locking and writing methods must run inside the caller's transaction (they fail otherwise):
  * a row lock only protects a decision while it is held, i.e. until the caller's transaction commits.
@@ -25,6 +26,13 @@ public interface UserApi {
      * row, two to lock both people of a request.
      */
     List<PairingProfile> lockForPairing(long... userIds);
+
+    /**
+     * Locks one user's row ({@code SELECT … FOR UPDATE}) until the caller's transaction ends, so that per-person
+     * "count, then insert" checks run one at a time (BR-EV-8: at most {@code limits.events-per-user} events).
+     * Lock order: after the couple row, like every write of couple data.
+     */
+    void lockUser(long userId);
 
     /**
      * Sets {@code current_couple_id} of both users if neither has one.

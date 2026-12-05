@@ -5,10 +5,13 @@ import com.project.lovesecret.common.web.RequestIdFilter;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Path;
+import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
 import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,6 +29,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.exc.MismatchedInputException;
 
 /**
  * Turns every exception that reaches a controller into the SPEC §2 error body. SYSTEM errors keep
@@ -130,9 +135,24 @@ public class GlobalExceptionHandler {
         return validationError(fields);
     }
 
-    /** Malformed JSON or a parameter of the wrong type. */
-    @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
-    ResponseEntity<ApiError> handleUnreadable(Exception ex) {
+    /**
+     * The body could not be read. A value of the wrong type in a known field (an unknown enum constant, a date
+     * that does not exist) is reported under that field, so the page can show it there; malformed JSON has no
+     * field and gets the generic message.
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    ResponseEntity<ApiError> handleUnreadableBody(HttpMessageNotReadableException ex) {
+        MismatchedInputException mismatch = causeOfType(ex, MismatchedInputException.class);
+        String field = mismatch == null ? null : lastPropertyName(mismatch);
+        if (field == null) {
+            return respond(ErrorCode.VALIDATION_ERROR, ApiError.of(ErrorCode.VALIDATION_ERROR));
+        }
+        return validationError(Map.of(field, wrongTypeMessage(mismatch.getTargetType())));
+    }
+
+    /** A path or query parameter of the wrong type. */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    ResponseEntity<ApiError> handleUnreadableParameter(MethodArgumentTypeMismatchException ex) {
         return respond(ErrorCode.VALIDATION_ERROR, ApiError.of(ErrorCode.VALIDATION_ERROR));
     }
 
@@ -165,6 +185,53 @@ public class GlobalExceptionHandler {
         String traceId = RequestIdFilter.currentId();
         log.error("Unhandled exception (traceId={})", traceId, ex);
         return respond(ErrorCode.INTERNAL_ERROR, ApiError.withTraceId(ErrorCode.INTERNAL_ERROR, traceId));
+    }
+
+    /**
+     * What the field expects, by its Java type. Only names from code (enum constants), never the value sent, so
+     * the message cannot echo user input.
+     */
+    static String wrongTypeMessage(Class<?> targetType) {
+        if (targetType != null && targetType.isEnum()) {
+            String allowed = Arrays.stream(targetType.getEnumConstants())
+                    .map(constant -> ((Enum<?>) constant).name())
+                    .collect(Collectors.joining(", "));
+            return "Giá trị này không được nhận. Chọn một trong: " + allowed + ".";
+        }
+        if (targetType == LocalDate.class) {
+            return "Ngày phải có dạng năm-tháng-ngày (yyyy-MM-dd) và là ngày có thật, ví dụ 2026-02-14.";
+        }
+        if (targetType != null && (Number.class.isAssignableFrom(targetType) || isPrimitiveNumber(targetType))) {
+            return "Ô này cần một số.";
+        }
+        if (targetType == Boolean.class || targetType == boolean.class) {
+            return "Ô này chỉ nhận true hoặc false.";
+        }
+        return "Giá trị không đúng kiểu dữ liệu của ô này.";
+    }
+
+    private static boolean isPrimitiveNumber(Class<?> type) {
+        return type.isPrimitive() && type != boolean.class && type != char.class && type != void.class;
+    }
+
+    /** Deepest named property of the JSON path, e.g. {@code countType}; {@code null} at the top level. */
+    private static String lastPropertyName(MismatchedInputException ex) {
+        String name = null;
+        for (JacksonException.Reference reference : ex.getPath()) {
+            if (reference.getPropertyName() != null) {
+                name = reference.getPropertyName();
+            }
+        }
+        return name;
+    }
+
+    private static <T extends Throwable> T causeOfType(Throwable ex, Class<T> type) {
+        for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+            if (type.isInstance(cause)) {
+                return type.cast(cause);
+            }
+        }
+        return null;
     }
 
     private static void addFieldErrors(Map<String, String> fields, Iterable<FieldError> errors) {

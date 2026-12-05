@@ -297,10 +297,18 @@ Index: `(status, paused_at)` cho job `ENDED`.
 | `owner_id` | BIGINT | NOT NULL, FK → `users`. **Chỉ chủ sở hữu thấy** (BR-EV-1): mọi truy vấn lọc `owner_id = :me` |
 | `name` | VARCHAR(100) | NOT NULL |
 | `origin_date` | DATE | NOT NULL. Từ 1900-01-01 đến hôm nay; kiểm tra ở Java vì "hôm nay" phụ thuộc `Clock` (BR-EV-8) |
-| `count_type` | VARCHAR(5) | NOT NULL, CHECK ∈ {`DAY`,`MONTH`,`YEAR`} |
+| `count_type` | VARCHAR(8) | NOT NULL, CHECK ∈ {`DAY`,`MONTH`,`YEAR`,`BIRTHDAY`} (`BIRTHDAY` thêm ở lát 6, BR-EV-10) |
 | `created_at`, `updated_at` | DATETIME(6) | NOT NULL |
 
-Index: `(couple_id, owner_id)`.
+CHECK `origin_date >= '1900-01-01'` (cận dưới của BR-EV-8; cận trên là "hôm nay" nên kiểm ở Java).
+
+Index (chốt ở lát 6):
+- `idx_event_owner_id (owner_id)`: đỡ khóa ngoại, đồng thời phục vụ danh sách (`owner_id = ? AND couple_id = ?`) và phép đếm giới hạn BR-EV-8. Mỗi người tối đa 100 dòng nên lọc thêm `couple_id` trên các dòng đó là đủ.
+- `idx_event_couple_id (couple_id)`: đỡ khóa ngoại, xóa theo cặp khi `ENDED`.
+- Bỏ index ghép `(couple_id, owner_id)` của bản thiết kế đầu: không truy vấn nào cần thêm nó.
+
+- **Thứ tự danh sách** (mốc gần nhất trước) phụ thuộc hôm nay nên không lấy được từ index: service đọc hết sự kiện của người gọi (≤ 100), tính mốc, sắp xếp rồi cắt trang theo con trỏ `(ngày mốc, id)`.
+- **Giới hạn 100 sự kiện khi hai tab tạo cùng lúc** (§7.2): tạo sự kiện khóa chia sẻ dòng `couple` (`CoupleApi.lockForWrite`), rồi khóa dòng `users` của chủ (`FOR UPDATE`, qua `UserApi.lockUser`), rồi mới đếm, ở `READ_COMMITTED`. Hai lượt tạo của cùng một người vì thế xếp hàng trên dòng `users`, lượt sau đếm thấy lượt trước. *Vì sao khóa dòng `users`:* không có dòng nào khác để khóa khi đếm một tập có thể rỗng; khóa `couple` độc quyền thì chặn cả người kia. Thứ tự `couple` → `users` khớp quy ước chung.
 
 - **`Milestone` không lưu**: tính bằng hàm thuần từ `origin_date`, `count_type`, hôm nay (BR-EV-3/4/5). Sửa ngày gốc thì mốc tự đúng.
 - Có `couple_id` dù Sự kiện là của một người, vì nó bị xóa khi `ENDED` (BR-BR-5) và người không có cặp không dùng được Sự kiện.
@@ -317,10 +325,18 @@ Index: `(couple_id, owner_id)`.
 
 **UNIQUE(`event_id`, `milestone_date`, `days_before`)**: mỗi bộ chỉ nhắc một lần (BR-EV-9), nên job chạy lại vẫn an toàn (§7.3).
 
-- **Mỗi lần nhắc là một transaction riêng**, gồm chèn `event_reminder` và `notification`. Chèn trùng UNIQUE thì chỉ transaction đó rollback; job bắt lỗi **ở ngoài** transaction rồi bỏ qua.
-- *Vì sao không gộp cả đợt vào một transaction:* khi Hibernate gặp lỗi UNIQUE, transaction đã bị đánh dấu rollback-only. Bắt lỗi bên trong cũng không cứu được, và mọi lượt nhắc mới cùng đợt bị mất theo. Vì không nhắc bù, những lượt đó mất hẳn.
-- Email gửi `@Async` **sau khi commit**.
-- Job chỉ quét Sự kiện của cặp `ACTIVE` (BR-BR-2: `PAUSED` thì dừng nhắc).
+Cơ chế job (chốt ở lát 6):
+- Job chạy mỗi ngày lúc `event.reminder-time` giờ `app.timezone` (`CronTrigger` dựng từ cấu hình). Quét theo lô id các sự kiện của cặp `ACTIVE` (BR-BR-2), ngoài transaction, tính trong bộ nhớ xem sự kiện nào có vẻ tới D-3/D-1; chỉ những sự kiện đó mới mở transaction.
+- **Mỗi lượt nhắc là một transaction riêng** (`READ_COMMITTED`):
+  1. `CoupleApi.lockForWrite(chủ)`: khóa chia sẻ dòng `couple`; cặp vừa `PAUSED` thì bỏ qua lượt đó, khôi phục rồi cũng không nhắc bù.
+  2. Khóa dòng `event` (`FOR UPDATE`) và tính lại mốc từ dòng mới nhất: người dùng có thể vừa sửa ngày gốc hoặc xóa sự kiện.
+  3. Đã có `event_reminder` cho bộ đó thì thôi.
+  4. Chèn `event_reminder`, rồi `NotificationApi.notify` (cùng transaction, `MANDATORY`).
+- *Vì sao một transaction cho mỗi lượt:* một lượt lỗi chỉ rollback chính nó. Gộp cả đợt thì một lỗi làm mất mọi lượt cùng đợt, và vì không nhắc bù nên mất hẳn.
+- *Vì sao khóa dòng `event` thay vì bắt lỗi UNIQUE:* hai lần chạy job (hoặc job và thao tác sửa/xóa) xếp hàng trên dòng `event`; lần sau đọc `READ_COMMITTED` nên thấy lượt nhắc lần trước đã ghi, không có lỗi nào phải bắt. UNIQUE vẫn là hàng rào cuối (job ghi log `warn` nếu gặp). Bản thiết kế đầu ghi "bắt lỗi UNIQUE ở ngoài transaction"; cách này gọn hơn vì không dựa vào exception.
+- *Vì sao không dùng `INSERT … ON DUPLICATE KEY UPDATE`:* Connector/J mặc định báo "1 dòng bị ảnh hưởng" cả khi trùng (`useAffectedRows=false`), nên không biết lượt này có mới hay không để tạo thông báo.
+- Thứ tự khóa `couple` → `event` → `users` (khóa đọc ngầm qua khóa ngoại của `notification`) khớp các thao tác khác.
+- Email (lát 11) gửi `@Async` **sau khi commit**.
 
 ### 3.6. `diary_entry` (`diary`, lát 5)
 
@@ -518,7 +534,7 @@ Index: `(archive_id, written_at)`.
 
 **Vì sao sao chép thay vì tham chiếu** (đã chốt với người phát triển): sau `ENDED`, các bảng đang dùng chỉ còn dữ liệu của cặp còn hiệu lực. Không truy vấn nhật ký/Bí mật nào phải nhớ loại cặp `ENDED`, và không có đường nào để dữ liệu cũ lộ qua API hiện tại. Archive tự đứng một mình nên chỉ đọc là điều hiển nhiên. Cái giá phải trả là chép nội dung một lần, không đáng kể ở quy mô đồ án.
 
-### 3.15. `notification` (`notification`, lát 9; các lát trước nối điểm phát vào khi làm lát 9)
+### 3.15. `notification` (`notification`; bảng và phần ghi làm sớm ở lát 6 cho nhắc Sự kiện, danh sách/đọc ở lát 9)
 
 | Cột | Kiểu | Ràng buộc / ghi chú |
 |---|---|---|
@@ -530,8 +546,11 @@ Index: `(archive_id, written_at)`.
 | `read_at` | DATETIME(6) | NULL nghĩa là chưa đọc |
 
 Index:
-- `(user_id, created_at, id)`: danh sách mới nhất trước.
-- `(user_id, read_at)`: đếm chưa đọc, hỏi lại mỗi 30 giây (BR-NT-5).
+- `idx_notification_user_id (user_id)`: đỡ khóa ngoại (lát 6).
+- `(user_id, created_at, id)`: danh sách mới nhất trước (thêm ở lát 9, cùng truy vấn cần nó).
+- `(user_id, read_at)`: đếm chưa đọc, hỏi lại mỗi 30 giây (BR-NT-5; thêm ở lát 9).
+
+- Tạo thông báo chỉ qua `NotificationApi.notify`, `propagation = MANDATORY`: thông báo luôn commit/rollback cùng thay đổi gây ra nó.
 
 - **Không có `couple_id` và không trỏ tới dữ liệu gốc** (BR-NT-4): thông báo thuộc về người dùng, còn lại sau `ENDED`, đọc được dù bản gốc đã bị xóa.
 - Không cần khóa chống trùng riêng. Thông báo do job tạo chỉ được tạo bởi bên **thắng** UPDATE có điều kiện (hết hạn, `ENDED`) hoặc chèn được `event_reminder`, nên job chạy lại cũng không tạo trùng (§7.3).
@@ -636,7 +655,9 @@ Chạy lại sau khi đã commit thì bước 1 trả `0` dòng, nên không có
 | Ghi đúng lúc chia tay; hai người cùng chia tay | Dòng `couple` làm điểm khóa: mọi thao tác ghi gọi `CoupleAccessService.lockForWrite` (`SELECT … FOR SHARE` dòng `couple`, rồi mới kiểm tra `ACTIVE`, `propagation = MANDATORY` để khóa giữ tới lúc commit); chia tay là UPDATE có điều kiện `status = 'ACTIVE'`, cần khóa ghi nên xếp hàng sau các thao tác ghi đang chạy. Thứ tự khóa: `couple` trước, bảng dữ liệu sau |
 | Đổi mã đúng lúc có người gửi bằng mã cũ | Gửi lời mời khóa dòng `users` của chủ mã rồi **đọc lại `pair_code`** từ dòng đã khóa; đổi mã cũng ghi dòng đó, nên hai bên xếp hàng |
 | Ghép đôi lại khi cặp cũ hết `PAUSED` mà job chưa chạy | Chốt muộn `ENDED` trong transaction riêng trước khi khóa `users` (thứ tự khóa `couple` → `users`) |
-| Job nhắc / `ENDED` chạy hai lần | UNIQUE `event_reminder`, UNIQUE `archive` |
+| Tạo sự kiện thứ 100 ở hai tab | Khóa dòng `users` của chủ (`FOR UPDATE`) sau khóa `couple`, rồi đếm ở `READ_COMMITTED` (§3.4) |
+| Job nhắc chạy hai lần / đúng lúc sửa, xóa sự kiện / đúng lúc chia tay | Mỗi lượt khóa `couple` (chia sẻ) → `event` (`FOR UPDATE`), tính lại mốc, kiểm tra `event_reminder` ở `READ_COMMITTED`; UNIQUE `event_reminder` là hàng rào cuối (§3.5) |
+| `ENDED` chạy hai lần | UNIQUE `archive` |
 
 ## 8. Bảng → package → lát
 
@@ -651,7 +672,7 @@ Chạy lại sau khi đã commit thì bước 1 trả `0` dòng, nên không có
 | `event`, `event_reminder` | `event` | 6 |
 | `star_wallet`, `star_gift` | `star` | 7 (tạo ví cho các cặp đang có) |
 | `secret` | `secret` | 8 |
-| `notification` | `notification` | 9 |
+| `notification` | `notification` | 6 (phần ghi, cho nhắc Sự kiện; danh sách ở lát 9) |
 | `archive`, `archive_item` | `breakup` | 10 |
 
 ## 9. Ma trận luật → dữ liệu
@@ -662,7 +683,7 @@ Chạy lại sau khi đã commit thì bước 1 trả `0` dòng, nên không có
 | BR-AC-6 | `remember_me_token` (series UK, token_hash, previous_token_hash, expires_at); `users.credentials_version` |
 | BR-PC-1…3 | `users.pair_code` UK; `daily_quota` `PAIR_CODE_CHANGE` |
 | BR-PR-1…14 | `pair_request`; `users.current_couple_id`, `accept_pair_requests`; `daily_quota` `PAIR_REQUEST` |
-| BR-EV-1…9 | `event`; `event_reminder` UK |
+| BR-EV-1…10 | `event`; `event_reminder` UK |
 | BR-DI-1…8 | `diary_entry` (trạng thái suy ra từ `publish_at`) |
 | BR-ST-1…3 | `status` (PK `user_id`) |
 | BR-SG-1…7 | `star_gift`, `star_wallet`, `daily_quota` `STAR_GIFT` |

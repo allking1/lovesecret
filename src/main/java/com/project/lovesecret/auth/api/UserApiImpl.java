@@ -33,6 +33,11 @@ class UserApiImpl implements UserApi {
     }
 
     @Override
+    public void lockUser(long userId) {
+        service.lockUser(userId);
+    }
+
+    @Override
     public int assignCouple(long coupleId, long userA, long userB) {
         return service.assignCouple(coupleId, userA, userB);
     }
