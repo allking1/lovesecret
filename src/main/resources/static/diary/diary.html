@@ -20,7 +20,7 @@
       <div class="banner__body"><span class="banner__title">Cặp đôi đang tạm ngưng.</span></div>
     </div>
 
-    <!-- Ô viết trang mới (BR-DI-1, BR-DI-2). Khi PAUSED: fieldset bị khóa. -->
+    <!-- Ô viết trang mới (BR-DI-1, BR-DI-2), Lưu nháp cất vào "Đang viết" (BR-DI-8). Khi PAUSED: fieldset bị khóa. -->
     <fieldset class="lockable" id="composer-lock">
       <form class="composer" id="composer" novalidate>
         <div class="field">
@@ -30,13 +30,21 @@
         </div>
         <div class="composer__actions">
           <p class="locked-note" id="composer-locked-note" hidden><svg class="icon icon--sm" aria-hidden="true"><use href="/img/icons.svg#i-lock"></use></svg>Hai bạn chỉ đọc và lưu được.</p>
+          <button type="button" class="btn btn--secondary" id="composer-draft" disabled><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-check"></use></svg>Lưu nháp</button>
           <button type="submit" class="btn btn--primary" id="composer-submit" disabled><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-quill"></use></svg>Viết</button>
         </div>
       </form>
     </fieldset>
 
+    <!-- Đang viết (BR-DI-8): trang người viết đã bấm "Viết lại", chỉ người viết thấy. diary.js chỉ hiện khi có trang. -->
+    <section class="stack stack--lg" id="drafts-section" aria-labelledby="drafts-title" hidden>
+      <h2 class="section-title section-title--sm" id="drafts-title">Đang viết</h2>
+      <ol class="timeline" id="drafts-list" aria-labelledby="drafts-title"></ol>
+    </section>
+
     <!-- Dòng thời gian (BR-DI-6): diary.js đổi nội dung theo trạng thái đang tải / rỗng / lỗi / có trang. -->
     <section class="stack stack--lg" aria-labelledby="timeline-title">
+      <!-- Chỉ hiện ra (diary.js) khi khu "Đang viết" đang hiện. -->
       <h2 class="visually-hidden" id="timeline-title">Dòng thời gian</h2>
       <!-- Báo cho trình đọc màn hình khi lần làm mới mang trang mới của người ấy tới. -->
       <p class="visually-hidden" role="status" id="timeline-status"></p>

@@ -71,7 +71,8 @@ class DiaryApiTest {
                 .andExpect(jsonPath("$.mine").value(true))
                 .andExpect(jsonPath("$.authorName").value("An"))
                 .andExpect(jsonPath("$.content").value("Trang đầu tiên"))
-                .andExpect(jsonPath("$.createdAt").value(now.toString()))
+                .andExpect(jsonPath("$.writtenAt").value(now.toString()))
+                .andExpect(jsonPath("$.state").value("EDITABLE"))
                 .andExpect(jsonPath("$.editableUntil").value(now.plus(window()).toString()))
                 .andExpect(jsonPath("$.editRemainingMs").value(window().toMillis()))
                 .andExpect(jsonPath("$.savedItemId").doesNotExist())
@@ -86,8 +87,9 @@ class DiaryApiTest {
                 .isEqualTo(an);
         assertThat(jdbc.queryForObject("SELECT couple_id FROM diary_entry WHERE id = ?", Long.class, id))
                 .isEqualTo(pair.coupleId());
-        assertThat(jdbc.queryForObject("SELECT created_at FROM diary_entry WHERE id = ?", LocalDateTime.class, id))
+        assertThat(jdbc.queryForObject("SELECT written_at FROM diary_entry WHERE id = ?", LocalDateTime.class, id))
                 .isEqualTo(TestPairing.utc(now));
+        assertThat(TestDiary.publishAtOf(jdbc, id)).isEqualTo(now.plus(window()));
     }
 
     @Test
@@ -231,7 +233,7 @@ class DiaryApiTest {
         assertThat(TestDiary.contentOf(jdbc, id)).isEqualTo("Chưa cho xem");
     }
 
-    // --- BR-DI-3: PUBLISHED from createdAt + 5 minutes; nobody edits or deletes it ---
+    // --- BR-DI-3: PUBLISHED from writtenAt + 5 minutes; nobody edits or deletes it ---
 
     @Test
     void BR_DI_3_editBoundary() throws Exception {
@@ -299,7 +301,8 @@ class DiaryApiTest {
         TestDiary.timeline(mvc, pair.b()).andExpect(jsonPath("$.items.length()").value(1));
         // Only what the partner may see: no deadline, no ids of people, no e-mail.
         Map<String, Object> fields = JsonPath.read(view, "$");
-        assertThat(fields).containsOnlyKeys("id", "mine", "authorName", "content", "createdAt");
+        assertThat(fields).containsOnlyKeys("id", "mine", "authorName", "content", "writtenAt", "state");
+        assertThat(fields).containsEntry("state", "PUBLISHED");
         assertThat(view).doesNotContain("@mail.com");
     }
 
@@ -351,8 +354,8 @@ class DiaryApiTest {
         List<Long> ids = new ArrayList<>(); // oldest first
         for (int i = 0; i < 21; i++) {
             // Two pages share each timestamp, so the id breaks ties; authors alternate.
-            Instant createdAt = start.plus(Duration.ofMinutes(i / 2));
-            ids.add(TestDiary.insertEntry(jdbc, pair.coupleId(), i % 2 == 0 ? an : binh, "Trang " + i, createdAt));
+            Instant writtenAt = start.plus(Duration.ofMinutes(i / 2));
+            ids.add(TestDiary.insertEntry(jdbc, pair.coupleId(), i % 2 == 0 ? an : binh, "Trang " + i, writtenAt));
         }
         List<Long> newestFirst = ids.reversed();
 
@@ -379,9 +382,9 @@ class DiaryApiTest {
         assertThat(all).containsExactlyElementsOf(newestFirst);
     }
 
-    /** A page of the partner turning PUBLISHED later still sits at its creation time, below newer pages. */
+    /** A page of the partner turning PUBLISHED later still sits at its written time, below newer pages. */
     @Test
-    void BR_DI_6_orderedByCreationTime_notByWhenItBecameVisible() throws Exception {
+    void BR_DI_6_orderedByWrittenTime_notByWhenItBecameVisible() throws Exception {
         long fromBinh = TestDiary.writeId(mvc, pair.b(), "Bình viết trước");
         clock.advance(Duration.ofMinutes(1));
         long fromAn = TestDiary.writeId(mvc, pair.a(), "An viết sau");

@@ -911,8 +911,10 @@ button.avatar { cursor: pointer; padding: 0; }
   border-radius: var(--radius-button);
 }
 
-/* Trang còn EDITABLE (trong 5 phút): khung đứt nét, chỉ người viết thấy. */
-.entry--editable {
+/* Trang còn EDITABLE (trong 5 phút) hoặc DRAFT (đang viết lại, không tính giờ): khung đứt nét,
+   chỉ người viết thấy. */
+.entry--editable,
+.entry--draft {
   padding: var(--space-5) var(--space-3);
   border-color: var(--color-petal-edge);
   background: var(--color-surface);
@@ -939,7 +941,6 @@ button.avatar { cursor: pointer; padding: 0; }
 
 /* Trang chủ: trang gọn, cắt còn 3 dòng, không có nút. */
 .entry--compact { gap: var(--space-2); }
-.entry--compact .entry__date { font-size: var(--text-lg); }
 .entry--compact .entry__signature { font-size: var(--text-xl); }
 .entry--compact .entry__body {
   display: -webkit-box;
@@ -1006,12 +1007,34 @@ button.avatar { cursor: pointer; padding: 0; }
   gap: var(--space-1) var(--space-3);
 }
 
+/* Ngày viết tay, cùng cỡ với chữ trang nhật ký. */
 .entry__date {
   font-family: var(--font-script);
   font-weight: var(--weight-semibold);
-  font-size: var(--text-xl);
+  font-size: var(--text-base);
   line-height: 1.3;
   color: var(--color-ink);
+}
+
+/* Giờ viết: ẩn kiểu .visually-hidden (trình đọc màn hình vẫn đọc), hiện dần sau ngày khi rê chuột vào
+   trang hoặc khi trang có focus (trang có tabindex="-1": bấm hay chạm vào trang cũng là focus). */
+.entry__time {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.entry:hover .entry__time,
+.entry:focus-within .entry__time {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  animation: rise-in var(--duration-base) var(--ease) both;
 }
 
 .entry__body {

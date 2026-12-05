@@ -230,12 +230,13 @@ function mountDiaryExamples() {
   const MINUTE = 60 * 1000;
   const at = (minutesAgo) => new Date(Date.now() - minutesAgo * MINUTE).toISOString();
   let nextId = 100;
-  const page = (content, { mine = false, minutesAgo = 60, left = null, savedItemId = null } = {}) => ({
+  const page = (content, { mine = false, minutesAgo = 60, left = null, savedItemId = null, draft = false } = {}) => ({
     id: nextId++,
     mine,
     authorName: mine ? 'Linh' : 'Khoa',
     content,
-    createdAt: at(minutesAgo),
+    writtenAt: at(minutesAgo),
+    state: draft ? 'DRAFT' : left == null ? 'PUBLISHED' : 'EDITABLE',
     editableUntil: left == null ? null : new Date(Date.now() + left).toISOString(),
     editRemainingMs: left,
     savedItemId,
@@ -264,8 +265,24 @@ function mountDiaryExamples() {
   const fake = {
     // Like the server, the answer carries the time left now, not the time left when first loaded.
     onEdit: (entry, content) =>
-      wait(600).then(() => ({ ...entry, content: validate(content), editRemainingMs: Date.parse(entry.editableUntil) - Date.now() })),
+      wait(600).then(() => ({
+        ...entry,
+        content: validate(content),
+        editRemainingMs: entry.editableUntil ? Date.parse(entry.editableUntil) - Date.now() : null,
+      })),
     onWithdraw: () => wait(400),
+    // Same answers as POST /publish, /redraft, /submit (BR-DI-7, BR-DI-8).
+    onPublish: (entry) => wait(400, { ...entry, state: 'PUBLISHED', editableUntil: null, editRemainingMs: null }),
+    onRedraft: (entry) => wait(400, { ...entry, state: 'DRAFT', editableUntil: null, editRemainingMs: null }),
+    onSubmit: (entry, content) =>
+      wait(500).then(() => ({
+        ...entry,
+        content: validate(content),
+        state: 'EDITABLE',
+        writtenAt: now(),
+        editableUntil: new Date(Date.now() + 5 * MINUTE).toISOString(),
+        editRemainingMs: 5 * MINUTE,
+      })),
     onToggleSave: (entry, save) => wait(400, save ? nextId++ : null),
     onUnsave: () => wait(400),
     onCopyToDraft: (text) => {
@@ -279,11 +296,16 @@ function mountDiaryExamples() {
   const mount = (data, options = {}) => mountEntry(data, { now: now(), ...fake, ...options });
   const slot = (key) => $(`[data-sg-diary="${key}"]`);
   const still = { focus: false }; // static examples must not grab focus on load
-  // A list item whose page takes itself out of the list once withdrawn or unsaved.
+  // A list item whose page takes itself out of the list once withdrawn or unsaved, and comes back
+  // in the same place after Viết lại / Đăng (the diary page moves it to the other list instead).
   const listed = (data, options) => {
     const li = el('li');
-    const controller = mount(data, { ...options, onRemoved: () => li.remove() });
-    li.append(controller.node);
+    const show = (entry, extra = {}) => {
+      const controller = mount(entry, { ...options, ...extra, onRemoved: () => li.remove(), onMoved: (next) => show(next, next.state === 'DRAFT' ? { edit: true } : { fresh: true }) });
+      li.replaceChildren(controller.node);
+      if (entry.state === 'DRAFT' && extra.edit) controller.edit();
+    };
+    show(data);
     return li;
   };
 
@@ -295,8 +317,20 @@ function mountDiaryExamples() {
     listed(page('Đi dạo hồ Xuân Hương, gió lạnh mà vui.', { mine: true, minutesAgo: 2900 })),
   );
 
-  // The composer adds a fresh page at the top, as the diary page will.
+  // The composer adds a fresh page at the top, as the diary page will; "Lưu nháp" adds it to "Đang viết".
   const composer = $('#sg-composer');
+  $('#sg-composer-draft').addEventListener('click', () => {
+    clearFieldErrors(composer);
+    try {
+      const content = validate(composer.elements.content.value);
+      slot('drafts').prepend(listed(page(content, { mine: true, minutesAgo: 0, draft: true }), { fresh: true }));
+      composer.reset();
+      composer.elements.content.dispatchEvent(new Event('input'));
+      toast('Đã lưu nháp vào Đang viết.');
+    } catch (error) {
+      showFieldErrors(composer, error);
+    }
+  });
   composer.addEventListener('submit', (event) => {
     event.preventDefault();
     clearFieldErrors(composer);
@@ -313,7 +347,13 @@ function mountDiaryExamples() {
 
   const longText =
     'Hôm nay là ngày đầu tiên hai đứa nấu ăn chung. Khoa rửa rau, mình thái thịt, cuối cùng nồi canh mặn chát mà vẫn ăn hết. Sau đó đi bộ ra công viên, ngồi đếm máy bay bay qua đến tận khuya, kể chuyện hồi nhỏ ở quê.';
+  slot('drafts').append(
+    listed(page('Hôm qua anh nói vội quá. Viết lại cho đàng hoàng đã rồi mới gửi em.', { mine: true, minutesAgo: 90, draft: true })),
+  );
   mountEditing('editing', 'Mai nhớ mang ô nhé, trời báo chiều mưa.');
+  const draftEditing = mount(page('Viết lại cho kỹ.', { mine: true, minutesAgo: 30, draft: true }));
+  slot('editing-draft').replaceChildren(draftEditing.node);
+  draftEditing.edit('Hôm qua anh nói vội quá, cho anh xin lỗi nhé.', still);
   mountEditing('edit-error', '   ').form.requestSubmit();
   mountEditing('edit-closed', 'Thêm một dòng nữa cho trang này…', {
     onEdit: () =>
@@ -322,6 +362,7 @@ function mountDiaryExamples() {
       }),
   }).form.requestSubmit();
   slot('locked').append(mount(page('Hôm nay trời đẹp, đi chợ hoa với mẹ.', { minutesAgo: 600 }), { locked: true }).node);
+  slot('locked-draft').append(mount(page('Đang viết dở thì tạm ngưng.', { mine: true, minutesAgo: 600, draft: true }), { locked: true }).node);
   slot('compact').append(
     el('li', {}, mount(page(longText, { minutesAgo: 30 }), { compact: true }).node),
     el('li', {}, mount(page('Đi dạo hồ Xuân Hương, gió lạnh mà vui.', { mine: true, minutesAgo: 2, left: 3 * MINUTE }), { compact: true }).node),

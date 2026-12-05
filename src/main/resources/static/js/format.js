@@ -53,11 +53,16 @@ export function formatLocalDate(isoDate) {
   return `${d}/${m}/${y}`;
 }
 
-/** Handwritten date on a diary page: "21 tháng 11, 20:41" (year added when not this year). */
-export function formatLetterDate(value, now = new Date()) {
+/** Handwritten day on a diary page: "21 tháng 11" (year added when not this year). */
+export function formatLetterDay(value, now = new Date()) {
   const [y, m, d] = dayKey(value).split('-').map(Number);
   const year = y === Number(dayKey(now).slice(0, 4)) ? '' : ` năm ${y}`;
-  return `${d} tháng ${m}${year}, ${formatTime(value)}`;
+  return `${d} tháng ${m}${year}`;
+}
+
+/** Handwritten date on a diary page: "21 tháng 11, 20:41" (year added when not this year). */
+export function formatLetterDate(value, now = new Date()) {
+  return `${formatLetterDay(value, now)}, ${formatTime(value)}`;
 }
 
 /** Notification time: "vừa xong", "5 phút trước", "3 giờ trước", "Hôm qua, 21:30", "19/11/2026, 08:00". */

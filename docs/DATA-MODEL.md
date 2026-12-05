@@ -152,7 +152,8 @@ erDiagram
         bigint couple_id FK
         bigint author_id FK
         text content
-        datetime created_at
+        datetime written_at
+        datetime publish_at
         datetime updated_at
     }
     status {
@@ -329,23 +330,27 @@ Index: `(couple_id, owner_id)`.
 | `couple_id` | BIGINT | NOT NULL, FK |
 | `author_id` | BIGINT | NOT NULL, FK → `users` |
 | `content` | TEXT | NOT NULL (≤ 5.000 ký tự, kiểm tra ở Java) |
-| `created_at` | DATETIME(6) | NOT NULL. Mốc của cửa sổ sửa 5 phút |
-| `updated_at` | DATETIME(6) | NOT NULL |
+| `written_at` | DATETIME(6) | NOT NULL. Thời điểm viết: lúc viết, hoặc lúc đăng lại sau khi viết lại (BR-DI-8). Thứ tự dòng thời gian. V10 đổi tên từ `created_at` |
+| `publish_at` | DATETIME(6) | NULL. Thời điểm công khai (V10): `NULL` ⇔ `DRAFT`. Viết / đăng lại: `written_at + diary.edit-window`; đăng ngay: lúc bấm (BR-DI-7); lưu nháp từ ô viết: `NULL` ngay từ đầu (BR-DI-8) |
+| `updated_at` | DATETIME(6) | NOT NULL. Lần thay đổi gần nhất (viết, sửa, đăng ngay, viết lại, đăng lại) |
 
 Index (lát 5):
 - `idx_diary_entry_couple_id (couple_id)`, `idx_diary_entry_author_id (author_id)`: index riêng cho hai khóa ngoại, khai báo trước (luật `persistence.md`).
-- `idx_diary_entry_timeline (couple_id, created_at, id)`: dòng thời gian mới nhất trước, phân trang con trỏ (BR-DI-6).
+- `idx_diary_entry_timeline (couple_id, written_at, id)`: dòng thời gian mới nhất trước, phân trang con trỏ (BR-DI-6). MySQL giữ index khi V10 đổi tên cột. Khu "Đang viết" (`author_id = :me AND publish_at IS NULL`) đi qua `idx_diary_entry_author_id`: mỗi người chỉ có vài trang đang viết, không cần index riêng.
 
-- **Không có cột `status`**: `EDITABLE` ⇔ `now < created_at + diary.edit-window`, ngược lại là `PUBLISHED` (BR-DI-3). Có cột trạng thái thì phải có job đổi nó đúng lúc, và giữa hai lần job chạy dữ liệu sẽ sai.
-- Dòng thời gian của một người: `couple_id = :c AND (author_id = :me OR created_at <= :cutoff)`, với `cutoff = now − 5 phút`: trang của mình ở mọi trạng thái, trang của người kia chỉ khi đã `PUBLISHED`.
-- Viết đi qua `CoupleApi.lockForWrite` (khóa chia sẻ dòng `couple`) rồi mới chèn.
-- **Sửa/thu hồi (lát 5)**, `@Transactional(isolation = READ_COMMITTED)`:
-  1. `CoupleApi.lockForWrite`: `PAUSED` thì từ chối, kể cả trang còn `EDITABLE` (BR-BR-2).
+- **Không có cột `status`**, chỉ một mốc `publish_at`: `DRAFT` ⇔ `publish_at IS NULL`; `EDITABLE` ⇔ `now < publish_at`; `PUBLISHED` ⇔ `publish_at <= now` (SPEC §4.3). Hết 5 phút vẫn không cần job: mốc đã ghi sẵn lúc viết. Đăng ngay chỉ kéo mốc về lúc bấm, viết lại xóa mốc, đăng lại đặt mốc mới. *Vì sao lưu mốc chứ không suy ra từ `created_at + 5 phút` như trước:* đăng ngay và viết lại làm thời điểm công khai không còn là một hàm của lúc viết. Cấu hình `diary.edit-window` đổi thì chỉ áp dụng cho trang viết / đăng lại sau đó. V10 điền `publish_at = created_at + 5 phút` cho các dòng có sẵn (giá trị mặc định của cấu hình).
+- Trang đã đăng ngay có `publish_at = updated_at` (đăng ngay đặt cả hai bằng lúc bấm); trang hết 5 phút thì `updated_at < publish_at`, vì mọi thay đổi đều xảy ra khi trang chưa `PUBLISHED`. Nhờ vậy thông báo từ chối nói đúng lý do mà không cần thêm cột (BR-DI-3).
+- Dòng thời gian của một người: `couple_id = :c AND publish_at IS NOT NULL AND (author_id = :me OR publish_at <= :now)`: trang của mình khi `EDITABLE` hoặc `PUBLISHED`, trang của người kia chỉ khi đã `PUBLISHED`; trang `DRAFT` ở khu "Đang viết" riêng (BR-DI-8).
+- Viết và lưu nháp từ ô viết đi qua `CoupleApi.lockForWrite` (khóa chia sẻ dòng `couple`) rồi mới chèn.
+- **Sửa / thu hồi / đăng ngay / viết lại / đăng lại (lát 5)**, `@Transactional(isolation = READ_COMMITTED)`:
+  1. `CoupleApi.lockForWrite`: `PAUSED` thì từ chối, kể cả trang còn `EDITABLE` hoặc `DRAFT` (BR-BR-2).
   2. Khóa dòng nhật ký `SELECT … FOR UPDATE` (`id`, `couple_id`).
-  3. Kiểm tra người viết, cửa sổ 5 phút (theo `now` đọc lúc nhận yêu cầu), rồi **chưa có `saved_item` nào trỏ tới trang này**.
-  4. Sửa (dirty checking trên entity vừa đọc dưới khóa) hoặc xóa.
+  3. Tính trạng thái tại `max(now, updated_at)`, với `now` đọc lúc nhận yêu cầu. Kiểm tra người viết, trạng thái chưa `PUBLISHED` (đăng ngay thì `PUBLISHED` là thành công luôn), rồi (trừ đăng ngay) **chưa có `saved_item` nào trỏ tới trang này**.
+  4. Đổi entity vừa đọc dưới khóa (dirty checking) hoặc xóa. `updated_at` = mốc ở bước 3.
 
-  *Vì sao khóa dòng chứ không chỉ `UPDATE … WHERE created_at > :cutoff`:* lưu (§3.12) cần đọc nội dung rồi chép sang bảng khác, nên hai bên phải xếp hàng trên cùng một dòng. Sửa/thu hồi giữ khóa ghi (X), lưu giữ khóa đọc (S) tới lúc commit. Nếu lưu tới trước thì sửa chờ, rồi thấy đã có bản lưu và bị từ chối. Nếu sửa tới trước thì lưu chờ, rồi chép đúng nội dung mới (hoặc thấy dòng đã mất). Tình huống này chỉ xảy ra đúng lúc hết 5 phút: yêu cầu sửa nhận lúc 4:59,999 còn hợp lệ, yêu cầu lưu nhận lúc 5:00 cũng hợp lệ.
+  *Vì sao `max(now, updated_at)`:* trước đây mốc công khai cố định từ lúc viết, nên xét theo giờ nhận yêu cầu luôn đúng. Giờ đăng ngay có thể đổi mốc: một yêu cầu sửa nhận lúc 10:00:01 mà phải chờ sau lần bấm đăng ngay lúc 10:00:02 (tab khác) vẫn thấy `now < publish_at` và sẽ sửa một trang người kia đã đọc được. Không cho thao tác nào được xét ở thời điểm sớm hơn lần thay đổi gần nhất đóng được lỗ này, mà biên 5 phút vẫn xét theo giờ nhận yêu cầu (hết 5 phút không đổi `updated_at`).
+
+  *Vì sao khóa dòng chứ không chỉ `UPDATE … WHERE publish_at > :now`:* lưu (§3.12) cần đọc nội dung rồi chép sang bảng khác, nên hai bên phải xếp hàng trên cùng một dòng. Sửa/thu hồi giữ khóa ghi (X), lưu giữ khóa đọc (S) tới lúc commit. Nếu lưu tới trước thì sửa chờ, rồi thấy đã có bản lưu và bị từ chối. Nếu sửa tới trước thì lưu chờ, rồi chép đúng nội dung mới (hoặc thấy dòng đã mất). Tình huống này chỉ xảy ra đúng lúc hết 5 phút: yêu cầu sửa nhận lúc 4:59,999 còn hợp lệ, yêu cầu lưu nhận lúc 5:00 cũng hợp lệ.
 
   *Vì sao `READ_COMMITTED`:* `CoupleApi` đọc `users` bằng một `SELECT` thường trước khi khóa. Ở `REPEATABLE READ`, lệnh đó chốt snapshot của transaction, nên bước 3 (một `SELECT` thường trên `saved_item`) có thể không thấy bản lưu vừa commit trong lúc sửa đang chờ khóa. Ở `READ_COMMITTED`, mỗi lệnh đọc thấy bản commit mới nhất.
 - **Thứ tự khóa của lát 5:** `couple` (chia sẻ) → `diary_entry` → `saved_item`. Các khóa ngầm qua khóa ngoại khi chèn (đọc trên `couple`, `users`) không đi ngược thứ tự này, vì không thao tác nào của lát giữ khóa ghi trên `users` hay `couple`.
@@ -571,7 +576,7 @@ Index:
 | Khái niệm | Suy ra từ |
 |---|---|
 | `Milestone` | `event.origin_date`, `count_type`, hôm nay (HCM) |
-| Trang nhật ký `EDITABLE` / `PUBLISHED` | `diary_entry.created_at + diary.edit-window` so với `now` |
+| Trang nhật ký `DRAFT` / `EDITABLE` / `PUBLISHED` | `diary_entry.publish_at` (`NULL`, sau `now`, không sau `now`) |
 | Status còn hiệu lực | `status.set_at + status.ttl > now` |
 | Lời mời đã hết hạn (trước khi job chốt) | `pair_request.created_at + pair.request.ttl ≤ now` |
 | Hết thời gian khôi phục | `couple.paused_at + breakup.pause-duration ≤ now` |
@@ -624,7 +629,8 @@ Chạy lại sau khi đã commit thì bước 1 trả `0` dòng, nên không có
 | Mở đúng lúc đổi giá / rút lại / xóa | Điều kiện `status = 'SEALED' AND price = :seenPrice` |
 | Khôi phục đúng lúc hết 3 ngày | Hai điều kiện thời gian loại trừ nhau trên dòng `couple` |
 | Sửa nhật ký đúng lúc hết 5 phút | Cửa sổ 5 phút kiểm tra theo `now` đọc lúc nhận yêu cầu, sau khi khóa dòng `diary_entry` (§3.6) |
-| Lưu đúng lúc người viết sửa / thu hồi trang vừa hết 5 phút | Khóa dòng `diary_entry`: sửa/thu hồi `FOR UPDATE`, lưu `FOR SHARE`; sửa/thu hồi kiểm tra "chưa có `saved_item`" dưới khóa, ở `READ_COMMITTED` (§3.6). Thứ tự khóa `couple` → `diary_entry` → `saved_item` |
+| Sửa / thu hồi / viết lại chờ sau lần bấm đăng ngay | Trạng thái xét tại `max(now, updated_at)` dưới khóa `FOR UPDATE` (§3.6) |
+| Lưu đúng lúc người viết sửa / thu hồi / viết lại trang vừa hết 5 phút | Khóa dòng `diary_entry`: sửa/thu hồi/viết lại `FOR UPDATE`, lưu `FOR SHARE`; các thao tác đó kiểm tra "chưa có `saved_item`" dưới khóa, ở `READ_COMMITTED` (§3.6). Thứ tự khóa `couple` → `diary_entry` → `saved_item` |
 | Lưu hai lần cùng lúc | UNIQUE `uk_saved_item_owner_source` |
 | Lưu đúng lúc xóa Bí mật / lúc `ENDED` | Khóa dòng `secret` / dòng `couple`; UNIQUE `saved_item` |
 | Ghi đúng lúc chia tay; hai người cùng chia tay | Dòng `couple` làm điểm khóa: mọi thao tác ghi gọi `CoupleAccessService.lockForWrite` (`SELECT … FOR SHARE` dòng `couple`, rồi mới kiểm tra `ACTIVE`, `propagation = MANDATORY` để khóa giữ tới lúc commit); chia tay là UPDATE có điều kiện `status = 'ACTIVE'`, cần khóa ghi nên xếp hàng sau các thao tác ghi đang chạy. Thứ tự khóa: `couple` trước, bảng dữ liệu sau |
@@ -657,7 +663,7 @@ Chạy lại sau khi đã commit thì bước 1 trả `0` dòng, nên không có
 | BR-PC-1…3 | `users.pair_code` UK; `daily_quota` `PAIR_CODE_CHANGE` |
 | BR-PR-1…14 | `pair_request`; `users.current_couple_id`, `accept_pair_requests`; `daily_quota` `PAIR_REQUEST` |
 | BR-EV-1…9 | `event`; `event_reminder` UK |
-| BR-DI-1…6 | `diary_entry` (trạng thái suy ra từ `created_at`) |
+| BR-DI-1…8 | `diary_entry` (trạng thái suy ra từ `publish_at`) |
 | BR-ST-1…3 | `status` (PK `user_id`) |
 | BR-SG-1…7 | `star_gift`, `star_wallet`, `daily_quota` `STAR_GIFT` |
 | BR-SC-1…14 | `secret` (CHECK giá/trạng thái), `star_wallet` |

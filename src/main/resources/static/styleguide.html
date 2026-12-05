@@ -70,7 +70,7 @@
       <h1 class="display-title">Linh và Khoa</h1>
       <h2 class="section-title"><svg class="section-title__petal" aria-hidden="true"><use href="/img/icons.svg#petal"></use></svg>Nhật ký</h2>
       <h3 class="section-title section-title--sm"><svg class="section-title__petal" aria-hidden="true"><use href="/img/icons.svg#petal"></use></svg>Các trạng thái khác</h3>
-      <span class="entry__date">21 tháng 11, 20:41</span>
+      <span class="entry__date">21 tháng 11</span>
       <p class="prose">Chiều nay mưa bất chợt, hai đứa trú dưới mái hiên tiệm sách cũ gần trường. <em>Ước gì lần nào mưa cũng được như vậy.</em></p>
       <p class="subheading">Tiêu đề nhỏ trong mục</p>
       <p class="text-sm text-muted">Chữ phụ 14px: Bạn có 5 phút để sửa sau khi ghi.</p>
@@ -549,7 +549,7 @@
   <!-- ===================== Nhật ký ===================== -->
   <section class="section" aria-labelledby="nhat-ky">
     <h2 class="section-title" id="nhat-ky"><svg class="section-title__petal" aria-hidden="true"><use href="/img/icons.svg#petal"></use></svg>Nhật ký</h2>
-    <p class="sg-note">Mỗi trang là một <code>.entry</code> dựng bằng <code>mountEntry()</code> (<code>js/diary-entry.js</code>), dùng chung cho trang Nhật ký, trang chủ và Đã lưu. Trang <code>EDITABLE</code> của mình có khung đứt nét, nhãn "Chỉ mình bạn thấy" và đồng hồ đếm theo <code>editRemainingMs</code> của server; hết giờ thì khung khô lại thành trang thường. Ctrl+Enter lưu, Esc hủy. Ở đây là server giả, không gọi API.</p>
+    <p class="sg-note">Mỗi trang là một <code>.entry</code> dựng bằng <code>mountEntry()</code> (<code>js/diary-entry.js</code>), dùng chung cho trang Nhật ký, trang chủ và Đã lưu. Trang <code>EDITABLE</code> của mình có khung đứt nét, nhãn "Chỉ mình bạn thấy", đồng hồ đếm theo <code>editRemainingMs</code> của server và các nút Đăng ngay, Sửa, Viết lại, Thu hồi; hết giờ hoặc bấm Đăng ngay thì khung khô lại thành trang thường. Viết lại chuyển trang sang khu "Đang viết" (<code>.entry--draft</code>: khung đứt nét, không đồng hồ) với Đăng, Sửa, Thu hồi; Đăng cho 5 phút mới. Ngày viết cùng cỡ chữ trang; giờ chỉ hiện dần khi rê chuột vào trang (màn cảm ứng: chạm vào trang). Ctrl+Enter lưu (trang đang viết: đăng), Esc hủy. Ở đây là server giả, không gọi API.</p>
 
     <h3 class="subheading sg-sub">Ô viết trang mới</h3>
     <div class="sg-example">
@@ -559,7 +559,7 @@
           <textarea class="textarea textarea--lined" id="sg-composer-content" name="content" rows="4" data-max="5000" data-counter-from="500" placeholder="Viết vài dòng cho Khoa đọc…" aria-describedby="sg-composer-hint"></textarea>
           <div class="field__footer"><span class="field__error"></span><span class="field__hint" id="sg-composer-hint">Bạn có 5 phút để sửa sau khi ghi.</span><span class="counter"></span></div>
         </div>
-        <div class="composer__actions"><button type="submit" class="btn btn--primary"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-quill"></use></svg>Viết</button></div>
+        <div class="composer__actions"><button type="button" class="btn btn--secondary" id="sg-composer-draft"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-check"></use></svg>Lưu nháp</button><button type="submit" class="btn btn--primary"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-quill"></use></svg>Viết</button></div>
       </form>
     </div>
     <h3 class="subheading sg-sub">Ô viết khi tạm ngưng</h3>
@@ -570,9 +570,18 @@
             <label class="visually-hidden" for="sg-composer-locked">Viết trang mới</label>
             <textarea class="textarea textarea--lined" id="sg-composer-locked" name="content" rows="2"></textarea>
           </div>
-          <div class="composer__actions"><p class="locked-note"><svg class="icon icon--sm" aria-hidden="true"><use href="/img/icons.svg#i-lock"></use></svg>Đang tạm ngưng: hai bạn chỉ đọc và lưu được.</p><button type="button" class="btn btn--primary"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-quill"></use></svg>Viết</button></div>
+          <div class="composer__actions"><p class="locked-note"><svg class="icon icon--sm" aria-hidden="true"><use href="/img/icons.svg#i-lock"></use></svg>Đang tạm ngưng: hai bạn chỉ đọc và lưu được.</p><button type="button" class="btn btn--secondary"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-check"></use></svg>Lưu nháp</button><button type="button" class="btn btn--primary"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-quill"></use></svg>Viết</button></div>
         </div>
       </fieldset>
+    </div>
+
+    <h3 class="subheading sg-sub">Đang viết</h3>
+    <p class="sg-note">Ghim giữa ô viết và dòng thời gian, chỉ hiện khi có trang. Bấm Đăng để thấy trang trở lại khung 5 phút.</p>
+    <div class="sg-example">
+      <section class="stack stack--lg" aria-labelledby="sg-drafts-title">
+        <h2 class="section-title section-title--sm" id="sg-drafts-title">Đang viết</h2>
+        <ol class="timeline" aria-labelledby="sg-drafts-title" data-sg-diary="drafts"></ol>
+      </section>
     </div>
 
     <h3 class="subheading sg-sub">Dòng thời gian</h3>
@@ -584,9 +593,11 @@
     <h3 class="subheading sg-sub">Từng trường hợp</h3>
     <div class="sg-entries">
       <div class="sg-example"><p class="sg-caption">Đang sửa</p><div data-sg-diary="editing"></div></div>
+      <div class="sg-example"><p class="sg-caption">Đang viết lại: Đăng, Lưu nháp</p><div data-sg-diary="editing-draft"></div></div>
       <div class="sg-example"><p class="sg-caption">Sửa: lỗi theo ô từ server</p><div data-sg-diary="edit-error"></div></div>
       <div class="sg-example"><p class="sg-caption">Hết 5 phút khi đang sửa</p><div data-sg-diary="edit-closed"></div></div>
       <div class="sg-example"><p class="sg-caption">Tạm ngưng: chỉ còn Lưu</p><div data-sg-diary="locked"></div></div>
+      <div class="sg-example"><p class="sg-caption">Tạm ngưng: trang đang viết không còn nút</p><div data-sg-diary="locked-draft"></div></div>
       <div class="sg-example"><p class="sg-caption">Trang chủ (gọn, 3 dòng)</p><ol class="timeline timeline--compact" aria-label="Nhật ký gần đây" data-sg-diary="compact"></ol></div>
       <div class="sg-example"><p class="sg-caption">Bản đã lưu</p><div data-sg-diary="saved"></div></div>
       <div class="sg-example"><p class="sg-caption">Bản đã lưu, bản gốc đã bị xóa</p><div data-sg-diary="saved-orphan"></div></div>

@@ -1,12 +1,17 @@
 // Diary page (diary/diary.html), SPEC §5.3 and saving (§5.9): the composer, then the shared timeline,
 // newest first (BR-DI-6), with "Xem thêm" for older pages.
 // - The caller's own EDITABLE pages (only the caller sees them, BR-DI-2) show "Chỉ mình bạn thấy", a
-//   countdown, Sửa and Thu hồi; the partner's pages a Lưu / Đã lưu button (BR-DI-4). Each page is a
-//   js/diary-entry.js card.
-// - PAUSED (BR-BR-2): banner, the composer is locked, Sửa / Thu hồi disappear; Lưu still works.
-// - The page refreshes every 30 s while visible: it reloads the first page and merges it by id, so a
-//   partner's page that just turned PUBLISHED appears where its createdAt puts it, which can be below
-//   the caller's newer pages.
+//   countdown, Đăng ngay (BR-DI-7), Sửa, Viết lại (BR-DI-8) and Thu hồi; the partner's pages a Lưu /
+//   Đã lưu button (BR-DI-4). Each page is a js/diary-entry.js card.
+// - "Đang viết" (BR-DI-8), between the composer and the timeline, only when there are any: the
+//   caller's DRAFT pages, newest first, with Đăng, Sửa (Lưu nháp / Đăng) and Thu hồi. Viết lại moves a
+//   page there and opens its editor; "Lưu nháp" beside the composer's "Viết" puts the new text there
+//   directly; Đăng moves a page to the top of the timeline.
+// - PAUSED (BR-BR-2): banner, the composer is locked, every change button disappears; Lưu still works.
+// - The page refreshes every 30 s while visible: it reloads the first timeline page and every draft
+//   and merges them by id, so a partner's page that just turned PUBLISHED appears where its writtenAt
+//   puts it, which can be below the caller's newer pages, and a page rewritten or posted in another
+//   tab moves to its list.
 
 import { mountShell } from '/js/shell.js';
 import { ApiError, api } from '/js/api.js';
@@ -21,6 +26,7 @@ const REFRESH_MS = 30_000;
 // Shown when this page itself fails (not the server): same wording as api.js without a server message.
 const UNEXPECTED_ERROR = 'Đã có lỗi xảy ra, vui lòng thử lại sau.';
 const ENTRIES = '/api/diary-entries';
+const DRAFTS = `${ENTRIES}/drafts`;
 
 const shell = mountShell({ variant: 'app', active: 'diary', bell: false });
 const main = $('#main');
@@ -29,12 +35,18 @@ const composer = $('#composer');
 const composerLock = $('#composer-lock');
 const content = $('#composer-content');
 const submit = $('#composer-submit');
+const saveDraftButton = $('#composer-draft');
 const loadMore = $('#load-more');
 const loadMoreButton = $('#load-more-button');
+const draftsSection = $('#drafts-section');
+const draftList = $('#drafts-list');
+const timelineTitle = $('#timeline-title');
 
 /** Pages on screen by id: {entry, page (mountEntry handle), li}. */
 const pages = new Map();
-/** The same records by their <li>, to walk the timeline in screen order. */
+/** DRAFT pages on screen ("Đang viết") by id, same records. */
+const drafts = new Map();
+/** The records of both lists by their <li>, to walk a list in screen order. */
 const byItem = new WeakMap();
 const skeleton = region.firstElementChild;
 const timeline = el('ol', { class: 'timeline', 'aria-label': 'Dòng thời gian' });
@@ -61,7 +73,9 @@ composer.addEventListener('keydown', (event) => {
   }
 });
 loadMoreButton.addEventListener('click', showOlder);
+saveDraftButton.addEventListener('click', saveDraft);
 submit.disabled = false;
+saveDraftButton.disabled = false;
 
 start();
 
@@ -89,9 +103,10 @@ async function loadFirst() {
   region.setAttribute('aria-busy', 'true');
   region.replaceChildren(skeleton);
   try {
-    const page = await api('GET', ENTRIES);
+    const [page, draftItems] = await Promise.all([api('GET', ENTRIES), fetchDrafts()]);
     const receivedAt = performance.now();
     page.items.forEach((entry) => place(entry, { receivedAt }));
+    draftItems.forEach((entry) => place(entry, { receivedAt }));
     setCursor(page);
     loaded = true;
     showTimeline();
@@ -116,6 +131,18 @@ async function showOlder() {
   }
 }
 
+/** Every DRAFT page of the caller: a person has only a few, so all pages of the list are read. */
+async function fetchDrafts() {
+  const items = [];
+  let next = null;
+  do {
+    const page = await api('GET', next ? `${DRAFTS}?cursor=${encodeURIComponent(next)}` : DRAFTS);
+    items.push(...page.items);
+    next = page.hasMore ? page.nextCursor : null;
+  } while (next);
+  return items;
+}
+
 function setCursor(page) {
   cursor = page.hasMore ? page.nextCursor : null;
   loadMore.hidden = !cursor;
@@ -124,16 +151,41 @@ function setCursor(page) {
 // ---------- The timeline ----------
 
 /**
- * Show an entry: update the card already on screen, or mount a new one where (createdAt, id) puts it.
- * @param {{receivedAt?: number, arriving?: boolean, fresh?: boolean}} options
+ * Show an entry in its list: "Đang viết" for a DRAFT, the timeline otherwise. Updates the card
+ * already on screen, moves it when its state changed list (another tab), or mounts a new one where
+ * (writtenAt, id) puts it. A card being edited stays where it is: the next save shows the truth.
+ * @param {{receivedAt?: number, arriving?: boolean, fresh?: boolean, edit?: boolean}} options
  */
-function place(entry, { receivedAt = performance.now(), arriving = false, fresh = false } = {}) {
-  const shown = pages.get(entry.id);
+function place(entry, options = {}) {
+  const isDraft = entry.state === 'DRAFT';
+  const [list, other] = isDraft ? [drafts, pages] : [pages, drafts];
+  const elsewhere = other.get(entry.id);
+  if (elsewhere) {
+    if (elsewhere.page.isEditing()) return;
+    if (isDraft) remove(entry.id);
+    else removeDraft(entry.id);
+  }
+  const { receivedAt = performance.now() } = options;
+  const shown = list.get(entry.id);
   if (shown) {
     shown.entry = entry;
     shown.page.update(entry, undefined, receivedAt);
     return;
   }
+  const known = isDraft ? mountDraft(entry, options) : mountPage(entry, options);
+  list.set(entry.id, known);
+  byItem.set(known.li, known);
+  const ol = isDraft ? draftList : timeline;
+  const next = [...ol.children].find((item) => newerFirst(entry, byItem.get(item).entry) < 0);
+  ol.insertBefore(known.li, next ?? null);
+  if (isDraft) {
+    showDrafts();
+    if (options.edit) known.page.edit();
+  }
+}
+
+/** A timeline card. */
+function mountPage(entry, { receivedAt = performance.now(), arriving = false, fresh = false }) {
   const li = el('li');
   const page = mountEntry(entry, {
     receivedAt,
@@ -142,17 +194,55 @@ function place(entry, { receivedAt = performance.now(), arriving = false, fresh 
     locked: paused,
     onEdit: editEntry,
     onWithdraw: withdrawEntry,
+    onPublish: publishEntry,
+    onRedraft: redraftEntry,
+    onMoved: (next) => moved(entry.id, next),
     onToggleSave: toggleSave,
     onCopyToDraft: copyToDraft,
     onRemoved: () => remove(entry.id, { focusNeighbour: true }),
     onError: showActionError,
   });
   li.append(page.node);
-  const known = { entry, page, li };
-  pages.set(entry.id, known);
-  byItem.set(li, known);
-  const next = [...timeline.children].find((item) => newerFirst(entry, byItem.get(item).entry) < 0);
-  timeline.insertBefore(li, next ?? null);
+  return { entry, page, li };
+}
+
+/** A card of "Đang viết". */
+function mountDraft(entry, { receivedAt = performance.now(), fresh = false }) {
+  const li = el('li');
+  const page = mountEntry(entry, {
+    receivedAt,
+    fresh,
+    locked: paused,
+    onEdit: editEntry,
+    onWithdraw: withdrawEntry,
+    onSubmit: submitEntry,
+    onMoved: (next) => moved(entry.id, next),
+    onCopyToDraft: copyToDraft,
+    onRemoved: () => removeDraft(entry.id, { focusNeighbour: true }),
+    onError: showActionError,
+  });
+  li.append(page.node);
+  return { entry, page, li };
+}
+
+/**
+ * A card slid out after Viết lại (now a DRAFT: its editor opens in "Đang viết") or Đăng (now
+ * EDITABLE: it lands at the top of the timeline and takes the focus).
+ */
+function moved(id, next) {
+  if (next.state === 'DRAFT') {
+    remove(id);
+    place(next, { edit: true });
+    return;
+  }
+  removeDraft(id);
+  place(next, { fresh: true });
+  showTimeline();
+  const node = pages.get(next.id)?.page.node;
+  if (node) {
+    node.tabIndex = -1;
+    node.focus();
+  }
 }
 
 /** Take a page off the timeline (withdrawn here, or gone from the server's answer). */
@@ -171,9 +261,35 @@ function remove(id, { focusNeighbour = false } = {}) {
   }
 }
 
-/** Timeline order: newest first, ties by id (BR-DI-6). */
+/** Take a page off "Đang viết" (withdrawn, posted, or gone from the server's answer). */
+function removeDraft(id, { focusNeighbour = false } = {}) {
+  const known = drafts.get(id);
+  if (!known) return;
+  drafts.delete(id);
+  const neighbour = known.li.nextElementSibling ?? known.li.previousElementSibling;
+  known.li.remove();
+  showDrafts();
+  if (!focusNeighbour) return;
+  const target = neighbour?.querySelector('.entry') ?? (paused ? null : content);
+  if (target) {
+    if (target !== content) target.tabIndex = -1;
+    target.focus();
+  }
+}
+
+/**
+ * "Đang viết" only exists while there is a page in it. Meanwhile the timeline shows its title too,
+ * so its first page does not read as one more page being written.
+ */
+function showDrafts() {
+  const none = drafts.size === 0;
+  draftsSection.hidden = none;
+  timelineTitle.className = none ? 'visually-hidden' : 'section-title section-title--sm';
+}
+
+/** Order of both lists: newest first, ties by id (BR-DI-6, BR-DI-8). */
 function newerFirst(a, b) {
-  return Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id - a.id;
+  return Date.parse(b.writtenAt) - Date.parse(a.writtenAt) || b.id - a.id;
 }
 
 /** The list, or the empty notebook when there is no page yet. */
@@ -226,19 +342,34 @@ async function act(task) {
   }
 }
 
-async function write(event) {
+/** "Viết": a new EDITABLE page at the top of the timeline (BR-DI-1, BR-DI-2). */
+function write(event) {
   event.preventDefault();
-  if (paused || submit.getAttribute('aria-busy') === 'true') return;
-  clearFieldErrors(composer);
-  try {
-    const entry = await withBusy(submit, 'Đang ghi', () =>
-      act(() => api('POST', ENTRIES, { content: content.value })),
-    );
-    composer.reset();
-    content.dispatchEvent(new Event('input')); // recount: the counter hides again
+  return compose(submit, 'Đang ghi', ENTRIES, (entry) => {
     place(entry, { fresh: true });
     showTimeline();
     toast('Đã viết trang mới.');
+  });
+}
+
+/** "Lưu nháp": the text goes to "Đang viết" as a DRAFT, never counted down (BR-DI-8). */
+function saveDraft() {
+  return compose(saveDraftButton, 'Đang lưu', DRAFTS, (entry) => {
+    place(entry, { fresh: true });
+    toast('Đã lưu nháp vào Đang viết.');
+  });
+}
+
+/** Send the composer's text to {@code url}; on success empty the composer and show the new page. */
+async function compose(button, busyLabel, url, show) {
+  // One request at a time: both buttons send the same text.
+  if (paused || [submit, saveDraftButton].some((b) => b.getAttribute('aria-busy') === 'true')) return;
+  clearFieldErrors(composer);
+  try {
+    const entry = await withBusy(button, busyLabel, () => act(() => api('POST', url, { content: content.value })));
+    composer.reset();
+    content.dispatchEvent(new Event('input')); // recount: the counter hides again
+    show(entry);
   } catch (error) {
     if (redirectIfSignedOut(error) || reloadIfUnpaired(error)) return;
     const leftover = showFieldErrors(composer, error);
@@ -253,6 +384,21 @@ function editEntry(entry, text) {
 
 function withdrawEntry(entry) {
   return act(() => api('DELETE', `${ENTRIES}/${entry.id}`));
+}
+
+/** "Đăng ngay" (BR-DI-7). */
+function publishEntry(entry) {
+  return act(() => api('POST', `${ENTRIES}/${entry.id}/publish`));
+}
+
+/** "Viết lại" (BR-DI-8). */
+function redraftEntry(entry) {
+  return act(() => api('POST', `${ENTRIES}/${entry.id}/redraft`));
+}
+
+/** "Đăng" a DRAFT with its final text (BR-DI-8). */
+function submitEntry(entry, text) {
+  return act(() => api('POST', `${ENTRIES}/${entry.id}/submit`, { content: text }));
 }
 
 /** Save resolves with the new savedItemId, unsave with null (BR-DI-4, BR-SV-2). */
@@ -285,7 +431,7 @@ function showActionError(error) {
 
 // ---------- PAUSED ----------
 
-/** Read-only except saving (BR-BR-2): banner, locked composer, no Sửa / Thu hồi. */
+/** Read-only except saving (BR-BR-2): banner, locked composer, no button that changes a page. */
 function setPaused(value) {
   if (paused === value && loaded) return;
   paused = value;
@@ -293,24 +439,25 @@ function setPaused(value) {
   $('#composer-locked-note').hidden = !paused;
   $('#composer-hint').hidden = paused; // "5 phút để sửa" means nothing while nothing can be written
   composerLock.disabled = paused;
-  for (const { page } of pages.values()) page.lock(paused);
+  for (const { page } of [...pages.values(), ...drafts.values()]) page.lock(paused);
   if (pages.size === 0 && loaded) showTimeline(); // the empty state's "Viết trang đầu tiên"
 }
 
 // ---------- Refresh ----------
 
-/** Show what is true now: paused or not, the newest pages, own pages that turned PUBLISHED. */
+/** Show what is true now: paused or not, the newest pages, own pages that turned PUBLISHED, drafts. */
 async function refresh() {
   if (refreshing || !loaded) return;
   refreshing = true;
   const startedAt = version;
   try {
-    const [couple, page] = await Promise.all([getCurrentCouple(), api('GET', ENTRIES)]);
+    const [couple, page, draftItems] = await Promise.all([getCurrentCouple(), api('GET', ENTRIES), fetchDrafts()]);
     if (!couple) return location.replace('/');
     if (version !== startedAt || pending > 0) return;
     const receivedAt = performance.now();
     setPaused(couple.status === 'PAUSED');
     merge(page, receivedAt);
+    mergeDrafts(draftItems, receivedAt);
   } catch (error) {
     // A failed background refresh keeps what is on screen; the next one tries again.
     if (redirectIfSignedOut(error) || reloadIfUnpaired(error)) return;
@@ -334,6 +481,15 @@ function merge(page, receivedAt) {
   if (pages.size === 0 && !page.hasMore) loadMore.hidden = true;
   showTimeline();
   if (arrived > 0) $('#timeline-status').textContent = `${partnerName} vừa viết ${arrived} trang mới.`;
+}
+
+/** Replace "Đang viết" with the server's full list (withdrawn or posted elsewhere drops out). */
+function mergeDrafts(items, receivedAt) {
+  const fresh = new Set(items.map((entry) => entry.id));
+  for (const [id, known] of drafts) {
+    if (!fresh.has(id) && !known.page.isEditing()) removeDraft(id);
+  }
+  for (const entry of items) place(entry, { receivedAt });
 }
 
 // ---------- Helpers ----------

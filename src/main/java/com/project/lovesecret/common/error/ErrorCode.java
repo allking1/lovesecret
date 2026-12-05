@@ -65,17 +65,17 @@ public enum ErrorCode {
 
     // --- Diary (SPEC 5.3) ---
     /**
-     * Editing or withdrawing the partner's PUBLISHED entry (BR-DI-3). Their EDITABLE entry is a 404
+     * Changing the partner's PUBLISHED entry in any way (BR-DI-3). Their EDITABLE or DRAFT entry is a 404
      * instead: the caller must not learn it exists (SPEC §7.1).
      */
-    NOT_AUTHOR(HttpStatus.FORBIDDEN, SYSTEM, "Chỉ người viết mới sửa hoặc thu hồi được trang nhật ký này."),
+    NOT_AUTHOR(HttpStatus.FORBIDDEN, SYSTEM, "Chỉ người viết mới thay đổi được trang nhật ký này."),
     /**
-     * Past the edit window, or already saved by the partner (only possible right at the end of the window,
-     * SPEC §7.2). The diary module gives each case its own message, naming the refused action and, for the
-     * window, its length.
+     * The entry is PUBLISHED (its 5 minutes ran out, or the author pressed "Đăng ngay"), or the partner already
+     * saved it (only possible right at the end of the window, SPEC §7.2). The diary module gives each case its
+     * own message, naming the refused action and, for the window, its length (BR-DI-3).
      */
     DIARY_EDIT_WINDOW_CLOSED(
-            HttpStatus.CONFLICT, CLIENT, "Trang này đã qua thời gian sửa nên không thể sửa hay thu hồi nữa."),
+            HttpStatus.CONFLICT, CLIENT, "Trang này đã hiện cho người kia đọc nên không thể thay đổi nữa."),
 
     // --- Saved items (SPEC 5.9) ---
     /** BR-SV-2: each item can be saved once; also two saves at the same moment. */

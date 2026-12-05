@@ -77,6 +77,7 @@ Dùng đúng các tên code ở cột 2 cho entity, enum, tên bảng, API, đ�
 | Sự kiện | `Event` | Một ngày quan trọng do một người tự thêm, chỉ người đó thấy |
 | Mốc | `Milestone` | Thời điểm kỷ niệm tiếp theo của một `Event` (tính ra, không lưu) |
 | Trang nhật ký | `DiaryEntry` | Một bài viết trên dòng thời gian Nhật ký chung của cặp đôi |
+| Đang viết | `DiaryEntry.DRAFT` | Trang nhật ký người viết đã bấm **Viết lại**, hoặc **Lưu nháp** ngay từ ô viết: không đếm giờ, chỉ người viết thấy, chờ người viết đăng |
 | Status | `Status` | Một dòng chữ ngắn của một người, hết hạn sau 24h |
 | Sao | `star` | Đơn vị tặng cho người kia; dùng để mở Bí mật |
 | Lượt tặng sao | `StarGift` | Một lần tặng: số sao + lời nhắn |
@@ -109,9 +110,14 @@ PAUSED ──(đủ 3 ngày)─────────────────�
 
 ### 4.3. `DiaryEntry`
 ```
-(viết) → EDITABLE ──(hết 5 phút)──→ PUBLISHED   (vĩnh viễn: không sửa, không xóa)
-         EDITABLE ──(người viết thu hồi)──→ bị xóa hẳn
+(viết) → EDITABLE ──(hết 5 phút)───────────────→ PUBLISHED   (vĩnh viễn: không sửa, không xóa)
+         EDITABLE ──(người viết bấm Đăng ngay)────→ PUBLISHED
+         EDITABLE ──(người viết bấm Viết lại)─────→ DRAFT
+(lưu nháp từ ô viết) ──────────────────────────→ DRAFT
+         DRAFT ─────(người viết bấm Đăng)─────────→ EDITABLE    (5 phút mới, tính từ lúc đăng lại)
+         EDITABLE / DRAFT ──(người viết thu hồi)──→ bị xóa hẳn
 ```
+Mỗi trang lưu một mốc `publishAt` (thời điểm công khai): `DRAFT` ⇔ không có mốc; `EDITABLE` ⇔ `now < publishAt`; `PUBLISHED` ⇔ `now ≥ publishAt`.
 
 ### 4.4. `Secret`
 ```
@@ -213,15 +219,18 @@ Bảng kiểm thử bắt buộc cho tính mốc:
 
 ### 5.3. Nhật ký (`DiaryEntry`)
 - **BR-DI-1** Một **dòng thời gian chung** cho cặp đôi; cả hai cùng viết. Nội dung là văn bản.
-- **BR-DI-2** Trong **5 phút** đầu (`diary.edit-window`) trang ở trạng thái `EDITABLE`: người viết được **sửa** hoặc **thu hồi** (xóa hẳn); **chỉ người viết thấy**. Người viết thấy trang `EDITABLE` của mình ngay trên dòng thời gian, kèm thời điểm hết hạn sửa và thời gian còn sửa được (tính theo đồng hồ server).
-- **BR-DI-3** Hết 5 phút → `PUBLISHED`: hiện cho người kia; **không ai sửa hay xóa được nữa**. Trạng thái được suy ra từ thời điểm tạo; mọi thao tác sửa/thu hồi kiểm tra thời gian ở phía server, theo thời điểm server nhận yêu cầu. Quá 5 phút → `DIARY_EDIT_WINDOW_CLOSED` (409). Sửa/thu hồi trang của người kia: trang còn `EDITABLE` → 404 (người gọi không được thấy); trang đã `PUBLISHED` → `NOT_AUTHOR` (403). Nếu người kia đã kịp lưu trang (chỉ xảy ra đúng lúc hết 5 phút, §7.2) thì sửa/thu hồi cũng bị từ chối với `DIARY_EDIT_WINDOW_CLOSED`, để bản lưu luôn khớp bản gốc; thông báo nói đúng lý do là người kia vừa lưu trang (nhật ký là phần công khai giữa hai người, nên việc đã lưu không cần giữ kín).
+- **BR-DI-2** Trong **5 phút** đầu (`diary.edit-window`) sau khi viết, trang ở trạng thái `EDITABLE`: người viết được **sửa**, **thu hồi** (xóa hẳn), **đăng ngay** (BR-DI-7) hoặc **viết lại** (BR-DI-8); **chỉ người viết thấy**. Người viết thấy trang `EDITABLE` của mình ngay trên dòng thời gian, kèm thời điểm hết hạn sửa và thời gian còn sửa được (tính theo đồng hồ server). Sửa không kéo dài 5 phút.
+- **BR-DI-3** Hết 5 phút (hoặc người viết bấm đăng ngay) → `PUBLISHED`: hiện cho người kia; **không ai sửa, xóa, viết lại được nữa**. Trạng thái được suy ra từ mốc `publishAt` (§4.3); mọi thao tác thay đổi trang kiểm tra thời gian ở phía server, theo thời điểm server nhận yêu cầu, nhưng không bao giờ coi một thao tác là xảy ra trước lần thay đổi trang gần nhất (yêu cầu tới trước lúc bấm đăng ngay mà phải chờ sau nó thì thấy trang đã `PUBLISHED`). Trang đã `PUBLISHED` → `DIARY_EDIT_WINDOW_CLOSED` (409), thông báo nói đúng lý do: đã qua 5 phút, hay người viết đã bấm đăng ngay. Thay đổi trang của người kia: trang còn `EDITABLE` hoặc `DRAFT` → 404 (người gọi không được thấy); trang đã `PUBLISHED` → `NOT_AUTHOR` (403). Nếu người kia đã kịp lưu trang (chỉ xảy ra đúng lúc hết 5 phút, §7.2) thì sửa/thu hồi cũng bị từ chối với `DIARY_EDIT_WINDOW_CLOSED`, để bản lưu luôn khớp bản gốc; thông báo nói đúng lý do là người kia vừa lưu trang (nhật ký là phần công khai giữa hai người, nên việc đã lưu không cần giữ kín).
+- **BR-DI-7** **Đăng ngay**: người viết bấm khi trang còn `EDITABLE` thì trang `PUBLISHED` ngay lúc server nhận yêu cầu, bỏ qua thời gian còn lại. Bấm khi trang đã `PUBLISHED` (vừa hết 5 phút, hoặc đã bấm ở tab khác) vẫn thành công và trả trang như hiện có. Trang `DRAFT` cũng đăng ngay được (`PUBLISHED` luôn, không qua 5 phút).
+- **BR-DI-8** **Viết lại**: người viết bấm khi trang còn `EDITABLE` thì trang về `DRAFT` (đang viết): dừng đếm giờ, vẫn chỉ người viết thấy, sửa và thu hồi bao lâu cũng được. Trang `DRAFT` hiện ở khu "Đang viết" của người viết (ghim trên dòng thời gian, không nằm trong dòng thời gian), mới viết gần nhất trước, phân trang như BR-DI-6. Người viết bấm **Đăng** (gửi kèm nội dung cuối) thì trang về `EDITABLE` với **5 phút mới** tính từ lúc đăng lại, và **thời điểm viết** (`writtenAt`) đổi thành lúc đăng lại, nên trang lên đầu dòng thời gian. Đăng lại cũng nhận khi trang còn `EDITABLE` (đặt lại 5 phút). Ô viết trang mới có thêm nút **Lưu nháp** cạnh nút Viết: tạo thẳng một trang `DRAFT` (kiểm tra nội dung như viết, `writtenAt` = lúc lưu), y hệt một trang vừa viết rồi bấm viết lại ngay, nhưng trong một thao tác nên không lúc nào là `EDITABLE`. Viết lại khi trang đã `DRAFT` vẫn thành công; khi đã `PUBLISHED` → BR-DI-3. Viết lại / đăng lại cũng bị từ chối nếu người kia đã kịp lưu trang (như sửa, BR-DI-3).
 - **BR-DI-4** Người đọc có nút **lưu** (`SavedItem`) cho trang `PUBLISHED` của người kia; có thể bỏ lưu khi cặp đôi còn `ACTIVE`/`PAUSED` (xem 5.9). Lưu trang của chính mình → `CANNOT_SAVE_OWN` (403); trang `EDITABLE` của người kia → 404; lưu lần hai → `ALREADY_SAVED` (409).
-- **BR-DI-6** Dòng thời gian sắp theo **thời điểm tạo**, mới nhất trước, phân trang `limits.page-size` mục.
+- **BR-DI-6** Dòng thời gian gồm trang `EDITABLE` và `PUBLISHED` (không có `DRAFT`, BR-DI-8), sắp theo **thời điểm viết** `writtenAt` (lúc viết, hoặc lúc đăng lại sau khi viết lại), mới nhất trước, phân trang `limits.page-size` mục.
 - **BR-DI-5** Nhật ký chỉ có viết và đọc: không bình luận, không thả cảm xúc, không chat.
 
 **Hoàn thành khi:**
 - [ ] Sửa/thu hồi thành công trong 5 phút và bị từ chối sau 5 phút.
-- [ ] Người kia không thấy trang `EDITABLE` qua bất kỳ API nào.
+- [ ] Người kia không thấy trang `EDITABLE` hay `DRAFT` qua bất kỳ API nào.
+- [ ] Đăng ngay làm trang hiện cho người kia ngay; viết lại (hoặc lưu nháp từ ô viết) dừng đếm giờ, đăng lại có 5 phút mới và lên đầu dòng thời gian.
 
 ### 5.4. Status
 - **BR-ST-1** Chữ tự do, tối đa **60 ký tự** (`status.max-length`), đếm và chuẩn hóa như §6 (bỏ khoảng trắng hai đầu, NFC, code point); chỉ có khoảng trắng → `VALIDATION_ERROR`. Lưu bản đã chuẩn hóa.
@@ -274,7 +283,7 @@ Bảng kiểm thử bắt buộc cho tính mốc:
 
 ### 5.7. Chia tay & sao lưu (`Couple.PAUSED`, `Archive`)
 - **BR-BR-1** **Một người** bấm chia tay là đủ, có bước xác nhận → `PAUSED`, ghi người bấm. Người kia nhận `Notification`.
-- **BR-BR-2** Khi `PAUSED`: hai người vẫn **đọc** được dữ liệu hiện có; thao tác **duy nhất** được phép là **lưu / bỏ lưu** (`SavedItem`) trang nhật ký / Bí mật đã mở của người kia. Mọi thao tác ghi khác bị từ chối với `COUPLE_PAUSED` (viết, sửa, thu hồi trang nhật ký kể cả trang còn `EDITABLE`, tặng sao, mở Bí mật, đổi giá, đổi Status, sửa Sự kiện, bấm chia tay lần nữa). Nhắc Sự kiện tạm dừng và không nhắc bù khi khôi phục.
+- **BR-BR-2** Khi `PAUSED`: hai người vẫn **đọc** được dữ liệu hiện có; thao tác **duy nhất** được phép là **lưu / bỏ lưu** (`SavedItem`) trang nhật ký / Bí mật đã mở của người kia. Mọi thao tác ghi khác bị từ chối với `COUPLE_PAUSED` (viết, lưu nháp, sửa, thu hồi, đăng ngay, viết lại, đăng lại trang nhật ký kể cả trang còn `EDITABLE` hoặc `DRAFT`, tặng sao, mở Bí mật, đổi giá, đổi Status, sửa Sự kiện, bấm chia tay lần nữa). Nhắc Sự kiện tạm dừng và không nhắc bù khi khôi phục.
 - **BR-BR-3** Trong `breakup.pause-duration` (72 giờ) kể từ lúc bấm chia tay, **chỉ người bấm chia tay** được **khôi phục** → `ACTIVE`; người kia nhận `Notification`. Từ thời điểm `pausedAt + 72 giờ` trở đi thì không khôi phục được nữa, kể cả khi job chưa chuyển sang `ENDED`.
 - **BR-BR-4** Đủ 72 giờ → `ENDED`. Mỗi người nhận một `Archive` **chỉ đọc** (bản sao nội dung, không tham chiếu bản gốc) gồm:
   - mọi `DiaryEntry` và `Secret` **do chính mình viết** (mọi trạng thái) **mà chưa bị chính mình xóa**;
@@ -367,7 +376,7 @@ Mọi nội dung văn bản bắt buộc phải khác rỗng (sau khi bỏ kho�
 ### 7.1. Bảo mật & riêng tư
 - Mật khẩu băm BCrypt. Bản đồ án chạy local nên dùng HTTP; khi triển khai thật **bắt buộc HTTPS** và bật cờ `Secure` cho cookie session.
 - **Phân quyền ở mọi API**: người gọi phải là thành viên cặp đôi sở hữu dữ liệu, và dữ liệu phải hiển thị được với họ theo luật (đặc biệt BR-EV-1, BR-DI-2, BR-SC-1, BR-SC-2).
-- **Không lộ sự tồn tại**: dữ liệu người gọi không được phép thấy trả **404**, giống hệt dữ liệu không tồn tại (ví dụ Bí mật `PRIVATE` của người kia, trang `EDITABLE` của người kia, Sự kiện của người kia). Chỉ trả **403** khi người gọi thấy được dữ liệu nhưng không được làm thao tác đó (ví dụ sửa trang nhật ký của người kia).
+- **Không lộ sự tồn tại**: dữ liệu người gọi không được phép thấy trả **404**, giống hệt dữ liệu không tồn tại (ví dụ Bí mật `PRIVATE` của người kia, trang `EDITABLE` hoặc `DRAFT` của người kia, Sự kiện của người kia). Chỉ trả **403** khi người gọi thấy được dữ liệu nhưng không được làm thao tác đó (ví dụ sửa trang nhật ký của người kia).
 - **Chống XSS**: frontend chèn dữ liệu người dùng vào trang chỉ bằng `textContent` (hoặc tương đương), không bao giờ dùng `innerHTML` với dữ liệu người dùng.
 - Bản đầu **chưa mã hóa nội dung** trong CSDL; người vận hành CSDL đọc được nội dung. Đây là hướng phát triển sau, ghi rõ trong báo cáo.
 
@@ -385,7 +394,8 @@ Mỗi tình huống sau phải cho kết quả đúng luật và có test đồn
 | Bí mật | Mở đúng lúc người viết đổi giá / rút lại / xóa | Theo BR-SC-8; không trừ sao khi không mở được |
 | Chia tay | Khôi phục đúng lúc hết 3 ngày | Chỉ một trong `ACTIVE` hoặc `ENDED` |
 | Nhật ký | Sửa đúng lúc hết 5 phút | Server quyết theo thời điểm nhận yêu cầu |
-| Lưu | Lưu đúng lúc người viết sửa / thu hồi trang vừa hết 5 phút | Chỉ một kết cục: hoặc lưu thành công và việc sửa / thu hồi bị từ chối, hoặc sửa / thu hồi xong trước rồi mới lưu (lưu bản đã sửa, hoặc bị từ chối vì trang đã bị thu hồi); bản lưu luôn khớp bản gốc. Cơ chế (chốt ở lát 5): khóa dòng `diary_entry`, sửa / thu hồi khóa ghi, lưu khóa đọc |
+| Nhật ký | Sửa / thu hồi / viết lại nhận trước lúc người viết bấm đăng ngay (tab khác) nhưng chờ khóa sau nó | Bị từ chối như trang đã `PUBLISHED`: thao tác không được tính là xảy ra trước lần thay đổi trang gần nhất (BR-DI-3) |
+| Lưu | Lưu đúng lúc người viết sửa / thu hồi / viết lại trang vừa hết 5 phút | Chỉ một kết cục: hoặc lưu thành công và việc sửa / thu hồi / viết lại bị từ chối, hoặc sửa / thu hồi / viết lại xong trước rồi mới lưu (lưu bản đã sửa, hoặc bị từ chối vì trang đã bị thu hồi hay đã về `DRAFT`); bản lưu luôn khớp bản gốc. Cơ chế (chốt ở lát 5): khóa dòng `diary_entry`, sửa / thu hồi / viết lại khóa ghi, lưu khóa đọc |
 
 **Tình huống bổ sung — phân tích chi tiết (cơ chế khóa, test) khi làm lát tương ứng:**
 
@@ -464,3 +474,5 @@ Ghi lại các quyết định đã chốt với người phát triển (dùng c
 | 01/12/2026 | Nhật ký & Lưu (lát 5) | Người viết thấy trang `EDITABLE` của mình trên dòng thời gian kèm thời gian còn sửa (theo giờ server); sửa/thu hồi trang người kia: 404 khi còn `EDITABLE`, `NOT_AUTHOR` khi đã `PUBLISHED`; thêm mã `DIARY_EDIT_WINDOW_CLOSED`, `ALREADY_SAVED`, `CANNOT_SAVE_OWN`; lưu đúng lúc sửa/thu hồi được chặn bằng khóa dòng `diary_entry` (thêm một dòng §7.2), lưu/bỏ lưu vẫn khóa chia sẻ dòng `couple` nhưng chấp nhận cả `PAUSED`; trang Đã lưu sắp mới lưu gần nhất trước; điều hướng chỉ hiện trang đã có; icon mới của lát lấy từ thư viện giấy phép MIT/Apache | BR-DI-2…4, BR-SV-1…3, BR-BR-2, §2, §7.2 |
 | 01/12/2026 | Nhật ký: sửa sau khi người kia đã lưu (lát 5) | Sửa/thu hồi bị từ chối vì người kia vừa lưu trang thì thông báo nói đúng lý do đó, không nói "đã qua 5 phút". Nhật ký là phần công khai giữa hai người (khác Bí mật), nên người viết biết trang đã được lưu không lộ gì cần giữ kín | BR-DI-3 |
 | 01/12/2026 | Icon và hình nhật ký (lát 5) | Người phát triển chọn bằng ảnh so sánh: `i-quill` từ Tabler (MIT), `i-undo` từ Lucide (ISC, tương đương MIT nên cũng được dùng), `i-book-open` từ Oreo Doodle (MIT, nét vẽ tay); hình sổ nhật ký còn trắng tự sinh bằng hình học (Icons8 chỉ có tranh phẳng nhiều màu, không hợp nét mực). Giấy phép ghi ở `img/LICENSE-icons.txt` | §8 |
+| 04/12/2026 | Nhật ký: đăng ngay và viết lại (sửa lát 5) | Thêm nút **Đăng ngay** (bỏ qua thời gian còn lại, `PUBLISHED` luôn; bấm khi đã `PUBLISHED` vẫn thành công) và **Viết lại** (trang về trạng thái mới `DRAFT`: dừng đếm giờ, chỉ người viết thấy, sửa bao lâu cũng được). Đăng lại từ `DRAFT` cho 5 phút mới, thời điểm viết đổi thành lúc đăng lại (trang lên đầu dòng thời gian); trang `DRAFT` ghim ở khu "Đang viết" trên dòng thời gian. Trạng thái suy ra từ một mốc `publishAt` thay vì `createdAt + 5 phút`; một thao tác không được coi là xảy ra trước lần thay đổi trang gần nhất | §3, §4.3, BR-DI-2, BR-DI-3, BR-DI-6…8, BR-BR-2, §7.1, §7.2 |
+| 05/12/2026 | Nhật ký: lưu nháp từ ô viết (sửa lát 5) | Cạnh nút Viết có nút **Lưu nháp**: tạo thẳng trang `DRAFT` bằng `POST /api/diary-entries/drafts`, không ghép "viết rồi viết lại" thành hai request (nếu request thứ hai lỗi, trang kẹt ở `EDITABLE` và tự hiện cho người kia sau 5 phút). Kiểm tra nội dung, khóa cặp đôi và `PAUSED` như viết | BR-DI-8, BR-BR-2 |

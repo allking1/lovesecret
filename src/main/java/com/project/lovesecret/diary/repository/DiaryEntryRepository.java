@@ -14,34 +14,54 @@ import org.springframework.data.repository.query.Param;
 
 /**
  * Diary entries. Every query filters on the caller's couple, so another couple's pages read as missing
- * (404, SPEC §7.1). {@code cutoff} is {@code now - diary.edit-window}: a page is PUBLISHED once
- * {@code created_at <= cutoff} (BR-DI-3).
+ * (404, SPEC §7.1). A page is DRAFT while {@code publish_at} is null, PUBLISHED once {@code publish_at <= now}
+ * (SPEC 4.3, the same rule as {@link DiaryEntry#state}).
  */
 public interface DiaryEntryRepository extends JpaRepository<DiaryEntry, Long> {
 
     /**
-     * BR-DI-2/6: the caller's timeline, newest first, strictly after the cursor position (if any): their own
-     * pages in any state, the partner's only once PUBLISHED. Reads {@code idx_diary_entry_timeline}.
+     * BR-DI-6: the caller's timeline, newest first, strictly after the cursor position (if any): their own
+     * EDITABLE and PUBLISHED pages, the partner's only once PUBLISHED; DRAFT pages are listed by
+     * {@link #findDrafts} instead (BR-DI-8). Reads {@code idx_diary_entry_timeline}.
      */
     @Query("""
             select e from DiaryEntry e
-            where e.coupleId = :coupleId and (e.authorId = :me or e.createdAt <= :cutoff)
-              and (:afterCreatedAt is null or e.createdAt < :afterCreatedAt
-                   or (e.createdAt = :afterCreatedAt and e.id < :afterId))
-            order by e.createdAt desc, e.id desc
+            where e.coupleId = :coupleId and e.publishAt is not null
+              and (e.authorId = :me or e.publishAt <= :now)
+              and (:afterWrittenAt is null or e.writtenAt < :afterWrittenAt
+                   or (e.writtenAt = :afterWrittenAt and e.id < :afterId))
+            order by e.writtenAt desc, e.id desc
             """)
     List<DiaryEntry> findTimeline(
             @Param("coupleId") long coupleId,
             @Param("me") long me,
-            @Param("cutoff") Instant cutoff,
-            @Param("afterCreatedAt") Instant afterCreatedAt,
+            @Param("now") Instant now,
+            @Param("afterWrittenAt") Instant afterWrittenAt,
+            @Param("afterId") long afterId,
+            Limit limit);
+
+    /**
+     * BR-DI-8: the caller's own DRAFT pages ("Đang viết"), newest first, after the cursor position (if any).
+     * Reads {@code idx_diary_entry_author_id}: a person has only a few drafts.
+     */
+    @Query("""
+            select e from DiaryEntry e
+            where e.coupleId = :coupleId and e.authorId = :me and e.publishAt is null
+              and (:afterWrittenAt is null or e.writtenAt < :afterWrittenAt
+                   or (e.writtenAt = :afterWrittenAt and e.id < :afterId))
+            order by e.writtenAt desc, e.id desc
+            """)
+    List<DiaryEntry> findDrafts(
+            @Param("coupleId") long coupleId,
+            @Param("me") long me,
+            @Param("afterWrittenAt") Instant afterWrittenAt,
             @Param("afterId") long afterId,
             Limit limit);
 
     Optional<DiaryEntry> findByIdAndCoupleId(long id, long coupleId);
 
     /**
-     * Edit and withdraw: exclusive lock on the page until the transaction ends ({@code FOR UPDATE}), so a
+     * Edit, withdraw, publish, redraft and submit: exclusive lock on the page until the transaction ends ({@code FOR UPDATE}), so a
      * save of the same page (which holds {@link #findByIdAndCoupleIdForShare}) waits or is waited for
      * (SPEC §7.2, DATA-MODEL §3.6). Must be the first read of the page in the transaction.
      */

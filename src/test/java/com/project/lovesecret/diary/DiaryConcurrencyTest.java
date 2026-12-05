@@ -32,9 +32,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.mysql.MySQLContainer;
 
 /**
- * Diary and saving under concurrency (SPEC §7.2): an edit right at the end of the 5 minutes, a save meeting
- * an edit or a withdrawal of the same page (both orders), two saves at once, and a write meeting a
- * breakup. Each forced interleaving holds one transaction open, waits until the other is blocked on a row
+ * Diary and saving under concurrency (SPEC §7.2): an edit right at the end of the 5 minutes, a change waiting
+ * behind "Đăng ngay", a save meeting an edit, a withdrawal or a rewrite of the same page (both orders), two
+ * saves at once, and a write meeting a breakup. Each forced interleaving holds one transaction open, waits until the other is blocked on a row
  * lock ({@link LockWaits}), then lets the first commit. Invariant checked on the database: a saved copy
  * always equals the original, or there is none.
  *
@@ -115,7 +115,33 @@ class DiaryConcurrencyTest {
         assertThat(TestDiary.contentOf(jdbc, entryId)).isEqualTo(ORIGINAL);
     }
 
-    // --- §7.2 "Lưu đúng lúc người viết sửa / thu hồi trang vừa hết 5 phút" ---
+    // --- §7.2 "Sửa / thu hồi / viết lại nhận trước lúc bấm đăng ngay nhưng chờ khóa sau nó" ---
+
+    @Test
+    void BR_DI_3_editReceivedBeforePublishNow_waitingBehindIt_refused() throws Exception {
+        assertThat(waitBehindPublishNow(() -> diary.edit(an, entryId, EDITED)))
+                .isEqualTo("DIARY_EDIT_WINDOW_CLOSED: Bạn đã bấm Đăng ngay cho trang này nên nó đã hiện cho người"
+                        + " kia đọc và không thể sửa nữa.");
+        assertThat(TestDiary.contentOf(jdbc, entryId)).isEqualTo(ORIGINAL);
+    }
+
+    @Test
+    void BR_DI_3_redraftReceivedBeforePublishNow_waitingBehindIt_refused() throws Exception {
+        assertThat(waitBehindPublishNow(() -> diary.redraft(an, entryId)))
+                .isEqualTo("DIARY_EDIT_WINDOW_CLOSED: Bạn đã bấm Đăng ngay cho trang này nên nó đã hiện cho người"
+                        + " kia đọc và không thể viết lại nữa.");
+        assertThat(TestDiary.publishAtOf(jdbc, entryId)).isNotNull();
+    }
+
+    @Test
+    void BR_DI_3_withdrawReceivedBeforePublishNow_waitingBehindIt_refused() throws Exception {
+        assertThat(waitBehindPublishNow(() -> diary.withdraw(an, entryId)))
+                .isEqualTo("DIARY_EDIT_WINDOW_CLOSED: Bạn đã bấm Đăng ngay cho trang này nên nó đã hiện cho người"
+                        + " kia đọc và không thể thu hồi nữa.");
+        assertThat(TestDiary.entryCount(jdbc)).isEqualTo(1);
+    }
+
+    // --- §7.2 "Lưu đúng lúc người viết sửa / thu hồi / viết lại trang vừa hết 5 phút" ---
 
     /** The edit holds the row first: the save waits, then copies the edited text. */
     @Test
@@ -191,6 +217,41 @@ class DiaryConcurrencyTest {
         assertThat(savedCopies()).containsExactly(ORIGINAL);
     }
 
+    /** The rewrite holds the row first: the save waits, then finds a DRAFT page, which it cannot see. */
+    @Test
+    void BR_SV_1_redraftFirst_saveWaits_404() throws Exception {
+        clock.setInstant(deadline.minus(MICRO));
+        Holder redraft = holdReadCommitted(() -> diary.redraft(an, entryId));
+
+        clock.setInstant(deadline);
+        CompletableFuture<String> save = saveAsync();
+        LockWaits.awaitWaiting(mysql, 1);
+        redraft.release();
+
+        assertThat(save.get(SECONDS, TimeUnit.SECONDS)).isEqualTo("NOT_FOUND");
+        assertThat(TestDiary.publishAtOf(jdbc, entryId)).isNull();
+        assertThat(savedCopies()).isEmpty();
+    }
+
+    /** The save holds the row first: the rewrite waits, then finds the copy and is refused. */
+    @Test
+    void BR_SV_1_saveFirst_redraftWaits_refused() throws Exception {
+        clock.setInstant(deadline);
+        Holder save = hold(() -> saved.save(binh, SourceType.DIARY_ENTRY, entryId));
+
+        clock.setInstant(deadline.minus(MICRO));
+        CompletableFuture<String> redraft =
+                CompletableFuture.supplyAsync(() -> refusal(() -> diary.redraft(an, entryId)));
+        LockWaits.awaitWaiting(mysql, 1);
+        save.release();
+
+        assertThat(redraft.get(SECONDS, TimeUnit.SECONDS))
+                .isEqualTo("DIARY_EDIT_WINDOW_CLOSED: Người kia vừa lưu trang nhật ký này nên bạn không thể viết lại"
+                        + " nó nữa. Trang được giữ đúng như lúc người kia lưu.");
+        assertThat(TestDiary.publishAtOf(jdbc, entryId)).isEqualTo(deadline);
+        assertThat(savedCopies()).containsExactly(ORIGINAL);
+    }
+
     // --- BR-SV-2: two saves at once ---
 
     @RepeatedTest(5)
@@ -215,6 +276,20 @@ class DiaryConcurrencyTest {
         breakup.release();
 
         assertThat(write.get(SECONDS, TimeUnit.SECONDS)).isEqualTo("COUPLE_PAUSED");
+        assertThat(TestDiary.entryCount(jdbc)).isEqualTo(1);
+    }
+
+    /** BR-BR-2: "Lưu nháp" from the composer is a write like any other. */
+    @Test
+    void BR_BR_2_saveDraftWaitingOnBreakup_refusedCouplePaused() throws Exception {
+        Holder breakup = hold(this::pauseIfActive);
+
+        CompletableFuture<String> draft =
+                CompletableFuture.supplyAsync(() -> outcome(() -> diary.saveDraft(an, "Muộn")));
+        LockWaits.awaitWaiting(mysql, 1);
+        breakup.release();
+
+        assertThat(draft.get(SECONDS, TimeUnit.SECONDS)).isEqualTo("COUPLE_PAUSED");
         assertThat(TestDiary.entryCount(jdbc)).isEqualTo(1);
     }
 
@@ -251,6 +326,25 @@ class DiaryConcurrencyTest {
     }
 
     // --- helpers ---
+
+    /**
+     * "Đăng ngay" one minute after writing holds the row; {@code change}, received one microsecond earlier,
+     * waits behind it and runs once it commits. Returns the outcome of {@code change}.
+     */
+    private String waitBehindPublishNow(Runnable change) throws Exception {
+        Instant pressed = clock.instant().plus(Duration.ofMinutes(1));
+        clock.setInstant(pressed);
+        Holder publish = holdReadCommitted(() -> diary.publish(an, entryId));
+
+        clock.setInstant(pressed.minus(MICRO)); // received before the button, by its own clock
+        CompletableFuture<String> waiting = CompletableFuture.supplyAsync(() -> refusal(change));
+        LockWaits.awaitWaiting(mysql, 1);
+        publish.release();
+
+        String outcome = waiting.get(SECONDS, TimeUnit.SECONDS);
+        assertThat(TestDiary.publishAtOf(jdbc, entryId)).isEqualTo(pressed);
+        return outcome;
+    }
 
     private CompletableFuture<String> saveAsync() {
         return CompletableFuture.supplyAsync(() -> outcome(() -> saved.save(binh, SourceType.DIARY_ENTRY, entryId)));
