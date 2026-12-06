@@ -9,8 +9,9 @@ import jakarta.persistence.Table;
 
 /**
  * A person's stars in one couple (SPEC 5.5, DATA-MODEL §3.8). Read-only here: the row is created and credited by
- * {@code StarWalletRepository.credit} in one atomic statement, so two gifts at once never lose a star. A person
- * who has never received a star has no row, which reads as 0 stars.
+ * {@code StarWalletRepository.credit} in one atomic statement, so two gifts at once never lose a star, and stars
+ * are spent on Secrets by {@code StarWalletRepository.debit} (BR-SC-7). A person who has never received a star has
+ * no row, which reads as 0 stars.
  */
 @Entity
 @Table(name = "star_wallet")
@@ -26,7 +27,7 @@ public class StarWallet {
     @Column(name = "user_id", nullable = false)
     private long userId;
 
-    /** Stars left to spend (slice 8 spends them on Secrets). */
+    /** Stars left to spend on Secrets (BR-SC-6). */
     @Column(nullable = false)
     private int balance;
 

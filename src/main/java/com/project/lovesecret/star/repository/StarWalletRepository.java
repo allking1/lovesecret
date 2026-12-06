@@ -5,6 +5,7 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface StarWalletRepository extends JpaRepository<StarWallet, Long> {
 
@@ -28,4 +29,32 @@ public interface StarWalletRepository extends JpaRepository<StarWallet, Long> {
 
     /** BR-SG-7: the caller's own wallet in their current couple; empty = never received a star (0). */
     Optional<StarWallet> findByCoupleIdAndUserId(long coupleId, long userId);
+
+    /**
+     * BR-SC-6: the balance, with the wallet row locked ({@code FOR UPDATE}) until the transaction ends, so it is the
+     * balance {@link #debit} changes. Empty when the person has no wallet yet (0 stars). Read as a number, not as a
+     * {@link StarWallet}, so no entity of this transaction can go stale after {@link #debit}. Uses
+     * {@code uk_star_wallet_couple_user}.
+     */
+    @Query(value = """
+                    SELECT balance FROM star_wallet WHERE couple_id = :coupleId AND user_id = :userId FOR UPDATE
+                    """, nativeQuery = true)
+    Optional<Integer> findBalanceForUpdate(@Param("coupleId") long coupleId, @Param("userId") long userId);
+
+    /**
+     * BR-SC-7: takes {@code amount} stars from the balance, never below 0; {@code total_received} is unchanged.
+     *
+     * <p>Unlike the other modifying queries, this one does not clear the persistence context: it runs inside another
+     * module's transaction (opening a Secret, through {@code StarWalletApi}), and clearing would detach that module's
+     * entities, so their changes made afterwards (the Secret becoming OPENED) would never be written. Nothing is
+     * left stale: the spend reads the balance as a number ({@link #findBalanceForUpdate}), never as an entity.
+     *
+     * @return 1 when taken, 0 when the wallet has fewer stars or no row
+     */
+    @Modifying(flushAutomatically = true)
+    @Query(value = """
+                    UPDATE star_wallet SET balance = balance - :amount
+                    WHERE couple_id = :coupleId AND user_id = :userId AND balance >= :amount
+                    """, nativeQuery = true)
+    int debit(@Param("coupleId") long coupleId, @Param("userId") long userId, @Param("amount") int amount);
 }

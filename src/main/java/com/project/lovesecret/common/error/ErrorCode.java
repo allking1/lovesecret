@@ -68,12 +68,13 @@ public enum ErrorCode {
     EVENT_LIMIT_REACHED(
             HttpStatus.CONFLICT, CLIENT, "Bạn đã có đủ số sự kiện tối đa. Xóa bớt một sự kiện để thêm sự kiện mới."),
 
-    // --- Diary (SPEC 5.3) ---
+    // --- Diary (SPEC 5.3) and Secrets (SPEC 5.6) ---
     /**
-     * Changing the partner's PUBLISHED entry in any way (BR-DI-3). Their EDITABLE or DRAFT entry is a 404
-     * instead: the caller must not learn it exists (SPEC §7.1).
+     * Changing the partner's writing that the caller can see: a PUBLISHED diary entry (BR-DI-3), a SEALED or OPENED
+     * Secret. Their EDITABLE or DRAFT entry, or PRIVATE Secret, is a 404 instead: the caller must not learn it exists
+     * (SPEC §7.1). A SYSTEM error, so one generic sentence for both features.
      */
-    NOT_AUTHOR(HttpStatus.FORBIDDEN, SYSTEM, "Chỉ người viết mới thay đổi được trang nhật ký này."),
+    NOT_AUTHOR(HttpStatus.FORBIDDEN, SYSTEM, "Chỉ người viết mới thay đổi được bài này."),
     /**
      * The entry is PUBLISHED (its 5 minutes ran out, or the author pressed "Đăng ngay"), or the partner already
      * saved it (only possible right at the end of the window, SPEC §7.2). The diary module gives each case its
@@ -96,7 +97,20 @@ public enum ErrorCode {
      * BR-SG-2: the stars would pass today's {@code star.daily-limit}. The star module says how many are left
      * (none: come back tomorrow; some: choose at most that many).
      */
-    STAR_DAILY_LIMIT(HttpStatus.TOO_MANY_REQUESTS, CLIENT, "Hôm nay bạn đã tặng đủ số sao rồi, mai tặng tiếp nhé.");
+    STAR_DAILY_LIMIT(HttpStatus.TOO_MANY_REQUESTS, CLIENT, "Hôm nay bạn đã tặng đủ số sao rồi, mai tặng tiếp nhé."),
+
+    // --- Secrets (SPEC 5.6) ---
+    /**
+     * BR-SC-10: editing, changing the price of or withdrawing a Secret the partner already opened. The secret module
+     * names the refused action.
+     */
+    SECRET_ALREADY_OPENED(HttpStatus.CONFLICT, CLIENT, "Bí mật này đã được mở nên không thay đổi được nữa."),
+    /** BR-SC-8: the price the reader saw is no longer the price. The secret module puts the new price in. */
+    SECRET_PRICE_CHANGED(HttpStatus.CONFLICT, CLIENT, "Giá Bí mật vừa thay đổi. Xem lại giá mới rồi mở nhé."),
+    /** BR-SC-6: fewer stars than the price. The secret module says how many the reader has and still needs. */
+    NOT_ENOUGH_STARS(HttpStatus.CONFLICT, CLIENT, "Bạn chưa đủ sao để mở Bí mật này."),
+    /** BR-SV-1: saving the partner's Secret while it is still SEALED. */
+    SECRET_NOT_OPENED(HttpStatus.CONFLICT, CLIENT, "Mở Bí mật trước rồi mới lưu được nhé.");
 
     /**
      * Who can act on the error, which decides how much the message may say

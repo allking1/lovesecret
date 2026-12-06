@@ -188,6 +188,7 @@ erDiagram
         int price
         datetime created_at
         datetime updated_at
+        datetime sealed_at
         datetime opened_at
     }
     saved_item {
@@ -461,15 +462,19 @@ Dòng không bao giờ bị sửa hay xóa trong khi cặp còn (BR-SG-4).
 | `content` | TEXT | NOT NULL (≤ 10.000 ký tự) |
 | `status` | VARCHAR(10) | NOT NULL, CHECK ∈ {`PRIVATE`,`SEALED`,`OPENED`} |
 | `price` | INT | CHECK `price >= 1`. **CHECK `(status = 'PRIVATE') = (price IS NULL)`**: rút lại thì xóa giá (BR-SC-5) |
-| `created_at`, `updated_at` | DATETIME(6) | NOT NULL |
+| `created_at`, `updated_at` | DATETIME(6) | NOT NULL. `created_at` = lúc viết: thứ tự danh sách của người viết, và "thời điểm viết" của bản lưu / `Archive` |
+| `sealed_at` | DATETIME(6) | Lúc đặt giá. CHECK `(status = 'PRIVATE') = (sealed_at IS NULL)`: rút lại thì xóa, đặt giá lại thì có mốc mới; đổi giá giữ nguyên. Thứ tự danh sách của người đọc (lát 8, quyết định 06/12/2026) |
 | `opened_at` | DATETIME(6) | CHECK `(status = 'OPENED') = (opened_at IS NOT NULL)` (BR-SC-7) |
 
-Index: `(couple_id, author_id, status)`.
+Index (lát 8):
+- `idx_secret_couple_id`, `idx_secret_author_id`: index riêng cho hai khóa ngoại, khai báo trước.
+- `idx_secret_own_list (couple_id, author_id, created_at, id)`: Bí mật của mình, mới viết trước, phân trang con trỏ.
+- `idx_secret_partner_list (couple_id, author_id, sealed_at, id)`: Bí mật của người kia mà mình thấy được, mới đặt giá trước. Điều kiện `sealed_at IS NOT NULL` thay cho `status IN ('SEALED','OPENED')`, nên **`status` không nằm trong index nào** (cột đổi ở mọi chuyển trạng thái; bản thiết kế đầu có index `(couple_id, author_id, status)`, đã bỏ).
 
 - Trần giá (`limits.secret-max-price`) **không** đặt trong CHECK, vì nó là cấu hình đổi được mà không cần migration. Với `OPENED`, `price` là số sao đã trả.
-- Người đọc chỉ thấy: `author_id = partner AND status IN ('SEALED','OPENED')`. Bí mật `PRIVATE` của người kia không có trong mọi truy vấn của mình, nên trả 404 (BR-SC-1, §7.1). `content` của `SEALED` không bao giờ đưa vào DTO của người đọc.
-- Mở: `UPDATE secret … WHERE id = ? AND status = 'SEALED' AND price = :seenPrice` trước, rồi trừ ví. Một trong hai bước `0` dòng thì rollback cả hai (BR-SC-7/8, §7.2).
-- Xóa là **xóa hẳn**, ở mọi trạng thái (BR-SC-12/13). Bản người đọc đã lưu nằm trong `saved_item` nên không bị ảnh hưởng.
+- Người đọc chỉ thấy: `author_id = partner AND sealed_at IS NOT NULL` (tức `SEALED`/`OPENED`). Bí mật `PRIVATE` của người kia không có trong mọi truy vấn của mình, nên trả 404 (BR-SC-1, §7.1). `content` của `SEALED` không bao giờ đưa vào DTO của người đọc (DTO riêng cho từng góc nhìn).
+- **Mọi thao tác đổi Bí mật** (sửa, đặt/đổi giá, rút lại, mở, xóa), `READ_COMMITTED`: `CoupleApi.lockForWrite` → `SELECT … FOR UPDATE` dòng `secret` → kiểm tra người gọi, trạng thái, giá trên dòng đã khóa → ghi. Mở thêm bước khóa dòng `star_wallet` của người đọc (`SELECT balance … FOR UPDATE`) rồi trừ bằng `UPDATE … WHERE balance >= :price`. Thứ tự khóa: `couple` → `secret` → `star_wallet` → `saved_item`. Bản đầu định mở bằng `UPDATE secret … WHERE status = 'SEALED' AND price = :seenPrice`; lát 8 đổi sang khóa dòng rồi kiểm tra trong Java: cùng an toàn, nhưng biết đúng lý do từ chối (giá vừa đổi / bị rút lại / đã mở) để thông báo nói đúng trường hợp. Mở lại Bí mật đã `OPENED` trả về luôn, không trừ sao.
+- Xóa là **xóa hẳn**, ở mọi trạng thái (BR-SC-12/13). Bản người đọc đã lưu nằm trong `saved_item` nên không bị ảnh hưởng. Lưu khóa đọc (`FOR SHARE`) dòng `secret`, xóa khóa ghi, nên hai bên xếp hàng (§7.2 bổ sung).
 
 ### 3.12. `saved_item` (`saved`, lát 5 cho nhật ký, lát 8 cho Bí mật)
 
@@ -503,7 +508,7 @@ Index khác (lát 5):
 
   Bỏ lưu: `lockForSaving` → `DELETE … WHERE id = ? AND owner_id = :me AND couple_id = :c`; `0` dòng thì 404.
 - **Ranh giới module:** `saved` không biết bảng `diary_entry`/`secret`. `saved.api` khai báo `SavableSource` (khóa bản gốc để chép, tra bản gốc còn không); `diary` (lát 5) và `secret` (lát 8) cài đặt nó. `diary` hỏi `saved.api.SavedApi` "trang này đã được lưu chưa". Nhờ vậy phụ thuộc chỉ đi một chiều `diary → saved.api`, không vòng.
-- Lưu đúng lúc người viết sửa/thu hồi trang nhật ký (§7.2, lát 5): xem §3.6. Lưu đúng lúc người viết xóa Bí mật (§7.2 bổ sung): cùng cách, khóa đọc dòng `secret` rồi mới chèn bản sao; phân tích ở lát 8.
+- Lưu đúng lúc người viết sửa/thu hồi trang nhật ký (§7.2, lát 5): xem §3.6. Lưu đúng lúc người viết xóa Bí mật (§7.2 bổ sung, lát 8): cùng cách, khóa đọc dòng `secret` rồi mới chèn bản sao (§3.11). Chỉ lưu được Bí mật `OPENED` của người kia; còn `SEALED` thì `SECRET_NOT_OPENED`.
 
 ### 3.13. `archive` (`breakup`, lát 10)
 
@@ -619,9 +624,9 @@ Quy tắc chung (§7.3): kiểm tra nghiệp vụ luôn dùng các phép suy ra 
 | `Couple` ACTIVE → PAUSED | `UPDATE couple SET status = 'PAUSED', paused_at = :now, paused_by_id = :me WHERE id = ? AND status = 'ACTIVE'` |
 | `Couple` PAUSED → ACTIVE | `… SET status = 'ACTIVE', paused_at = NULL, paused_by_id = NULL WHERE id = ? AND status = 'PAUSED' AND paused_by_id = :me AND paused_at > :cutoff` |
 | `Couple` PAUSED → ENDED (job) | `… SET status = 'ENDED', ended_at = :now WHERE id = ? AND status = 'PAUSED' AND paused_at <= :cutoff`, rồi chạy kịch bản §6 |
-| `Secret` PRIVATE → SEALED | `UPDATE secret SET status = 'SEALED', price = :p WHERE id = ? AND author_id = :me AND status = 'PRIVATE'` |
-| `Secret` SEALED → PRIVATE | `… SET status = 'PRIVATE', price = NULL WHERE … AND status = 'SEALED'` |
-| `Secret` SEALED → OPENED | `… SET status = 'OPENED', opened_at = :now WHERE id = ? AND status = 'SEALED' AND price = :seenPrice`, rồi trừ ví |
+| `Secret` PRIVATE → SEALED | Khóa dòng (`FOR UPDATE`), kiểm tra người viết và `PRIVATE`, rồi ghi `status = 'SEALED', price = :p, sealed_at = :now` (§3.11) |
+| `Secret` SEALED → PRIVATE | Khóa dòng, kiểm tra người viết và `SEALED`, rồi ghi `status = 'PRIVATE', price = NULL, sealed_at = NULL` |
+| `Secret` SEALED → OPENED | Khóa dòng, kiểm tra người đọc, `SEALED`, `price = :seenPrice`; khóa dòng ví, `UPDATE star_wallet … WHERE balance >= :price`; rồi ghi `status = 'OPENED', opened_at = :now` |
 
 Hai điều kiện `paused_at > :cutoff` (khôi phục) và `paused_at <= :cutoff` (job) loại trừ nhau, nên khôi phục đúng lúc hết hạn chỉ cho ra một kết cục (§7.2). Chi tiết cơ chế khóa: skill `concurrency-patterns`, chốt ở từng lát.
 
@@ -649,14 +654,14 @@ Chạy lại sau khi đã commit thì bước 1 trả `0` dòng, nên không có
 | Đồng ý đúng lúc hủy / hết hạn | UPDATE `pair_request` có điều kiện `status = 'PENDING'` |
 | Hai lượt tặng vượt giới hạn ngày | `daily_quota` UNIQUE + `UPDATE … used + n <= limit` (cùng transaction với lượt tặng) |
 | Hai lượt cộng vào ví chưa có dòng | `star_wallet` UNIQUE(`couple_id`, `user_id`) + upsert nguyên tử |
-| Mở hai lần / hai Bí mật với số dư chỉ đủ một | UPDATE `secret` có điều kiện; `star_wallet` `WHERE balance >= price` + `CHECK balance >= 0` |
-| Mở đúng lúc đổi giá / rút lại / xóa | Điều kiện `status = 'SEALED' AND price = :seenPrice` |
+| Mở hai lần / hai Bí mật với số dư chỉ đủ một | Khóa dòng `secret` (`FOR UPDATE`): lần mở thứ hai thấy `OPENED`, không trừ sao; khóa dòng `star_wallet` rồi `UPDATE … WHERE balance >= price` + `CHECK balance >= 0` (§3.11) |
+| Mở đúng lúc đổi giá / rút lại / sửa / xóa | Mọi thao tác đổi Bí mật khóa X cùng dòng `secret`, kiểm tra trạng thái và giá dưới khóa; thứ tự `couple` → `secret` → `star_wallet` |
 | Khôi phục đúng lúc hết 3 ngày | Hai điều kiện thời gian loại trừ nhau trên dòng `couple` |
 | Sửa nhật ký đúng lúc hết 5 phút | Cửa sổ 5 phút kiểm tra theo `now` đọc lúc nhận yêu cầu, sau khi khóa dòng `diary_entry` (§3.6) |
 | Sửa / thu hồi / viết lại chờ sau lần bấm đăng ngay | Trạng thái xét tại `max(now, updated_at)` dưới khóa `FOR UPDATE` (§3.6) |
 | Lưu đúng lúc người viết sửa / thu hồi / viết lại trang vừa hết 5 phút | Khóa dòng `diary_entry`: sửa/thu hồi/viết lại `FOR UPDATE`, lưu `FOR SHARE`; các thao tác đó kiểm tra "chưa có `saved_item`" dưới khóa, ở `READ_COMMITTED` (§3.6). Thứ tự khóa `couple` → `diary_entry` → `saved_item` |
 | Lưu hai lần cùng lúc | UNIQUE `uk_saved_item_owner_source` |
-| Lưu đúng lúc xóa Bí mật / lúc `ENDED` | Khóa dòng `secret` / dòng `couple`; UNIQUE `saved_item` |
+| Lưu đúng lúc xóa Bí mật / lúc `ENDED` | Khóa dòng `secret` (lưu `FOR SHARE`, xóa `FOR UPDATE`) / dòng `couple`; UNIQUE `saved_item` |
 | Ghi đúng lúc chia tay; hai người cùng chia tay | Dòng `couple` làm điểm khóa: mọi thao tác ghi gọi `CoupleAccessService.lockForWrite` (`SELECT … FOR SHARE` dòng `couple`, rồi mới kiểm tra `ACTIVE`, `propagation = MANDATORY` để khóa giữ tới lúc commit); chia tay là UPDATE có điều kiện `status = 'ACTIVE'`, cần khóa ghi nên xếp hàng sau các thao tác ghi đang chạy. Thứ tự khóa: `couple` trước, bảng dữ liệu sau |
 | Đổi mã đúng lúc có người gửi bằng mã cũ | Gửi lời mời khóa dòng `users` của chủ mã rồi **đọc lại `pair_code`** từ dòng đã khóa; đổi mã cũng ghi dòng đó, nên hai bên xếp hàng |
 | Ghép đôi lại khi cặp cũ hết `PAUSED` mà job chưa chạy | Chốt muộn `ENDED` trong transaction riêng trước khi khóa `users` (thứ tự khóa `couple` → `users`) |

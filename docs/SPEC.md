@@ -56,7 +56,7 @@ Response thành công trả thẳng dữ liệu (không bọc `{success, data}`)
 | 401 | Chưa đăng nhập, phiên đã hết hiệu lực, sai email/mật khẩu | `UNAUTHENTICATED`, `BAD_CREDENTIALS` |
 | 403 | Đã đăng nhập, thấy được dữ liệu nhưng không được làm thao tác này | `NOT_IN_COUPLE`, `NOT_AUTHOR`, `CANNOT_SAVE_OWN` |
 | 404 | Dữ liệu không tồn tại **hoặc** người gọi không được phép thấy (không phân biệt hai trường hợp, xem §7.1) | `NOT_FOUND` |
-| 409 | Thao tác hợp lệ nhưng xung đột với trạng thái hiện tại hoặc dữ liệu đã có | `EMAIL_TAKEN`, `ALREADY_PAIRED`, `PAIR_REQUEST_NOT_PENDING`, `COUPLE_PAUSED`, `EVENT_LIMIT_REACHED`, `SECRET_PRICE_CHANGED`, `DIARY_EDIT_WINDOW_CLOSED`, `ALREADY_SAVED`, `CONFLICT` |
+| 409 | Thao tác hợp lệ nhưng xung đột với trạng thái hiện tại hoặc dữ liệu đã có | `EMAIL_TAKEN`, `ALREADY_PAIRED`, `PAIR_REQUEST_NOT_PENDING`, `COUPLE_PAUSED`, `EVENT_LIMIT_REACHED`, `SECRET_PRICE_CHANGED`, `NOT_ENOUGH_STARS`, `SECRET_ALREADY_OPENED`, `SECRET_NOT_OPENED`, `DIARY_EDIT_WINDOW_CLOSED`, `ALREADY_SAVED`, `CONFLICT` |
 | 422 | Vi phạm luật nghiệp vụ không thuộc các nhóm trên | `PAIR_REQUEST_REJECTED` (BR-PR-5) |
 | 429 | Vượt giới hạn tần suất / giới hạn theo ngày | `STAR_DAILY_LIMIT`, `PAIR_REQUEST_DAILY_LIMIT`, `PAIR_CODE_CHANGE_DAILY_LIMIT`, `LOGIN_LOCKED` |
 
@@ -274,24 +274,24 @@ Bảng kiểm thử bắt buộc cho tính mốc:
 
 **Viết & đặt giá**
 - **BR-SC-1** Mỗi người tự viết `Secret` (văn bản). Mới tạo là `PRIVATE`: **người kia không biết nó tồn tại**.
-- **BR-SC-2** Đặt **giá** (số nguyên từ 1 đến `limits.secret-max-price`) → `SEALED`: người kia thấy Bí mật tồn tại, thấy tiêu đề (nếu có) và giá, **không thấy nội dung**.
+- **BR-SC-2** Đặt **giá** (số nguyên từ 1 đến `limits.secret-max-price`) → `SEALED`: người kia thấy Bí mật tồn tại, thấy tiêu đề (nếu có) và giá, **không thấy nội dung**. Đặt giá lần đầu không có thông báo (BR-NT-3). Danh sách Bí mật của người kia xếp theo **lúc đặt giá**, mới nhất trước; rút lại rồi đặt giá lại thì lên đầu, đổi giá thì giữ chỗ. Danh sách Bí mật của mình xếp theo lúc viết. Giá thiếu, nhỏ hơn 1, lớn hơn trần hay có phần thập phân → lỗi trên ô `price`.
 - **BR-SC-14** Tiêu đề là **tùy chọn**; tiêu đề chỉ có khoảng trắng coi như không có. Người viết sửa được tiêu đề khi `PRIVATE`/`SEALED`.
 
 **Trước khi mở**
 - **BR-SC-3** Người viết được sửa nội dung khi `PRIVATE` hoặc `SEALED`. Khi `SEALED`, BR-SC-8 chỉ bảo vệ **giá**; nội dung có thể đổi trước lúc mở (người đọc chưa từng thấy nội dung nên không bị ảnh hưởng).
-- **BR-SC-4** Người viết được **đổi giá** (tăng hoặc giảm) khi `SEALED`; người kia nhận `Notification`.
-- **BR-SC-5** Người viết được **rút lại**: `SEALED` → `PRIVATE`. Rút lại thì giá bị xóa; đặt giá lại phải nhập giá mới.
+- **BR-SC-4** Người viết được **đổi giá** (tăng hoặc giảm) khi `SEALED`; người kia nhận `Notification`. Đổi sang đúng giá đang có thì không thay đổi gì và không thông báo.
+- **BR-SC-5** Người viết được **rút lại**: `SEALED` → `PRIVATE`. Rút lại thì giá bị xóa; đặt giá lại phải nhập giá mới. Rút lại Bí mật đã `PRIVATE` (vd. bấm ở tab khác) vẫn thành công, không đổi gì.
 
 **Mở**
-- **BR-SC-6** Người kia mở được khi `balance ≥ price`. Mở là **ngay lập tức**, không cần người viết duyệt.
-- **BR-SC-7** Mở là một thao tác nguyên tử: trừ `balance` đúng bằng giá, chuyển `OPENED`, ghi thời điểm mở. `totalReceived` giữ nguyên.
-- **BR-SC-8** Yêu cầu mở mang theo **giá người đọc đã thấy**; nếu giá hiện tại khác (vừa bị đổi) hoặc Bí mật không còn `SEALED` → từ chối, người đọc thấy trạng thái mới.
+- **BR-SC-6** Người kia mở được khi `balance ≥ price`. Mở là **ngay lập tức**, không cần người viết duyệt. Không đủ sao → `NOT_ENOUGH_STARS` (409), thông báo nói số sao đang có và còn thiếu bao nhiêu (chưa từng nhận sao = 0 sao). Người viết không "mở" Bí mật của chính mình (403).
+- **BR-SC-7** Mở là một thao tác nguyên tử: trừ `balance` đúng bằng giá, chuyển `OPENED`, ghi thời điểm mở. `totalReceived` giữ nguyên. Bấm mở Bí mật mình đã mở rồi (bấm hai lần, tab khác) → thành công, trả nội dung, **không trừ sao lần nữa**.
+- **BR-SC-8** Yêu cầu mở mang theo **giá người đọc đã thấy**; nếu giá hiện tại khác (vừa bị đổi) hoặc Bí mật không còn `SEALED` → từ chối, người đọc thấy trạng thái mới: giá vừa đổi → `SECRET_PRICE_CHANGED` (409) nói giá mới; bị rút lại hoặc bị xóa → 404 (người đọc không được biết Bí mật `PRIVATE` tồn tại).
 - **BR-SC-9** Người viết nhận `Notification` khi Bí mật bị mở.
 
 **Sau khi mở**
-- **BR-SC-10** Nội dung **không sửa được nữa**. Sao đã tiêu không hoàn lại trong mọi trường hợp.
-- **BR-SC-11** Người đọc chọn **lưu** (`SavedItem`) hoặc không (xem 5.9).
-- **BR-SC-12** Người viết vẫn **xóa** được. Nếu người đọc **đã lưu** → người đọc vẫn đọc được bản của mình mãi. Nếu **chưa lưu** → Bí mật biến mất với cả hai. Bí mật đã bị người viết xóa **không** nằm trong `Archive` của người viết (BR-BR-4).
+- **BR-SC-10** Nội dung **không sửa được nữa**. Sao đã tiêu không hoàn lại trong mọi trường hợp. Sửa, đổi giá hay rút lại sau khi mở → `SECRET_ALREADY_OPENED` (409), thông báo nói đúng thao tác bị từ chối.
+- **BR-SC-11** Người đọc chọn **lưu** (`SavedItem`) hoặc không (xem 5.9). Lưu Bí mật còn `SEALED` → `SECRET_NOT_OPENED` (409). Thời điểm viết trong bản lưu (và `Archive`) là lúc người viết viết Bí mật.
+- **BR-SC-12** Người viết vẫn **xóa** được. Nếu người đọc **đã lưu** → người đọc vẫn đọc được bản của mình mãi. Nếu **chưa lưu** → Bí mật biến mất với cả hai. Bí mật đã bị người viết xóa **không** nằm trong `Archive` của người viết (BR-BR-4). Người viết **không** biết người đọc đã lưu hay chưa: khác nhật ký (phần công khai giữa hai người), Bí mật người đọc giữ lại là chuyện riêng của người đọc.
 - **BR-SC-13** Xóa Bí mật `PRIVATE` hoặc `SEALED` thì biến mất hẳn.
 
 **Hoàn thành khi:**
@@ -499,3 +499,4 @@ Ghi lại các quyết định đã chốt với người phát triển (dùng c
 | 05/12/2026 | Sự kiện (lát 6) | Làm luôn job nhắc + thông báo trong web ở lát 6 (phần ghi của `notification` làm sớm; chuông, danh sách, đã đọc để lát 9; email để lát 11). Thêm cách đếm **Sinh nhật** (`BIRTHDAY`). Luật hiển thị BR-EV-10: con dấu ghi thời gian đã qua (số đã tròn tính theo chính các mốc), dòng dưới ghi số ngày còn tới mốc tiếp theo; `MONTH`/`YEAR` chưa tròn 1 đơn vị thì đếm ngày. Danh sách xếp mốc gần nhất trước. Ô ngày gốc gồm ba ô ngày / tháng / năm. Giọng văn ngọt ngào, trang trọng, ít chữ, không liệt kê kiểu "quen nhau từ ngày 20/12". Thêm mã `EVENT_LIMIT_REACHED`; giá trị sai kiểu trong JSON (cách đếm không có, ngày không có thật) báo lỗi theo ô | BR-EV-2, BR-EV-8…10, BR-NT-1, §2, §8 |
 | 05/12/2026 | Đồng thời Sự kiện (lát 6) | Tạo sự kiện khóa dòng `users` của chủ trước khi đếm (thứ tự `couple` → `users`); job nhắc mỗi lượt một transaction, khóa `couple` → `event`, tính lại mốc từ dòng mới nhất, UNIQUE `event_reminder` là hàng rào cuối; không dùng `INSERT … ON DUPLICATE KEY` vì Connector/J báo 1 dòng cả khi trùng nên không biết có cần tạo thông báo hay không. Thêm hai dòng vào §7.2 | BR-EV-8, BR-EV-9, BR-BR-2, §7.2, §7.3 |
 | 05/12/2026 | Tặng sao (lát 7) | Ví sao tạo bằng `INSERT … ON DUPLICATE KEY UPDATE` ở lượt nhận đầu tiên, không tạo lúc ghép đôi (tránh `pairing` phụ thuộc `star`, không cần migration bù ví); chưa có ví = 0 sao. Chỉ lượt tặng thành công được tính vào 10 sao/ngày (tiêu quota chung transaction với lượt tặng); thông báo 429 nói số sao còn lại. Lịch sử có hai tab "Nhận được" / "Đã tặng"; giao diện ở trang Bí mật (tên hiển thị đồng bộ tiếng Việt, đường dẫn vẫn `/secret/secret.html`), xem chi tiết một lượt tặng trong modal có nền mờ (modal dùng chung, lát 8 dùng cho Bí mật). Thêm mã `STAR_DAILY_LIMIT`; tham số query sai kiểu (vd. `direction`) báo lỗi theo ô; ô số nguyên nhận số thập phân (vd. 2.7 sao) thì báo lỗi theo ô, không tự làm tròn | BR-SG-1…8, §2 |
+| 06/12/2026 | Bí mật (lát 8) | Mở lại Bí mật đã mở thì thành công, trả nội dung, không trừ sao; Bí mật của người kia xếp theo lúc đặt giá (thêm cột `sealed_at`), của mình theo lúc viết; đặt giá lần đầu không thông báo. Đề xuất được đồng ý cùng kế hoạch: người viết không biết người đọc đã lưu hay chưa; đổi sang đúng giá cũ không làm gì, không thông báo; rút lại khi đã `PRIVATE` vẫn thành công; thời điểm viết của bản lưu / `Archive` là lúc viết. Mở khóa dòng `secret` rồi kiểm tra trên dòng đã khóa (thay cho `UPDATE` có điều kiện) để thông báo nói đúng lý do; thứ tự khóa `couple` → `secret` → `star_wallet` → `saved_item`. Thêm mã `NOT_ENOUGH_STARS`, `SECRET_ALREADY_OPENED`, `SECRET_NOT_OPENED`; `NOT_AUTHOR` dùng chung cho nhật ký và Bí mật nên câu chữ thành chung | BR-SC-2…12, BR-SV-1, §2, §7.2 |

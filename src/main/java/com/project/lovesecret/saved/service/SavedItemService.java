@@ -119,7 +119,7 @@ public class SavedItemService {
                 existing.get(item.getSourceType()).contains(item.getSourceId()));
     }
 
-    /** A type without a source bean yet (Secret before slice 8) has nothing that can be saved: 404. */
+    /** A type without a source bean has nothing that can be saved: 404 (every type has one since slice 8). */
     private SavableSource source(SourceType type) {
         SavableSource source = sources.get(type);
         if (source == null) {
