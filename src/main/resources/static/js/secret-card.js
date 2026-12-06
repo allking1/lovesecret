@@ -74,7 +74,7 @@ function partnerCard(secret, { balance = null, paused = false, now = new Date(),
       secret,
       'secret--opened',
       secretEnvelope(secret, { label: readLabel(secret), onClick: () => onRead(secret) }),
-      el('p', { class: 'secret__note', text: `Mở ngày ${formatDayMonth(secret.openedAt, now)}` }),
+      note(`Mở ngày ${formatDayMonth(secret.openedAt, now)}`),
       [
         button(saved ? 'Đã lưu' : 'Lưu', 'btn--secondary', saved ? 'i-bookmark-filled' : 'i-bookmark', (target) => onToggleSave(secret, target), {
           'aria-pressed': String(saved),
@@ -98,7 +98,7 @@ function ownCard(secret, { partnerName, paused = false, now = new Date(), onRead
       secret,
       'secret--opened',
       secretEnvelope(secret, { label: readLabel(secret), onClick: () => onRead(secret) }),
-      el('p', { class: 'secret__note', text: `${partnerName} đã mở ngày ${formatDayMonth(secret.openedAt, now)}` }),
+      note(`${partnerName} đã mở ngày ${formatDayMonth(secret.openedAt, now)}`),
       paused ? [] : [del()],
     );
   }
@@ -111,7 +111,7 @@ function ownCard(secret, { partnerName, paused = false, now = new Date(), onRead
       secret,
       'secret--open',
       envelope,
-      el('p', { class: 'secret__note' }, el('span', { class: 'badge' }, icon('i-eye-off', { size: 'sm' }), 'Chỉ mình bạn thấy')),
+      note(icon('i-eye-off', { size: 'sm' }), 'Chỉ mình bạn thấy'),
       paused ? [] : [button('Niêm phong', 'btn--secondary', null, (target) => onSeal(secret, target), { dataset: { role: 'seal' } }), del()],
     );
   }
@@ -130,12 +130,17 @@ function ownCard(secret, { partnerName, paused = false, now = new Date(), onRead
   );
 }
 
-function card(secret, modifier, envelope, note, actions) {
+/** A short line floating over the envelope's top edge, shown on hover or focus (CSS). */
+function note(...content) {
+  return el('p', { class: 'secret__note' }, el('span', { class: 'badge' }, content));
+}
+
+function card(secret, modifier, envelope, noteLine, actions) {
   return el(
     'article',
     { class: `secret ${modifier}`, dataset: { id: String(secret.id) } },
+    noteLine,
     envelope,
-    note,
     actions.length ? el('div', { class: 'secret__actions' }, actions) : null,
   );
 }

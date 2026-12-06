@@ -257,7 +257,7 @@ export function mountSecrets({ names, paused: startPaused, wallet, onSpent, onPa
   function composerItem() {
     return el(
       'li',
-      { class: 'stack stack--sm secret-grid__composer' },
+      { class: 'stack stack--sm' },
       el(
         'button',
         { type: 'button', class: 'secret-composer', 'aria-haspopup': 'dialog', disabled: paused, onClick: write },

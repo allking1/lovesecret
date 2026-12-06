@@ -511,7 +511,7 @@ function mountSecretExamples() {
     { id: 4, mine: true, status: 'OPENED', title: 'Món quà bí mật', content: '…', price: 3, openedAt: opened },
   ];
   grid.append(
-    el('li', { class: 'stack stack--sm secret-grid__composer' }, el('button', { type: 'button', class: 'secret-composer' }, icon('i-quill'), 'Viết Bí mật mới')),
+    el('li', { class: 'stack stack--sm' }, el('button', { type: 'button', class: 'secret-composer' }, icon('i-quill'), 'Viết Bí mật mới')),
     ...cards.map((secret) => el('li', {}, secretCard(secret, handlers))),
   );
   $('#sg-price')?.append(pricePicker({ value: 15 }).node);
