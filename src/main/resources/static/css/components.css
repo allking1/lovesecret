@@ -1437,6 +1437,20 @@ fieldset.field > legend {
   margin-inline-start: calc(-1 * var(--space-3));
 }
 
+/* Trang chủ: Bí mật mới nhất của người kia đang chờ mở (BR-SC-15). Phong thư nhỏ chỉ còn dấu sáp. */
+.secret-waiting {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  color: var(--color-ink);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+}
+.secret-waiting:hover { color: var(--color-ink-strong); text-decoration: underline; }
+.secret-waiting .secret__envelope { flex: none; width: 7.5rem; }
+.secret-waiting .secret__title,
+.secret-waiting .secret__stamp { display: none; }
+
 /* Trang Bí mật, phần tặng sao: ví (con tem + tổng đã nhận) cạnh form tặng.
    Màn hẹp: ví thành một hàng (tem bên trái, chữ bên phải) trên form. */
 .star-desk {
@@ -1590,70 +1604,223 @@ button.gift:hover { background: var(--color-envelope); }
   color: var(--color-text-muted);
 }
 
-/* Phong thư: một Bí mật. .envelope--locked khi chưa đủ sao (dấu sáp nhạt). */
-.envelope {
-  position: relative;
+/* ---- Bí mật: một phong thư nhìn từ mặt sau (BR-SC-15) ----
+   Hình phong thư là ảnh (img/secret-envelope.svg khi đóng, secret-envelope-open.svg khi nắp mở và lá thư
+   thò lên); dấu sáp, con tem giá và tiêu đề đặt chồng lên theo phần trăm của khung ảnh, nên cả phong thư
+   co giãn theo bề rộng cột. Chữ tiêu đề co theo bề rộng phong thư (đơn vị cqi).
+   --sealed: nắp đóng, dấu sáp ở mũi nắp, tem giá ở góc. --open: nắp mở (PRIVATE), --opened: thêm dấu sáp
+   nứt đôi. --dim: chưa đủ sao (sáp và tem nhạt). __envelope là nút khi bấm được (đọc hoặc sửa). */
+.secret {
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: var(--space-3);
   min-width: 0;
-  padding: 7rem var(--space-5) var(--space-5);
-  border: var(--border-thin) solid var(--color-border);
+}
+
+.secret__envelope {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 400 / 250;
+  padding: 0;
+  border: 0;
   border-radius: var(--radius-envelope);
-  background: var(--color-envelope);
+  background: none;
+  color: inherit;
+  font: inherit;
   text-align: center;
-  overflow: hidden;
+  container-type: inline-size;
+}
+.secret--open .secret__envelope,
+.secret--opened .secret__envelope { aspect-ratio: 400 / 310; }
+
+button.secret__envelope { cursor: pointer; }
+button.secret__envelope:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 4px; }
+button.secret__envelope:hover .secret__art { transform: translateY(-2px); }
+
+.secret__art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 6px 14px rgb(122 52 76 / 0.10));
+  transition: transform var(--duration-fast) var(--ease);
+  pointer-events: none;
 }
 
-/* Nắp phong thư: lớp ngoài là đường viền, lớp trong là giấy nắp. */
-.envelope::before,
-.envelope::after {
-  content: '';
+.secret__seal {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  clip-path: polygon(0 0, 50% 100%, 100% 0);
-}
-
-.envelope::before {
-  height: 72px;
-  background: var(--color-border);
-}
-
-.envelope::after {
-  height: 70px;
-  background: var(--color-envelope-flap);
-}
-
-.envelope__seal {
-  position: absolute;
-  z-index: 1;
   left: 50%;
-  top: 44px;
-  width: 56px;
-  height: 56px;
-  margin-left: -28px;
+  top: 53.2%;
+  width: 18%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
   color: var(--color-wax);
+  filter: drop-shadow(0 2px 2px rgb(122 52 76 / 0.25));
+  pointer-events: none;
+}
+.secret--dim .secret__seal { color: var(--color-wax-dim); }
+
+/* Dấu sáp nứt đôi trên lá thư thò lên (OPENED). */
+.secret__broken {
+  position: absolute;
+  left: 50%;
+  top: 21%;
+  width: 16%;
+  translate: -50% -50%;
+  pointer-events: none;
 }
 
-.envelope--locked .envelope__seal { color: var(--color-wax-dim); }
+.secret__stamp {
+  position: absolute;
+  top: 5%;
+  right: 4%;
+  rotate: 5deg;
+  pointer-events: none;
+}
+.secret--dim .secret__stamp { opacity: 0.55; }
 
-.envelope__title {
+.secret__title {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 73%;
+  translate: 0 -50%;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   font-family: var(--font-script);
   font-weight: var(--weight-bold);
-  font-size: var(--text-2xl);
-  line-height: 1.25;
+  font-size: clamp(var(--text-lg), 6.4cqi, var(--text-2xl));
+  line-height: 1.15;
+  color: var(--color-ink);
   overflow-wrap: anywhere;
+  pointer-events: none;
 }
+.secret--open .secret__title,
+.secret--opened .secret__title { top: 79.8%; }
 
-.envelope__title--empty {
+.secret__title--empty {
   font-family: var(--font-body);
   font-weight: var(--weight-regular);
   font-size: var(--text-base);
   font-style: italic;
   color: var(--color-text-muted);
+}
+
+.secret__note {
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.secret__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Vừa mở: dấu sáp vỡ ra rồi nhạt đi trước khi modal đọc mở (chỉ khi người dùng bấm). */
+.secret--cracking .secret__seal { animation: seal-crack var(--duration-slow) var(--ease) forwards; }
+@keyframes seal-crack {
+  30% { transform: scale(1.12) rotate(-6deg); }
+  100% { transform: scale(0.9) rotate(8deg); opacity: 0; }
+}
+
+/* Bị rút lại, bị xóa: phong thư trượt ra. JS gỡ thẻ khi animationend. */
+.secret--leaving {
+  pointer-events: none;
+  animation: letter-leave var(--duration-base) var(--ease) forwards;
+}
+
+/* Ô viết Bí mật mới: một phong thư viền đứt nét, bấm vào thì mở modal viết. */
+.secret-composer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  aspect-ratio: 400 / 250;
+  padding: var(--space-4);
+  border: 1.5px dashed var(--color-border-field);
+  border-radius: var(--radius-envelope);
+  background: var(--color-envelope-flap);
+  color: var(--color-ink);
+  font-family: var(--font-script);
+  font-weight: var(--weight-bold);
+  font-size: var(--text-2xl);
+  line-height: var(--leading-tight);
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease);
+}
+.secret-composer:hover { background: var(--color-envelope); }
+.secret-composer:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 4px; }
+.secret-composer .icon { width: 2rem; height: 2rem; }
+.secret-composer:disabled { cursor: not-allowed; color: var(--color-text-muted); background: var(--color-envelope-flap); }
+
+/* Ô viết canh đỉnh với phong thư bên cạnh (cùng tỉ lệ khung), không canh đáy như các thẻ. */
+.secret-grid > .secret-grid__composer { align-self: start; }
+
+/* Lưới phong thư: 2 cột, điện thoại 1 cột; phong thư đóng và mở cao khác nhau nên canh đáy. */
+.secret-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: var(--space-7) var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (max-width: 640px) {
+  .secret-grid { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
+}
+
+/* Khung chờ khi đang tải: hai phong thư mờ. */
+.skeleton--envelope { width: 100%; aspect-ratio: 400 / 250; border-radius: var(--radius-envelope); }
+
+/* Con tem rất nhỏ: giá trên phong thư và trong khu đặt giá. */
+.stamp--xs { padding: 5px; background-size: 9px 9px, auto; background-position: -4.5px -4.5px, 0 0; }
+.stamp--xs .stamp__inner { width: 3.5rem; height: 4.125rem; padding: var(--space-1) var(--space-2); }
+.stamp--xs .stamp__value { font-size: var(--text-lg); }
+.stamp--xs .stamp__icon { width: 22px; height: 22px; }
+.stamp--xs .stamp__sprig { top: 4px; right: 2px; width: 22px; height: 18px; }
+
+/* Đặt giá: con tem cạnh bộ tăng giảm có ô số gõ được (name="price" để lỗi hiện đúng chỗ). */
+.price-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.price-picker .stamp { transform: rotate(-4deg); }
+
+.stepper__input {
+  width: 4.5ch;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.stepper__input:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; border-radius: var(--radius-field); }
+.stepper:has(.stepper__input[aria-invalid="true"]) { border: var(--border-error) solid var(--color-danger); }
+
+/* Modal nhỏ "Niêm phong" / "Đổi giá". Trong modal viết, bộ chọn giá đứng đầu thanh dưới lá thư. */
+.diary-reader__bar > .price-picker__field { gap: 0; }
+.diary-reader__bar > .price-picker__field .field__footer:not(:has(.field__error:not(:empty))) { display: none; }
+.modal--price { width: min(calc(100% - 2 * var(--space-4)), 26rem); }
+.price-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
 }
 
 /* Lưới phong thư / thẻ: tự xuống hàng. */
@@ -2512,6 +2679,7 @@ button.postscript__cloud:hover .postscript__prompt { color: var(--color-ink); }
 }
 
 .modal__close { flex-shrink: 0; }
+.modal__header:has(> .visually-hidden) { justify-content: flex-end; }
 
 .modal__body {
   padding: var(--space-5) var(--space-6) var(--space-7);
@@ -2698,6 +2866,69 @@ button.postscript__cloud:hover .postscript__prompt { color: var(--color-ink); }
 }
 
 .diary-writer .diary-reader__pager { margin-left: 0; }
+.diary-writer__pages { align-self: center; margin-top: calc(-1 * var(--space-2)); }
+.diary-writer__pages:has(> [hidden]) { display: none; }
+/* Điện thoại: giá một hàng, hai nút xếp dọc rộng bằng nhau, nút chính ở trên. */
+@media (max-width: 640px) {
+  .diary-writer--priced .diary-writer__actions { flex-direction: column-reverse; width: 100%; }
+}
+
+/* Bí mật đọc và viết trên cùng lá thư (BR-SC-15). Đọc: dấu sáp nứt đôi ghim ở mép trên giữa lá thư.
+   Viết: ô tiêu đề viết tay cao đúng hai dòng kẻ, trên phần chữ. */
+.diary-reader__seal {
+  position: absolute;
+  top: -1.75rem;
+  left: 50%;
+  width: 4.75rem;
+  height: auto;
+  translate: -50% 0;
+  pointer-events: none;
+}
+.diary-reader__page--secret { margin-top: var(--space-4); }
+.diary-reader__page--secret .diary-reader__title,
+.entry--secret .entry__title {
+  font-family: var(--font-script);
+  font-weight: var(--weight-bold);
+  font-size: var(--text-3xl);
+  line-height: calc(2 * var(--ruled-pitch));
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+/* Bản lưu của Bí mật trên trang Đã lưu: dấu sáp nứt nhỏ ở mép trên. */
+.entry--secret { margin-top: var(--space-3); }
+.entry__seal {
+  position: absolute;
+  top: -1.25rem;
+  right: var(--space-6);
+  width: 3.25rem;
+  height: auto;
+  pointer-events: none;
+}
+
+.diary-writer__title {
+  display: block;
+  width: 100%;
+  height: calc(2 * var(--ruled-pitch));
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font-family: var(--font-script);
+  font-weight: var(--weight-bold);
+  font-size: var(--text-3xl);
+  line-height: calc(2 * var(--ruled-pitch));
+  outline: none;
+}
+.diary-writer__title::placeholder { color: var(--color-text-muted); font-weight: var(--weight-medium); opacity: 1; }
+.diary-writer__page:has(.diary-writer__title:focus-visible) { outline: 2px solid var(--color-ink); outline-offset: 3px; }
+.diary-writer__page:has(.diary-writer__title[aria-invalid="true"]) { outline: var(--border-error) solid var(--color-danger); outline-offset: 3px; }
+
+.diary-reader__note {
+  margin-right: auto;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
 
 .diary-writer__actions {
   display: flex;

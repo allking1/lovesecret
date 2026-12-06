@@ -16,7 +16,11 @@
 // so every line of text stays on a ruled line of the letter. Moving the caret (typing, arrows, a
 // click) shows its page; "Trang trước" / "Trang sau" only look, until the caret moves again.
 //
-// User text only enters through the textarea's value.
+// A Secret (SPEC §5.6) is written on the same letter: `titleField` adds a handwritten title line above
+// the text, `extra` goes first in the bar under the letter (the price, left of the buttons), and the modal is named for
+// screen readers only.
+//
+// User text only enters through the textarea's value (and the title input's).
 
 import { $, el, icon } from './dom.js';
 import { attachCounter, clearFieldErrors, showFieldErrors } from './form.js';
@@ -38,20 +42,51 @@ let sequence = 0;
  *   hint?: string,                 // one line under the letter (e.g. "Bạn có 5 phút để sửa sau khi ghi.")
  *   note?: Node,                   // above the letter (e.g. "Chỉ mình bạn thấy" and the countdown)
  *   signature?: string,
- *   actions: Array<{label: string, icon: string, variant: string, role?: string, submit?: boolean,
- *     run: (text: string, button: HTMLButtonElement) => Promise<unknown>}>,
- *   onClose?: (text: string) => void,   // the text as it was left (kept as a draft by the caller)
+ *   maxLength?: number,            // the text's limit (counter only), default DIARY_MAX_LENGTH
+ *   titleField?: {value?: string, placeholder: string, label: string, max: number},
+ *   extra?: Node,                  // first in the bar under the letter, left of the buttons (a Secret's price)
+ *   hideTitle?: boolean,           // the modal title only names it for screen readers
+ *   actions: Array<{label: string, icon?: string, variant: string, role?: string, submit?: boolean,
+ *     run: (text: string, button: HTMLButtonElement, fields: {title?: string}) => Promise<unknown>}>,
+ *   onClose?: (text: string, fields: {title?: string}) => void,   // as it was left (kept as a draft)
  * }} options
  */
-export function openDiaryWriter({ title, label, text = '', placeholder, hint, note, signature, actions, onClose }) {
+export function openDiaryWriter({
+  title,
+  label,
+  text = '',
+  placeholder,
+  hint,
+  note,
+  signature,
+  maxLength = DIARY_MAX_LENGTH,
+  titleField,
+  extra,
+  hideTitle = false,
+  actions,
+  onClose,
+}) {
   const id = `writer-${++sequence}`;
+  const titleInput = titleField
+    ? el('input', {
+        class: 'diary-writer__title',
+        id: `${id}-title`,
+        name: 'title',
+        type: 'text',
+        autocomplete: 'off',
+        placeholder: titleField.placeholder,
+        'aria-label': titleField.label,
+        'data-max': String(titleField.max),
+      })
+    : null;
+  if (titleInput) titleInput.value = titleField.value ?? '';
   const input = el('textarea', {
     class: 'diary-writer__input',
     id: `${id}-content`,
     name: 'content',
     rows: '1',
     placeholder,
-    'data-max': String(DIARY_MAX_LENGTH),
+    'data-max': String(maxLength),
     'data-counter-from': String(COUNTER_FROM),
   });
   input.value = text;
@@ -67,6 +102,7 @@ export function openDiaryWriter({ title, label, text = '', placeholder, hint, no
     { class: 'letter-paper diary-reader__page diary-writer__page' },
     el('img', { class: 'diary-reader__vine', src: '/img/letter-vine.svg', width: '64', height: '360', alt: '' }),
     el('img', { class: 'diary-reader__roses', src: '/img/letter-roses.svg', width: '170', height: '96', alt: '' }),
+    titleInput,
     el('label', { class: 'visually-hidden', for: input.id, text: label }),
     viewport,
     signature ? el('span', { class: 'diary-reader__signature', text: signature }) : null,
@@ -79,7 +115,7 @@ export function openDiaryWriter({ title, label, text = '', placeholder, hint, no
   const buttons = el('div', { class: 'diary-writer__actions' });
   const form = el(
     'form',
-    { class: 'diary-reader diary-writer', novalidate: true, onSubmit },
+    { class: extra ? 'diary-reader diary-writer diary-writer--priced' : 'diary-reader diary-writer', novalidate: true, onSubmit },
     note ?? null,
     el(
       'div',
@@ -93,7 +129,9 @@ export function openDiaryWriter({ title, label, text = '', placeholder, hint, no
         el('span', { class: 'counter' }),
       ),
     ),
-    el('div', { class: 'diary-reader__bar' }, pager, buttons),
+    // With a price in the bar, the pages get their own row under the letter (only shown when long).
+    extra ? el('div', { class: 'diary-writer__pages' }, pager) : null,
+    el('div', { class: 'diary-reader__bar' }, ...(extra ? [extra, buttons] : [pager, buttons])),
   );
   setActions(actions);
 
@@ -113,11 +151,12 @@ export function openDiaryWriter({ title, label, text = '', placeholder, hint, no
     title,
     content: form,
     className: 'modal--diary',
+    titleHidden: hideTitle,
     onClose: () => {
       closed = true;
       resize.disconnect();
       document.removeEventListener('selectionchange', onSelection);
-      onClose?.(input.value);
+      onClose?.(input.value, fields());
     },
   });
   attachCounter(input);
@@ -131,9 +170,19 @@ export function openDiaryWriter({ title, label, text = '', placeholder, hint, no
     }
   });
 
+  if (titleInput) titleInput.addEventListener('keydown', (event) => {
+    // Enter on the title line moves on to the text, like the next line of a letter.
+    if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault();
+      input.focus();
+    }
+  });
+
   input.focus();
   input.setSelectionRange(input.value.length, input.value.length);
   sync();
+  // A new Secret starts on its title line.
+  if (titleInput && !titleInput.value && !input.value) titleInput.focus();
   document.fonts.ready.then(() => {
     if (closed) return;
     lastCaret = -1;
@@ -147,6 +196,7 @@ export function openDiaryWriter({ title, label, text = '', placeholder, hint, no
     input,
     close: modal.close,
     text: () => input.value,
+    fields,
     setNote(node) {
       const old = form.firstElementChild.classList.contains('field') ? null : form.firstElementChild;
       if (old) old.replaceWith(node);
@@ -173,7 +223,7 @@ export function openDiaryWriter({ title, label, text = '', placeholder, hint, no
             dataset: action.role ? { role: action.role } : undefined,
             onClick: action.submit ? null : (event) => runAction(action, event.currentTarget),
           },
-          icon(action.icon),
+          action.icon ? icon(action.icon) : null,
           action.label,
         );
         if (action.submit) button.dataset.submitAction = 'true';
@@ -195,10 +245,14 @@ export function openDiaryWriter({ title, label, text = '', placeholder, hint, no
     running = true;
     clearFieldErrors(form);
     try {
-      await action.run(input.value, button);
+      await action.run(input.value, button, fields());
     } finally {
       running = false;
     }
+  }
+
+  function fields() {
+    return titleInput ? { title: titleInput.value } : {};
   }
 
   // ---------- Pages ----------

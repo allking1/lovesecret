@@ -23,10 +23,12 @@ let counter = 0;
  * @param {Node|Node[]} options.content body, built with el()
  * @param {string} [options.className] extra class on the <dialog>, e.g. 'modal--gift'
  * @param {string} [options.closeLabel] accessible name of the close button
+ * @param {boolean} [options.titleHidden] the heading only names the modal for screen readers (a Secret: its
+ *   title is already on the letter)
  * @param {() => void} [options.onClose] called once the modal is gone
  * @returns {{dialog: HTMLDialogElement, close: () => void}}
  */
-export function openModal({ title, content, className, closeLabel = 'Đóng', onClose }) {
+export function openModal({ title, content, className, closeLabel = 'Đóng', titleHidden = false, onClose }) {
   const id = `modal-${++counter}`;
   const opener = document.activeElement;
   const closeButton = el(
@@ -37,7 +39,7 @@ export function openModal({ title, content, className, closeLabel = 'Đóng', on
   const dialog = el(
     'dialog',
     { class: ['modal', className].filter(Boolean).join(' '), 'aria-labelledby': `${id}-title` },
-    el('div', { class: 'modal__header' }, el('h2', { class: 'modal__title', id: `${id}-title`, text: title }), closeButton),
+    el('div', { class: 'modal__header' }, el('h2', { class: titleHidden ? 'modal__title visually-hidden' : 'modal__title', id: `${id}-title`, text: title }), closeButton),
     el('div', { class: 'modal__body' }, content),
   );
 

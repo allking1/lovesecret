@@ -16,6 +16,8 @@ import { mountPostscript, STATUS_MAX_LENGTH } from './postscript.js';
 import { mountEntry, DIARY_MAX_LENGTH } from './diary-entry.js';
 import { openDiaryWriter } from './diary-writer.js';
 import { normalizeText, textLength } from './text.js';
+import { secretCard } from './secret-card.js';
+import { pricePicker } from './price-picker.js';
 
 const shell = mountShell({ variant: 'app', user: { displayName: 'Linh' } });
 shell.setUnread(3);
@@ -23,6 +25,7 @@ shell.setUnread(3);
 // Postscripts and diary pages are built by JS, so mount them before the HTML samples are read.
 mountPostscriptExamples();
 mountDiaryExamples();
+mountSecretExamples();
 
 // ---- HTML sample under every .sg-example (the example markup is static, written in this page) ----
 for (const example of $$('.sg-example')) {
@@ -493,3 +496,23 @@ $$('[role="tablist"]').forEach((list) => {
     next.click();
   });
 });
+
+// ---- Secrets (BR-SC-15): one envelope per state, static data, buttons only show a toast ----
+function mountSecretExamples() {
+  const grid = $('#sg-secrets');
+  if (!grid) return;
+  const opened = new Date(Date.now() - 86_400_000).toISOString();
+  const demo = () => toast('Ví dụ trong styleguide.');
+  const handlers = { partnerName: 'Khoa', balance: 24, onOpen: demo, onRead: demo, onToggleSave: demo, onEdit: demo, onSeal: demo, onChangePrice: demo, onWithdraw: demo, onDelete: demo };
+  const cards = [
+    { id: 1, mine: false, status: 'SEALED', title: 'Chuyện hôm sinh nhật', price: 15 },
+    { id: 2, mine: false, status: 'SEALED', price: 40 },
+    { id: 3, mine: true, status: 'PRIVATE', title: 'Điều em chưa kể', content: '…' },
+    { id: 4, mine: true, status: 'OPENED', title: 'Món quà bí mật', content: '…', price: 3, openedAt: opened },
+  ];
+  grid.append(
+    el('li', { class: 'stack stack--sm secret-grid__composer' }, el('button', { type: 'button', class: 'secret-composer' }, icon('i-quill'), 'Viết Bí mật mới')),
+    ...cards.map((secret) => el('li', {}, secretCard(secret, handlers))),
+  );
+  $('#sg-price')?.append(pricePicker({ value: 15 }).node);
+}

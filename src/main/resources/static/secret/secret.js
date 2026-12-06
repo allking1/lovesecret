@@ -1,4 +1,4 @@
-// "Bí mật" page (secret/secret.html), SPEC §5.5 star gifting; slice 8 adds the Secrets to this page.
+// "Bí mật" page (secret/secret.html), SPEC §5.5 star gifting and §5.6 Secrets (secret/secrets.js).
 // - Wallet as a stamp: own balance only (BR-SG-7), with every star received under it.
 // - Give: stepper from 1 to what is left today (BR-SG-2, the number comes from the server), required
 //   message (BR-SG-1). The button says what happens ("Tặng 3 sao"); with nothing left today the form is
@@ -16,6 +16,7 @@ import { attachCounters, clearFieldErrors, showFieldErrors, withBusy } from '/js
 import { everyWhileVisible } from '/js/refresh.js';
 import { getCurrentCouple, redirectIfSignedOut, requireUser } from '/js/session.js';
 import { giftRow, openGiftLetter } from '/js/star-gift.js';
+import { mountSecrets } from '/secret/secrets.js';
 import { toast } from '/js/toast.js';
 
 const REFRESH_MS = 60_000;
@@ -40,7 +41,7 @@ const panel = $('#history-panel');
 const loadMore = $('#load-more');
 const loadMoreButton = $('#load-more-button');
 const skeleton = region.firstElementChild;
-const tabs = $$('[role="tab"]');
+const tabs = $$('[role="tab"]', $('#history-tabs'));
 
 const names = { me: '', partner: '' };
 let wallet = null;
@@ -52,6 +53,8 @@ let rows = new Map();
 let list = null;
 let cursor = null;
 let loaded = false;
+/** The Secrets part (secret/secrets.js), once the couple is known. */
+let secrets = null;
 
 // A background reload must not overwrite what a gift just changed (see diary.js).
 let version = 0;
@@ -81,9 +84,24 @@ async function start() {
     $('#give-title').textContent = `Tặng sao cho ${names.partner}`;
     paused = couple.status === 'PAUSED';
     main.removeAttribute('aria-busy');
-    await Promise.all([loadWallet(), loadFirst()]);
+    const walletLoaded = loadWallet();
+    secrets = mountSecrets({
+      names,
+      paused,
+      wallet: () => wallet,
+      onSpent: reloadWallet,
+      onPaused: () => {
+        paused = true;
+        lockForm();
+        setAmount(amount);
+        secrets.setPaused(true);
+      },
+      onError: (error) => redirectIfSignedOut(error) || reloadIfUnpaired(error),
+    });
+    await Promise.all([walletLoaded, loadFirst()]);
     if (location.hash === '#give' && !giveLock.disabled) message.focus();
     everyWhileVisible(refresh, REFRESH_MS);
+    everyWhileVisible(() => secrets.refresh(), REFRESH_MS);
   } catch (error) {
     if (!redirectIfSignedOut(error)) showLoadError(error);
   }
@@ -111,6 +129,16 @@ function showWallet(next) {
   $('#wallet-total').textContent = `Đã nhận ${wallet.totalReceived} sao`;
   lockForm();
   setAmount(amount);
+  secrets?.walletChanged();
+}
+
+/** After a Secret was opened (stars spent) or refused for want of stars: the real balance. */
+async function reloadWallet() {
+  try {
+    showWallet(await api('GET', WALLET));
+  } catch (error) {
+    if (!redirectIfSignedOut(error) && !reloadIfUnpaired(error)) console.error(error);
+  }
 }
 
 /** Locked while PAUSED (BR-BR-2), or when nothing is left to give today (BR-SG-2). */
@@ -166,6 +194,7 @@ async function showGiveError(error) {
     paused = true;
     lockForm();
     setAmount(amount);
+    secrets?.setPaused(true);
     return;
   }
   if (error instanceof ApiError && error.code === 'STAR_DAILY_LIMIT') {
@@ -305,6 +334,7 @@ async function refresh() {
     if (!couple) return location.replace('/');
     if (version !== startedAt || pending > 0 || asked !== direction) return;
     paused = couple.status === 'PAUSED';
+    secrets?.setPaused(paused);
     showWallet(nextWallet);
     [...page.items].reverse().forEach((gift) => place(gift, { top: true }));
     if (rows.size === page.items.length) setCursor(page);

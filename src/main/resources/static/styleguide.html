@@ -119,7 +119,7 @@
     <div class="cluster" style="--cluster-gap: var(--space-6)">
       <svg class="brand__logo" aria-hidden="true"><use href="/img/icons.svg#logo"></use></svg>
       <svg class="section-title__petal" aria-hidden="true"><use href="/img/icons.svg#petal"></use></svg>
-      <svg class="envelope__seal" style="position: static; margin: 0" aria-hidden="true"><use href="/img/icons.svg#seal"></use></svg>
+      <svg class="secret__seal" style="position: static; translate: none; width: 56px; color: var(--color-wax)" aria-hidden="true"><use href="/img/icons.svg#seal"></use></svg>
       <svg class="stamp__sprig" style="position: static" aria-hidden="true"><use href="/img/icons.svg#sprig"></use></svg>
       <svg class="stamp__icon" aria-hidden="true"><use href="/img/icons.svg#star"></use></svg>
       <svg class="couple-seal__emblem" aria-hidden="true"><use href="/img/icons.svg#couple"></use></svg>
@@ -326,22 +326,13 @@
             <svg class="stamp__icon" aria-hidden="true"><use href="/img/icons.svg#star"></use></svg>
           </div>
         </div>
-        <div class="grid-auto" style="flex: 1 1 30rem">
-          <div class="envelope">
-            <svg class="envelope__seal" aria-hidden="true"><use href="/img/icons.svg#seal"></use></svg>
-            <span class="meta"><svg class="icon icon--sm" aria-hidden="true"><use href="/img/icons.svg#i-lock"></use></svg>Còn niêm phong</span>
-            <span class="envelope__title">Chuyện hôm sinh nhật</span>
-            <button type="button" class="btn btn--primary"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#star"></use></svg>Mở bằng 15 sao</button>
-          </div>
-          <div class="envelope envelope--locked">
-            <svg class="envelope__seal" aria-hidden="true"><use href="/img/icons.svg#seal"></use></svg>
-            <span class="meta"><svg class="icon icon--sm" aria-hidden="true"><use href="/img/icons.svg#i-lock"></use></svg>Còn niêm phong</span>
-            <span class="envelope__title envelope__title--empty">Không có tiêu đề</span>
-            <button type="button" class="btn" disabled>40 sao, cần thêm 16 sao</button>
-          </div>
-        </div>
       </div>
     </div>
+    <p class="sg-note">Mỗi Bí mật là một phong thư nhìn từ mặt sau (<code>.secret</code>, dựng bằng <code>secretCard()</code> trong <code>js/secret-card.js</code>): còn niêm phong thì dấu sáp và tem giá, chưa đủ sao thì nhạt (<code>--dim</code>), chưa đặt giá thì nắp mở (<code>--open</code>), đã mở thì sáp nứt (<code>--opened</code>). Ô viết là <code>.secret-composer</code>; giá chọn bằng <code>pricePicker()</code> (<code>js/price-picker.js</code>).</p>
+    <div class="sg-example">
+      <ul class="secret-grid" id="sg-secrets" aria-label="Ví dụ phong thư Bí mật"></ul>
+    </div>
+    <div class="sg-example" id="sg-price"></div>
 
     <h3 class="subheading sg-sub">Thẻ</h3>
     <div class="sg-example">

@@ -136,6 +136,7 @@ export function mountEntry(data, options = {}) {
     const handle = openDiaryReader(entry, {
       now,
       privateNote: isEditable() || isDraft(),
+      secret: isSecret(),
       action: readerAction,
     });
     reader = handle;
@@ -185,6 +186,10 @@ export function mountEntry(data, options = {}) {
   }
 
   // ---------- State ----------
+
+  function isSecret() {
+    return saved && entry.sourceType === 'SECRET';
+  }
 
   function isEditable() {
     return deadline != null;
@@ -256,9 +261,12 @@ export function mountEntry(data, options = {}) {
     node.classList.toggle('entry--draft', isDraft());
     node.classList.toggle('entry--compact', compact);
     node.classList.toggle('entry--readable', readable && !editing);
+    node.classList.toggle('entry--secret', isSecret());
     countdown = null;
     unwatchClamp();
-    node.replaceChildren(header(), ...body(), footer());
+    // A saved Secret (BR-SC-15): the cracked wax seal on the letter's top edge.
+    const seal = isSecret() ? el('img', { class: 'entry__seal', src: '/img/seal-broken.svg', width: '76', height: '70', alt: '' }) : null;
+    node.replaceChildren(seal ?? '', header(), ...body(), footer());
     if (isEditable()) watch(clock);
     else unwatch(clock);
   }

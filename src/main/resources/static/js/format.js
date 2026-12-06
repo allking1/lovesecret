@@ -37,6 +37,12 @@ export function formatDate(value) {
   return dateFormat.format(toDate(value));
 }
 
+/** Instant → "06/12" (with the year, "06/12/2025", when it is not this year): when a Secret was opened. */
+export function formatDayMonth(value, now = new Date()) {
+  const full = formatDate(value);
+  return dayKey(value).slice(0, 4) === dayKey(now).slice(0, 4) ? full.slice(0, 5) : full;
+}
+
 /** Instant → "20:41". */
 export function formatTime(value) {
   return timeFormat.format(toDate(value));

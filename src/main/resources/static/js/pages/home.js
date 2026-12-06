@@ -9,7 +9,8 @@
 //   "Xem tất cả", then a "Sự kiện" summary with the
 //   caller's two nearest milestones (§5.2, js/event-card.js), then a "Bí mật" summary: the caller's
 //   star wallet as a small stamp, how many stars are left to give today and the latest gift received,
-//   which opens as a letter (§5.5, js/star-gift.js). The page refreshes itself every 30 s
+//   which opens as a letter (§5.5, js/star-gift.js), and the partner's newest sealed Secret when one
+//   waits to be opened (§5.6, js/secret-card.js). The page refreshes itself every 30 s
 //   while visible, and once more right when a Status expires, so the cloud evaporates on time.
 // The other feature summaries come with later slices.
 
@@ -20,6 +21,7 @@ import { formatLocalDate, formatPairCode } from '/js/format.js';
 import { attachInviteCopy } from '/js/invite-card.js';
 import { mountEntry } from '/js/diary-entry.js';
 import { eventMilestone } from '/js/event-card.js';
+import { secretEnvelope } from '/js/secret-card.js';
 import { giftRow, openGiftLetter } from '/js/star-gift.js';
 import { mountPostscript } from '/js/postscript.js';
 import { mountFallingPetals } from '/js/falling-petals.js';
@@ -555,7 +557,13 @@ async function loadStars() {
 }
 
 function fetchStars() {
-  return Promise.all([api('GET', '/api/star-wallets/me'), api('GET', '/api/star-gifts?direction=received')]);
+  return Promise.all([
+    api('GET', '/api/star-wallets/me'),
+    api('GET', '/api/star-gifts?direction=received'),
+    // The partner's Secrets, newest sealed first: is one waiting to be opened? (BR-SC-15). Not loading
+    // them only leaves that line out.
+    api('GET', '/api/secrets?author=partner').catch(() => null),
+  ]);
 }
 
 async function refreshStars() {
@@ -576,9 +584,10 @@ async function refreshStars() {
  * Small stamp with the balance; beside it how many stars are left today and the latest gift received.
  * Nothing received yet: an invitation to give, unless PAUSED or nothing is left today.
  */
-function showStars(wallet, received) {
+function showStars(wallet, received, partnerSecrets) {
   const partner = paired.couple.partner.displayName;
   const latest = received.items[0];
+  const waiting = partnerSecrets?.items.find((secret) => secret.status === 'SEALED');
   const canGive = paired.couple.status !== 'PAUSED' && wallet.remainingToday > 0;
   const side = el(
     'div',
@@ -595,6 +604,14 @@ function showStars(wallet, received) {
             { class: 'cluster' },
             el('a', { class: 'btn btn--secondary', href: '/secret/secret.html#give' }, icon('star'), `Tặng sao cho ${partner}`),
           ),
+    waiting &&
+      el(
+        'a',
+        { class: 'secret-waiting', href: '/secret/secret.html' },
+        // The envelope is only a picture here: the link's words say it all.
+        Object.assign(secretEnvelope(waiting), { ariaHidden: 'true' }),
+        el('span', { text: `${partner} có Bí mật đang chờ bạn mở` }),
+      ),
   );
   $('#star-summary-body').replaceChildren(el('div', { class: 'star-summary' }, smallStamp(wallet.balance), side));
 }

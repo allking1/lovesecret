@@ -12,6 +12,9 @@
 // accents stay together). The whitespace at a cut is left out, so a page never starts blank. When
 // the modal changes width, the text is cut again and the reader stays where they were reading.
 //
+// An opened Secret (SPEC §5.6) is read on the same letter, with the cracked wax seal pinned on top, its
+// title handwritten on the first page and a line under the letter ("Mở ngày 06/12").
+//
 // The modal shows a snapshot of the entry taken when it opened. User text only enters through el().
 
 import { el, icon } from './dom.js';
@@ -28,22 +31,28 @@ const WHITESPACE = /\s/;
  *   now?: string,                 // server time (the year is shown when it is not this year)
  *   action?: () => Node|null,     // the button under the page (Lưu / Đã lưu / Bỏ lưu), or none
  *   privateNote?: boolean,        // the caller's own EDITABLE or DRAFT page: "Chỉ mình bạn thấy"
+ *   secret?: boolean,             // an opened Secret: cracked seal on the letter, modal named by its title
+ *   signature?: string,           // instead of "Bạn" / the author's name
+ *   note?: string,                // one line under the letter, left of the buttons ("Mở ngày 06/12")
  * }} [options]
  * @returns {{dialog: HTMLDialogElement, close: () => void}}
  */
-export function openDiaryReader(entry, { now, action, privateNote = false } = {}) {
+export function openDiaryReader(entry, { now, action, privateNote = false, secret = false, signature: signedBy, note } = {}) {
   const content = entry.content;
   const written = entry.writtenAt;
-  const title = `${formatLetterDay(written, now ? new Date(now) : new Date())}, ${formatTime(written)}`;
+  const title = secret
+    ? entry.title || 'Bí mật'
+    : `${formatLetterDay(written, now ? new Date(now) : new Date())}, ${formatTime(written)}`;
 
   const text = el('div', { class: 'diary-reader__text' });
   const measured = el('div', { class: 'diary-reader__text' });
-  const signature = el('span', { class: 'diary-reader__signature', text: entry.mine ? 'Bạn' : entry.authorName });
+  const signature = el('span', { class: 'diary-reader__signature', text: signedBy ?? (entry.mine ? 'Bạn' : entry.authorName) });
   // A letter: lace on top and bottom (CSS), a leafy sprig up the right edge, roses in the bottom
   // right corner and, on the last page, the signature in the bottom left corner facing them.
   const page = el(
     'div',
-    { class: 'letter-paper diary-reader__page' },
+    { class: secret ? 'letter-paper diary-reader__page diary-reader__page--secret' : 'letter-paper diary-reader__page' },
+    secret ? el('img', { class: 'diary-reader__seal', src: '/img/seal-broken.svg', width: '76', height: '70', alt: '' }) : null,
     el('img', { class: 'diary-reader__vine', src: '/img/letter-vine.svg', width: '64', height: '360', alt: '' }),
     el('img', { class: 'diary-reader__roses', src: '/img/letter-roses.svg', width: '170', height: '96', alt: '' }),
     text,
@@ -55,7 +64,9 @@ export function openDiaryReader(entry, { now, action, privateNote = false } = {}
   const count = el('span', { class: 'diary-reader__count', 'aria-live': 'polite' });
   const pager = el('div', { class: 'diary-reader__pager', hidden: true }, prev, count, next);
   const button = action?.() ?? null;
-  const bar = el('div', { class: 'diary-reader__bar' }, button, pager);
+  const noteLine = note ? el('span', { class: 'diary-reader__note', text: note }) : null;
+  // With a note: the note on the left, pages and the button on the right.
+  const bar = el('div', { class: 'diary-reader__bar' }, ...(noteLine ? [noteLine, pager, button] : [button, pager]));
 
   const reader = el(
     'div',
@@ -77,7 +88,7 @@ export function openDiaryReader(entry, { now, action, privateNote = false } = {}
     show(pageAt(at));
   });
 
-  const modal = openModal({ title, content: reader, className: 'modal--diary', onClose: () => resize.disconnect() });
+  const modal = openModal({ title, content: reader, className: 'modal--diary', titleHidden: secret, onClose: () => resize.disconnect() });
   modal.dialog.addEventListener('keydown', onKey);
   page.addEventListener('pointerdown', onPointerDown);
   page.addEventListener('pointerup', onPointerUp);
@@ -162,7 +173,7 @@ export function openDiaryReader(entry, { now, action, privateNote = false } = {}
     text.replaceChildren(...body(index === 0, content.slice(start, end)));
     signature.hidden = index !== pages.length - 1;
     pager.hidden = pages.length < 2;
-    bar.hidden = !button && pager.hidden;
+    bar.hidden = !button && !noteLine && pager.hidden;
     prev.disabled = index === 0;
     next.disabled = index === pages.length - 1;
     count.replaceChildren(el('span', { class: 'visually-hidden', text: 'Trang ' }), `${index + 1} / ${pages.length}`);

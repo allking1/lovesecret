@@ -23,7 +23,7 @@ const region = $('#saved-region');
 const skeleton = region.firstElementChild;
 const loadMore = $('#load-more');
 const loadMoreButton = $('#load-more-button');
-const list = el('ol', { class: 'timeline', 'aria-label': 'Những trang đã lưu' });
+const list = el('ol', { class: 'timeline', 'aria-label': 'Những gì đã lưu' });
 const shown = new Set();
 let cursor = null;
 
@@ -106,7 +106,7 @@ function showList({ focus = false } = {}) {
     return;
   }
   const link = el('a', { class: 'btn btn--secondary', href: '/diary/diary.html' }, icon('i-diary'), 'Mở nhật ký');
-  region.replaceChildren(el('div', { class: 'empty' }, el('p', { class: 'empty__title', text: 'Chưa lưu trang nào' }), link));
+  region.replaceChildren(el('div', { class: 'empty' }, el('p', { class: 'empty__title', text: 'Chưa lưu gì' }), link));
   if (focus) link.focus();
 }
 
