@@ -34,7 +34,7 @@ const UNEXPECTED_ERROR = 'Đã có lỗi xảy ra, vui lòng thử lại sau.';
 const ENTRIES = '/api/diary-entries';
 const DRAFTS = `${ENTRIES}/drafts`;
 
-const shell = mountShell({ variant: 'app', active: 'diary', bell: false });
+const shell = mountShell({ variant: 'app', active: 'diary' });
 const main = $('#main');
 const region = $('#timeline-region');
 const composer = $('#composer');

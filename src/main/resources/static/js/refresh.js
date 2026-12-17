@@ -1,6 +1,6 @@
 // Keep a page fresh without a reload: run a task every `ms` while the tab is visible, and at once
-// when the user comes back to the tab. Used by the pairing page (every 30 s); slice 9 uses it for
-// the unread count.
+// when the user comes back to the tab. Used by the pairing page (every 30 s) and by the bell in
+// js/shell.js (the unread count, every notification.poll-interval).
 //
 //   const stop = everyWhileVisible(loadRequests, 30_000);
 //

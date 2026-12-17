@@ -83,6 +83,11 @@ export function formatRelative(value, now = new Date()) {
   return formatDateTime(date);
 }
 
+/** Whether `value` falls on the same day as `now` in Asia/Ho_Chi_Minh (the "Hôm nay" group). */
+export function isSameDay(value, now = new Date()) {
+  return dayKey(value) === dayKey(now);
+}
+
 /** When a Status was written, shown on hover: "viết lúc 08:12", or "viết lúc 20:41 hôm qua". */
 export function formatWrittenAt(value, now = new Date()) {
   const time = formatTime(value);

@@ -8,11 +8,19 @@
 // Login / sign-up pages use variant 'auth' (logo only, no navigation).
 // nav: false keeps the header (logo, bell, account) but hides the feature navigation; used until
 // the user is paired, since the feature pages need a couple (SPEC §8). A page that learns only later
-// whether the user is paired (account page) calls shell.showNav(). bell: false hides the bell
-// until the notifications page exists (slice 9).
-// Polling the unread count every notification.poll-interval comes with slice 9 (BR-NT-5).
+// whether the user is paired (account page) calls shell.showNav().
+// The bell shows on every signed-in page, paired or not: an unpaired user still gets pair request
+// notifications (BR-NT-5). It asks GET /api/notifications/unread-count at once and then every
+// notification.poll-interval (the server sends it as pollIntervalMs) while the tab is visible.
+// poll: false keeps the bell still (styleguide, where nobody is signed in).
 
+import { api, ApiError } from './api.js';
 import { el, icon } from './dom.js';
+import { everyWhileVisible } from './refresh.js';
+
+const UNREAD_COUNT = '/api/notifications/unread-count';
+// Only until the server has answered once; from then on its pollIntervalMs is used.
+const RETRY_MS = 30_000;
 
 export const NAV_ITEMS = [
   { key: 'home', label: 'Trang chủ', href: '/', icon: 'i-home' },
@@ -32,11 +40,12 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
  * @param {string} [options.active] key from NAV_ITEMS for the current page
  * @param {{displayName: string}} [options.user]
  * @param {boolean} [options.nav] false hides the feature navigation (variant 'app' only)
- * @param {boolean} [options.bell] false hides the notification bell (variant 'app' only)
- * @returns {{setUnread: (n: number) => void, setUser: (user: {displayName: string}) => void,
- *   showNav: () => void}}
+ * @param {boolean} [options.poll] false: do not ask the server for the unread count (variant 'app' only)
+ * @param {(count: number) => void} [options.onUnread] called with every unread count the bell gets
+ * @returns {{setUnread: (n: number) => void, refreshUnread: () => Promise<void>,
+ *   setUser: (user: {displayName: string}) => void, showNav: () => void}}
  */
-export function mountShell({ variant = 'app', active, user, nav = true, bell: showBell = true } = {}) {
+export function mountShell({ variant = 'app', active, user, nav = true, poll = true, onUnread } = {}) {
   const main = document.querySelector('main') ?? document.body.firstElementChild;
   if (main && !main.id) main.id = 'main';
 
@@ -45,13 +54,16 @@ export function mountShell({ variant = 'app', active, user, nav = true, bell: sh
   let account = null;
 
   if (variant === 'app') {
-    bell = showBell
-      ? el(
-          'a',
-          { class: 'btn btn--icon bell', href: '/notification/notifications.html', 'aria-label': 'Thông báo' },
-          icon('i-bell', { size: 'lg' }),
-        )
-      : null;
+    bell = el(
+      'a',
+      {
+        class: 'btn btn--icon bell',
+        href: '/notification/notifications.html',
+        'aria-label': 'Thông báo',
+        'aria-current': active === 'notifications' ? 'page' : null,
+      },
+      icon('i-bell', { size: 'lg' }),
+    );
     account = el('a', { class: 'avatar', href: '/auth/account.html', 'aria-label': 'Tài khoản' });
     header.append(el('div', { class: 'header-actions' }, bell, account));
     if (nav) header.append(navigation(active));
@@ -71,6 +83,8 @@ export function mountShell({ variant = 'app', active, user, nav = true, bell: sh
         bell.setAttribute('aria-label', 'Thông báo');
       }
     },
+    /** Ask the server for the unread count now (after marking notifications read). */
+    refreshUnread,
     /** Show the feature navigation (once): the user turned out to be paired. */
     showNav() {
       if (variant !== 'app' || header.querySelector('.nav')) return;
@@ -83,6 +97,38 @@ export function mountShell({ variant = 'app', active, user, nav = true, bell: sh
     },
   };
   if (user) shell.setUser(user);
+
+  // Every answer brings the interval (notification.poll-interval); polling follows it. Until the
+  // first answer (the server is down at page load) it retries every RETRY_MS. A 401 (signed out, or
+  // a page that has not checked the session yet and is about to go to the login page) stops the
+  // bell for good.
+  let stopPolling = null;
+  let pollMs = null;
+  let stopped = false;
+  function pollEvery(ms) {
+    if (stopped || ms === pollMs) return;
+    stopPolling?.();
+    pollMs = ms;
+    stopPolling = everyWhileVisible(refreshUnread, ms);
+  }
+  async function refreshUnread() {
+    if (!bell || stopped) return;
+    try {
+      const { count, pollIntervalMs } = await api('GET', UNREAD_COUNT);
+      shell.setUnread(count);
+      onUnread?.(count);
+      pollEvery(pollIntervalMs);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        stopped = true;
+        stopPolling?.();
+      } else if (!stopPolling) {
+        pollEvery(RETRY_MS);
+      }
+    }
+  }
+  if (variant === 'app' && poll) refreshUnread();
+
   return shell;
 }
 

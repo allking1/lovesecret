@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thông báo – LoveSecret</title>
+  <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <script type="module" src="/notification/notifications.js"></script>
+</head>
+<body>
+<main id="main" class="sheet" aria-busy="true">
+  <div class="stack stack--xl">
+    <div class="cluster cluster--between">
+      <h1 class="display-title">Thông báo</h1>
+      <button type="button" class="btn btn--quiet" id="read-all" hidden><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-check"></use></svg>Đã đọc hết</button>
+    </div>
+
+    <!-- Mới nhất trước, chia "Hôm nay" / "Trước đó" (BR-NT-5). notifications.js đổi nội dung theo trạng thái đang tải / rỗng / lỗi / có thông báo. -->
+    <section class="stack stack--lg" aria-labelledby="notices-title">
+      <h2 class="visually-hidden" id="notices-title">Danh sách thông báo</h2>
+      <div id="notices-region" aria-busy="true">
+        <div class="stack" aria-label="Đang tải thông báo">
+          <span class="skeleton skeleton--title"></span>
+          <span class="skeleton skeleton--line"></span>
+          <span class="skeleton skeleton--line"></span>
+          <span class="skeleton skeleton--line"></span>
+        </div>
+      </div>
+      <div class="load-more" id="load-more" hidden>
+        <button type="button" class="btn btn--secondary" id="load-more-button"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-chevron-down"></use></svg>Xem thêm</button>
+      </div>
+    </section>
+  </div>
+</main>
+</body>
+</html>

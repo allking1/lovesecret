@@ -26,7 +26,7 @@ const EVENTS = '/api/events';
 /** limits.event-name (BR-EV-2). */
 const NAME_MAX_LENGTH = 100;
 
-const shell = mountShell({ variant: 'app', active: 'events', bell: false });
+const shell = mountShell({ variant: 'app', active: 'events' });
 const main = $('#main');
 const region = $('#list-region');
 const addSlot = $('#add-slot');

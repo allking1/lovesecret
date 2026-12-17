@@ -723,11 +723,16 @@
       <button type="button" class="btn btn--secondary" id="sg-modal" aria-haspopup="dialog">Mở modal</button>
     </div>
     <h3 class="subheading sg-sub">Danh sách thông báo</h3>
+    <p class="sg-note">Trang Thông báo: nhóm "Hôm nay" / "Trước đó", mỗi dòng là link sang trang của chức năng (dựng bằng <code>noticeRow()</code> trong <code>js/notice.js</code>). Chưa đọc: chữ đậm, chấm mực bên phải. Hình theo chức năng: sao vàng, dấu sáp, lịch, cặp đôi, phong thư.</p>
     <div class="sg-example">
-      <ul class="notice-list">
-        <li class="notice notice--unread"><span class="notice__dot" aria-hidden="true"></span><div><p class="notice__text"><span class="visually-hidden">Chưa đọc: </span>Khoa vừa tặng bạn 3 sao: “Cảm ơn vì đã đợi mình tan ca”</p><span class="notice__time">5 phút trước</span></div></li>
-        <li class="notice"><span class="notice__dot" aria-hidden="true"></span><div><p class="notice__text">Khoa đã mở Bí mật “Chuyện hôm mưa”.</p><span class="notice__time">Hôm qua, 21:30</span></div></li>
-      </ul>
+      <section class="notice-group">
+        <h3 class="section-title section-title--sm" id="sg-notices-today">Hôm nay</h3>
+        <ol class="notice-list" aria-labelledby="sg-notices-today">
+          <li><a class="notice notice--unread" href="#"><span class="notice__motif notice__motif--star" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#star"></use></svg></span><span class="notice__body"><span class="notice__text"><span class="visually-hidden notice__unread">Chưa đọc: </span>Khoa vừa tặng bạn 3 sao: “Cảm ơn vì đã đợi mình tan ca”</span><time class="notice__time">5 phút trước</time></span><span class="notice__dot" aria-hidden="true"></span></a></li>
+          <li><a class="notice" href="#"><span class="notice__motif notice__motif--seal" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#seal"></use></svg></span><span class="notice__body"><span class="notice__text">Khoa vừa mở Bí mật “Chuyện hôm mưa” của bạn.</span><time class="notice__time">2 giờ trước</time></span><span class="notice__dot" aria-hidden="true"></span></a></li>
+          <li><a class="notice" href="#"><span class="notice__motif notice__motif--couple" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#couple"></use></svg></span><span class="notice__body"><span class="notice__text">Khoa đã nhận lời ghép đôi với bạn.</span><time class="notice__time">8 giờ trước</time></span><span class="notice__dot" aria-hidden="true"></span></a></li>
+        </ol>
+      </section>
     </div>
   </section>
 

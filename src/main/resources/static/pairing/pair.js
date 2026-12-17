@@ -23,7 +23,7 @@ const REFRESH_MS = 30_000;
 const SOON_MS = 12 * 3600 * 1000; // under 12 hours left: the time turns red (display only)
 const LEAVE_FALLBACK_MS = 600; // a hidden tab runs no animation, so animationend may never come
 
-const shell = mountShell({ variant: 'app', nav: false, bell: false });
+const shell = mountShell({ variant: 'app', nav: false });
 const main = $('#main');
 const invite = $('#invite');
 const form = $('#send-form');

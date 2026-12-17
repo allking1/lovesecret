@@ -17,7 +17,7 @@ import { toast } from '/js/toast.js';
 const UNEXPECTED_ERROR = 'Đã có lỗi xảy ra, vui lòng thử lại sau.';
 const ITEMS = '/api/saved-items';
 
-const shell = mountShell({ variant: 'app', active: 'saved', bell: false });
+const shell = mountShell({ variant: 'app', active: 'saved' });
 const main = $('#main');
 const region = $('#saved-region');
 const skeleton = region.firstElementChild;

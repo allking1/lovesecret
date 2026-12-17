@@ -111,8 +111,8 @@ function showWelcome() {
 }
 
 function showHome(me, { couple, code, incoming, outgoing }) {
-  // Feature pages need a couple (SPEC §8); the bell comes with the notifications page (slice 9).
-  mount({ variant: 'app', active: 'home', nav: Boolean(couple), bell: false, user: me });
+  // Feature pages need a couple (SPEC §8); the bell shows either way (BR-NT-5).
+  mount({ variant: 'app', active: 'home', nav: Boolean(couple), user: me });
   $('#greeting').textContent = `Chào ${me.displayName},`;
   stars.me = me.displayName;
   if (couple) showCouple(me, couple);

@@ -19,7 +19,7 @@ import { normalizeText, textLength } from './text.js';
 import { secretCard } from './secret-card.js';
 import { pricePicker } from './price-picker.js';
 
-const shell = mountShell({ variant: 'app', user: { displayName: 'Linh' } });
+const shell = mountShell({ variant: 'app', user: { displayName: 'Linh' }, poll: false });
 shell.setUnread(3);
 
 // Postscripts and diary pages are built by JS, so mount them before the HTML samples are read.

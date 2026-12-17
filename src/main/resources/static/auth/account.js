@@ -14,7 +14,7 @@ import {
 import { toast } from '/js/toast.js';
 import { getCurrentCouple, redirectIfSignedOut, requireUser } from '/js/session.js';
 
-const shell = mountShell({ variant: 'app', nav: false, bell: false });
+const shell = mountShell({ variant: 'app', nav: false });
 const main = $('#main');
 const nameForm = $('#name-form');
 const passwordForm = $('#password-form');

@@ -24,7 +24,7 @@ const UNEXPECTED_ERROR = 'Đã có lỗi xảy ra, vui lòng thử lại sau.';
 const WALLET = '/api/star-wallets/me';
 const GIFTS = '/api/star-gifts';
 
-const shell = mountShell({ variant: 'app', active: 'secret', bell: false });
+const shell = mountShell({ variant: 'app', active: 'secret' });
 const main = $('#main');
 const form = $('#give-form');
 const giveLock = $('#give-lock');
