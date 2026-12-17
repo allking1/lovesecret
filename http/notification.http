@@ -1,0 +1,533 @@
+# Thông báo (lát 9, SPEC §5.8 BR-NT-1…5) — IntelliJ HTTP Client.
+#
+# Chạy app trước: ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+# Chạy cả file từ trên xuống ("Run All Requests in File"). Mỗi lần chạy đăng ký 3 email ngẫu nhiên mới,
+# nên chạy lại bao nhiêu lần cũng được. Các request phụ thuộc nhau (biến lưu ở request trước), không chạy lẻ.
+#
+# Một cookie jar nên một trình duyệt: ba người đóng vai lần lượt bằng đăng ký/đăng nhập rồi đăng xuất.
+#   Khoa: đăng ký, ghi lại mã ghép đôi                                         (1–4)
+#   Minh: đăng ký, gửi lời mời cho Khoa                                        (5–8)
+#   Lan:  đăng ký, chưa có thông báo nào, gửi lời mời cho Khoa                 (9–14)
+#   Khoa: 2 thông báo lời mời (chưa có cặp vẫn đọc được), đọc một cái, đọc
+#         lại, đồng ý Lan, các ca lỗi, "đã đọc hết"                            (15–29)
+#   Lan:  thông báo "đã nhận lời", đánh dấu thông báo của Khoa → 404           (30–36)
+#   Minh: thông báo "đã bị hủy", không nói lý do                               (37–41)
+#   Chưa đăng nhập → 401                                                        (42)
+#
+# CSRF (SPEC §2): như auth.http. Token đổi sau đăng ký, đăng nhập và đăng xuất, nên các request đó lưu lại
+# token mới vào {{xsrf}}; sau mỗi lần đăng xuất có một GET /index.html để lấy token mới.
+# Gặp 403 CSRF_INVALID: xóa cookie của localhost (.idea/httpRequests/http-client.cookies) rồi chạy lại từ đầu.
+#
+# Các ca cần thời gian, dữ liệu lớn hoặc chạy song song do test Java kiểm tra:
+#   từ chối / từ chối tất cả / hết hạn (job chạy 2 lần)        PairRequestLifecycleTest.BR_NT_3_…
+#   người vừa ghép đôi không nhận "đã bị hủy", tự hủy không báo PairRequestLifecycleTest.BR_NT_3_accept_… / senderCancels_…
+#   phân trang 20 mục, cùng thời điểm thì id lớn trước          NotificationReadApiTest.BR_NT_5_newestFirst_… / sameMoment_…
+#   "đã đọc hết" không chạm thông báo tới sau upToId            NotificationReadApiTest.BR_NT_5_readAll_upToTheNewestSeen_…
+#   thông báo còn sau khi bản gốc bị xóa                         NotificationReadApiTest.BR_NT_4_staysAfterItsSourceIsDeleted
+#   đồng ý đúng lúc hủy / hết hạn / từ chối tất cả (§7.2)        PairingConcurrencyTest (kiểm tra thông báo khớp kết cục)
+#   hai lượt đồng ý cùng hủy một lời mời (§7.2, lát 9)           PairingConcurrencyTest.BR_NT_3_twoAcceptances…
+
+@baseUrl = http://localhost:8080
+@password = matkhau-thong-bao-1
+
+### 0. Lấy token CSRF (và xóa biến của lần chạy trước, để không request nào dùng nhầm id cũ)
+GET {{baseUrl}}/index.html
+
+> {%
+    client.global.clearAll();
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.test("có token CSRF", () => client.assert(!!client.global.get("xsrf"), "chưa có token CSRF"));
+%}
+
+### 1. Khoa đăng ký — 201
+POST {{baseUrl}}/api/users
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{$random.uuid}}@mail.com",
+  "password": "{{password}}",
+  "displayName": "Khoa",
+  "rememberMe": false
+}
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.global.set("khoaEmail", response.body.email);
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 2. Mã ghép đôi của Khoa — 200
+GET {{baseUrl}}/api/users/me/pair-code
+
+> {%
+    client.global.set("khoaCode", response.body.pairCode);
+    client.test("200, có mã", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(!!response.body.pairCode, "không có mã");
+    });
+%}
+
+### 3. Khoa đăng xuất — 204
+DELETE {{baseUrl}}/api/sessions/current
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("204 No Content", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### 4. Lấy token CSRF mới
+GET {{baseUrl}}/index.html
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+%}
+
+### 5. Minh đăng ký — 201
+POST {{baseUrl}}/api/users
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{$random.uuid}}@mail.com",
+  "password": "{{password}}",
+  "displayName": "Minh",
+  "rememberMe": false
+}
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.global.set("minhEmail", response.body.email);
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 6. Minh gửi lời mời cho Khoa — 201 (Khoa nhận thông báo, BR-NT-3)
+POST {{baseUrl}}/api/pair-requests
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "pairCode": "{{khoaCode}}"
+}
+
+> {%
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 7. Minh đăng xuất — 204
+DELETE {{baseUrl}}/api/sessions/current
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("204 No Content", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### 8. Lấy token CSRF mới
+GET {{baseUrl}}/index.html
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+%}
+
+### 9. Lan đăng ký — 201
+POST {{baseUrl}}/api/users
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{$random.uuid}}@mail.com",
+  "password": "{{password}}",
+  "displayName": "Lan",
+  "rememberMe": false
+}
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.global.set("lanEmail", response.body.email);
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 10. Thông báo của Lan khi chưa có gì — 200, danh sách rỗng (BR-NT-5)
+GET {{baseUrl}}/api/notifications
+
+> {%
+    client.test("200, rỗng, không còn trang sau", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.items.length === 0, "items " + response.body.items.length);
+        client.assert(response.body.hasMore === false && response.body.nextCursor == null, "hasMore/nextCursor");
+    });
+%}
+
+### 11. Số chưa đọc của Lan — 200, 0, kèm chu kỳ hỏi lại 30 giây (BR-NT-5, notification.poll-interval)
+GET {{baseUrl}}/api/notifications/unread-count
+
+> {%
+    client.test("200 {count: 0, pollIntervalMs: 30000}", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.count === 0, "count " + response.body.count);
+        client.assert(response.body.pollIntervalMs === 30000, "pollIntervalMs " + response.body.pollIntervalMs);
+    });
+%}
+
+### 12. Lan gửi lời mời cho Khoa — 201
+POST {{baseUrl}}/api/pair-requests
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "pairCode": "{{khoaCode}}"
+}
+
+> {%
+    client.global.set("lanToKhoaId", response.body.id);
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 13. Lan đăng xuất — 204
+DELETE {{baseUrl}}/api/sessions/current
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("204 No Content", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### 14. Lấy token CSRF mới
+GET {{baseUrl}}/index.html
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+%}
+
+### 15. Khoa đăng nhập — 201
+POST {{baseUrl}}/api/sessions
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{khoaEmail}}",
+  "password": "{{password}}",
+  "rememberMe": false
+}
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 16. Số chưa đọc của Khoa — 200, 2 (chưa có cặp đôi vẫn nhận và đọc được thông báo, SPEC §5)
+GET {{baseUrl}}/api/notifications/unread-count
+
+> {%
+    client.test("200 {count: 2}", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.count === 2, "count " + response.body.count);
+    });
+%}
+
+### 17. Thông báo của Khoa — 200, mới nhất trước, chỉ loại + câu chữ + thời điểm + đã đọc (BR-NT-1, BR-NT-4, BR-NT-5)
+GET {{baseUrl}}/api/notifications
+
+> {%
+    const items = response.body.items;
+    client.global.set("khoaNewestId", items[0].id);
+    client.global.set("khoaOlderId", items[1].id);
+    client.test("200, [Lan, Minh], chưa đọc, đúng câu đã duyệt, không có email hay id dữ liệu gốc", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(items.length === 2, "items " + items.length);
+        client.assert(items[0].type === "PAIR_REQUEST_RECEIVED" && items[1].type === "PAIR_REQUEST_RECEIVED", "loại");
+        client.assert(items[0].content === "Lan gửi bạn lời mời ghép đôi.", "câu 1: " + items[0].content);
+        client.assert(items[1].content === "Minh gửi bạn lời mời ghép đôi.", "câu 2: " + items[1].content);
+        client.assert(items.every(n => n.read === false), "đã đọc");
+        client.assert(items.every(n => Object.keys(n).sort().join() === "content,createdAt,id,read,type"),
+            "trường " + items.map(n => Object.keys(n).join()).join(" | "));
+        client.assert(items[0].id > items[1].id, "thứ tự");
+    });
+%}
+
+### 18. Khoa đọc thông báo của Minh — 204 (BR-NT-5)
+POST {{baseUrl}}/api/notifications/{{khoaOlderId}}/read
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("204 No Content", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### 19. Đọc lại đúng thông báo đó — 204, không đổi gì (idempotent)
+POST {{baseUrl}}/api/notifications/{{khoaOlderId}}/read
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("204 No Content", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### 20. Số chưa đọc — 200, còn 1
+GET {{baseUrl}}/api/notifications/unread-count
+
+> {%
+    client.test("200 {count: 1}", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.count === 1, "count " + response.body.count);
+    });
+%}
+
+### 21. Khoa đồng ý lời mời của Lan — 200 ACTIVE (Lan nhận "đã nhận lời", Minh nhận "đã bị hủy", BR-NT-3)
+POST {{baseUrl}}/api/pair-requests/{{lanToKhoaId}}/accept
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("200 ACTIVE", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.status === "ACTIVE", "status " + response.body.status);
+    });
+%}
+
+### 22. Số chưa đọc của Khoa — 200, vẫn 1: người vừa ghép đôi không nhận thông báo về lời mời bị tự hủy
+GET {{baseUrl}}/api/notifications/unread-count
+
+> {%
+    client.test("200 {count: 1}", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.count === 1, "count " + response.body.count);
+    });
+%}
+
+### 23. Lỗi: "đã đọc hết" không có upToId — 400 VALIDATION_ERROR, fields.upToId
+POST {{baseUrl}}/api/notifications/read-all
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{}
+
+> {%
+    client.test("400 fields.upToId", () => {
+        client.assert(response.status === 400, "status " + response.status);
+        client.assert(response.body.code === "VALIDATION_ERROR", "code " + response.body.code);
+        client.assert(response.body.fields.upToId === "Cần id lớn nhất (số nguyên dương) trong các thông báo đang hiện trên trang.",
+            "fields " + JSON.stringify(response.body.fields));
+    });
+%}
+
+### 24. Lỗi: upToId = 0 — 400 VALIDATION_ERROR, fields.upToId
+POST {{baseUrl}}/api/notifications/read-all
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "upToId": 0
+}
+
+> {%
+    client.test("400 fields.upToId", () => {
+        client.assert(response.status === 400, "status " + response.status);
+        client.assert(response.body.code === "VALIDATION_ERROR", "code " + response.body.code);
+        client.assert(!!response.body.fields.upToId, "fields " + JSON.stringify(response.body.fields));
+    });
+%}
+
+### 25. Lỗi: con trỏ phân trang sai — 400 VALIDATION_ERROR, fields.cursor
+GET {{baseUrl}}/api/notifications?cursor=khong-phai-con-tro
+
+> {%
+    client.test("400 fields.cursor", () => {
+        client.assert(response.status === 400, "status " + response.status);
+        client.assert(response.body.code === "VALIDATION_ERROR", "code " + response.body.code);
+        client.assert(!!response.body.fields.cursor, "fields " + JSON.stringify(response.body.fields));
+    });
+%}
+
+### 26. Khoa "đã đọc hết" tới thông báo lớn nhất đang hiện — 200, đổi 1 (cái kia đã đọc từ trước) (BR-NT-5)
+POST {{baseUrl}}/api/notifications/read-all
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "upToId": {{khoaNewestId}}
+}
+
+> {%
+    client.test("200 {marked: 1}", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.marked === 1, "marked " + response.body.marked);
+    });
+%}
+
+### 27. Thông báo của Khoa — 200, cả hai đã đọc
+GET {{baseUrl}}/api/notifications
+
+> {%
+    client.test("200, 2 thông báo đều đã đọc", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.items.length === 2, "items " + response.body.items.length);
+        client.assert(response.body.items.every(n => n.read === true), "đã đọc");
+    });
+%}
+
+### 28. Khoa đăng xuất — 204
+DELETE {{baseUrl}}/api/sessions/current
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("204 No Content", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### 29. Lấy token CSRF mới
+GET {{baseUrl}}/index.html
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+%}
+
+### 30. Lan đăng nhập — 201
+POST {{baseUrl}}/api/sessions
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{lanEmail}}",
+  "password": "{{password}}",
+  "rememberMe": false
+}
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 31. Thông báo của Lan — 200, "Khoa đã nhận lời ghép đôi với bạn." (BR-NT-3)
+GET {{baseUrl}}/api/notifications
+
+> {%
+    const items = response.body.items;
+    client.test("200, một thông báo PAIR_REQUEST_ACCEPTED chưa đọc", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(items.length === 1, "items " + items.length);
+        client.assert(items[0].type === "PAIR_REQUEST_ACCEPTED", "loại " + items[0].type);
+        client.assert(items[0].content === "Khoa đã nhận lời ghép đôi với bạn.", "câu: " + items[0].content);
+        client.assert(items[0].read === false, "đã đọc");
+    });
+%}
+
+### 32. Lan đánh dấu thông báo của Khoa — 404 NOT_FOUND, như không tồn tại (SPEC §7.1)
+POST {{baseUrl}}/api/notifications/{{khoaNewestId}}/read
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.global.set("foreignNotFound", JSON.stringify(response.body));
+    client.test("404 NOT_FOUND", () => {
+        client.assert(response.status === 404, "status " + response.status);
+        client.assert(response.body.code === "NOT_FOUND", "code " + response.body.code);
+    });
+%}
+
+### 33. Lan đánh dấu thông báo không tồn tại — 404, body giống hệt request 32 (không lộ thông báo của người khác)
+POST {{baseUrl}}/api/notifications/999999999/read
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("404, body giống hệt", () => {
+        client.assert(response.status === 404, "status " + response.status);
+        client.assert(JSON.stringify(response.body) === client.global.get("foreignNotFound"), "body khác: " + JSON.stringify(response.body));
+    });
+%}
+
+### 34. Số chưa đọc của Lan — 200, vẫn 1 (request 32 không đổi gì)
+GET {{baseUrl}}/api/notifications/unread-count
+
+> {%
+    client.test("200 {count: 1}", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.count === 1, "count " + response.body.count);
+    });
+%}
+
+### 35. Lan đăng xuất — 204
+DELETE {{baseUrl}}/api/sessions/current
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("204 No Content", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### 36. Lấy token CSRF mới
+GET {{baseUrl}}/index.html
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+%}
+
+### 37. Minh đăng nhập — 201
+POST {{baseUrl}}/api/sessions
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{minhEmail}}",
+  "password": "{{password}}",
+  "rememberMe": false
+}
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 38. Thông báo của Minh — 200, "Lời mời ghép đôi gửi Khoa đã bị hủy.", không nói lý do (BR-NT-3, BR-PR-15)
+GET {{baseUrl}}/api/notifications
+
+> {%
+    const items = response.body.items;
+    client.test("200, một thông báo PAIR_REQUEST_CANCELLED", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(items.length === 1, "items " + items.length);
+        client.assert(items[0].type === "PAIR_REQUEST_CANCELLED", "loại " + items[0].type);
+        client.assert(items[0].content === "Lời mời ghép đôi gửi Khoa đã bị hủy.", "câu: " + items[0].content);
+    });
+%}
+
+### 39. Số chưa đọc của Minh — 200, 1
+GET {{baseUrl}}/api/notifications/unread-count
+
+> {%
+    client.test("200 {count: 1}", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.count === 1, "count " + response.body.count);
+    });
+%}
+
+### 40. Minh đăng xuất — 204
+DELETE {{baseUrl}}/api/sessions/current
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("204 No Content", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### 41. Lấy token CSRF mới
+GET {{baseUrl}}/index.html
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+%}
+
+### 42. Chưa đăng nhập — 401 UNAUTHENTICATED
+GET {{baseUrl}}/api/notifications/unread-count
+
+> {%
+    client.test("401 UNAUTHENTICATED", () => {
+        client.assert(response.status === 401, "status " + response.status);
+        client.assert(response.body.code === "UNAUTHENTICATED", "code " + response.body.code);
+    });
+%}

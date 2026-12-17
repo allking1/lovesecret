@@ -26,7 +26,7 @@
 #   PAUSED: tặng 409, xem ví và lịch sử vẫn được           BR_BR_2_paused_givingRefused_readingAllowed
 #   phân trang 20 mục, trùng thời điểm xếp theo id         BR_SG_5_pagedByTwenty_tiesOnTimeOrderedById
 #   lượt tặng của cặp khác → 404                           BR_SG_7_giftOfAnotherCouple_isNotFound
-#   thông báo cho người nhận (chưa có API đọc tới lát 9)   BR_SG_6_receiverIsNotified_giverIsNot
+#   thông báo cho người nhận (API đọc: notification.http)  BR_SG_6_receiverIsNotified_giverIsNot
 
 @baseUrl = http://localhost:8080
 @password = matkhau-tang-sao-1
