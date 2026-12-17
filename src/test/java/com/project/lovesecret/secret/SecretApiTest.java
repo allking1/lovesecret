@@ -283,7 +283,8 @@ class SecretApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.price").value(8));
 
-        List<Map<String, Object>> rows = jdbc.queryForList("SELECT user_id, type, content FROM notification");
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "SELECT user_id, type, content FROM notification WHERE type NOT LIKE 'PAIR_REQUEST%'");
         assertThat(rows).hasSize(1);
         assertThat(rows.getFirst())
                 .containsEntry("user_id", binh)
@@ -305,7 +306,8 @@ class SecretApiTest {
 
         TestSecrets.setPrice(mvc, pair.a(), id, 2).andExpect(status().isOk());
 
-        assertThat(jdbc.queryForObject("SELECT content FROM notification", String.class))
+        assertThat(jdbc.queryForObject(
+                        "SELECT content FROM notification WHERE type NOT LIKE 'PAIR_REQUEST%'", String.class))
                 .isEqualTo("An vừa đổi giá một Bí mật thành 2 sao.");
     }
 
@@ -499,8 +501,10 @@ class SecretApiTest {
         return jdbc.queryForObject("SELECT updated_at FROM secret WHERE id = ?", String.class, id);
     }
 
+    /** Notifications other than the pairing ones {@code TestPairing.pair} creates on the way (BR-NT-3). */
     private int notificationCount() {
-        return jdbc.queryForObject("SELECT COUNT(*) FROM notification", Integer.class);
+        return jdbc.queryForObject(
+                "SELECT COUNT(*) FROM notification WHERE type NOT LIKE 'PAIR_REQUEST%'", Integer.class);
     }
 
     private static String notFoundBody(ResultActions actions) throws Exception {

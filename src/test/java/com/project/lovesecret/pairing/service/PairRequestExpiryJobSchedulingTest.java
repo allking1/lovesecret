@@ -31,6 +31,7 @@ class PairRequestExpiryJobSchedulingTest {
             .withUserConfiguration(SchedulingConfig.class, JobConfig.class)
             .withBean(PairRequestRepository.class, () -> mock(PairRequestRepository.class))
             .withBean(TransactionTemplate.class, () -> mock(TransactionTemplate.class))
+            .withBean(PairingNotifications.class, () -> mock(PairingNotifications.class))
             .withBean(Clock.class, Clock::systemUTC)
             .withBean(PairRequestExpiryJob.class)
             .withPropertyValues(

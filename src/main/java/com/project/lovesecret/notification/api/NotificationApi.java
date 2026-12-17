@@ -3,7 +3,8 @@ package com.project.lovesecret.notification.api;
 import java.time.Instant;
 
 /**
- * How other modules create notifications (SPEC 5.8). Reading them (list, unread count, mark as read) is slice 9.
+ * How other modules create notifications (SPEC 5.8). Reading them (list, unread count, mark as read) is the
+ * module's own REST API, so it is not published here.
  */
 public interface NotificationApi {
 

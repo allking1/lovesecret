@@ -12,6 +12,7 @@ import com.project.lovesecret.pairing.service.PairRequestExpiryJob;
 import com.project.lovesecret.support.IntegrationTest;
 import com.project.lovesecret.support.MutableClock;
 import com.project.lovesecret.support.TestAccounts.Browser;
+import com.project.lovesecret.support.TestNotifications;
 import com.project.lovesecret.support.TestPairing;
 import java.time.Duration;
 import java.time.Instant;
@@ -457,6 +458,112 @@ class PairRequestLifecycleTest {
         mvc.perform(post("/api/pair-requests/1/accept").with(csrf())).andExpect(status().isUnauthorized());
     }
 
+    // ---------------------------------------------------------------- BR-NT-3 (who is told what)
+
+    @Test
+    void BR_NT_3_send_notifiesTheReceiverOnly() throws Exception {
+        TestPairing.sendTo(mvc, lan, khoa);
+
+        assertThat(TestNotifications.typesOf(jdbc, id("khoa"))).containsExactly("PAIR_REQUEST_RECEIVED");
+        assertThat(TestNotifications.contentsOf(jdbc, id("khoa"))).containsExactly("Lan gửi bạn lời mời ghép đôi.");
+        assertThat(TestNotifications.typesOf(jdbc, id("lan"))).isEmpty();
+    }
+
+    /**
+     * Khoa accepts Lan. Cancelled with it (BR-PR-10): Khoa's own request to Hoa, Minh's to Khoa, Vy's to Lan. Lan is
+     * told she was accepted; Minh and Vy, third parties, that their request was cancelled, without the reason; Khoa
+     * and Lan, who just paired, are not told about their own cancelled requests, nor is Hoa (receivers never are).
+     */
+    @Test
+    void BR_NT_3_accept_notifiesTheSender_andThirdPartySenders_neverThePairedTwo() throws Exception {
+        Browser hoa = TestPairing.register(mvc, "hoa@mail.com", "Hoa");
+        Browser minh = TestPairing.register(mvc, "minh@mail.com", "Minh");
+        Browser vy = TestPairing.register(mvc, "vy@mail.com", "Vy");
+        long khoaToHoa = TestPairing.sendTo(mvc, khoa, hoa); // before anything reaches Khoa (BR-PR-3)
+        long lanToKhoa = TestPairing.sendTo(mvc, lan, khoa);
+        TestPairing.sendTo(mvc, minh, khoa);
+        TestPairing.sendTo(mvc, vy, lan);
+
+        TestPairing.act(mvc, khoa, lanToKhoa, "accept").andExpect(status().isOk());
+
+        assertThat(TestPairing.statusOf(jdbc, khoaToHoa)).isEqualTo("CANCELLED");
+        assertThat(TestNotifications.contentsOf(jdbc, id("lan")))
+                .containsExactly("Vy gửi bạn lời mời ghép đôi.", "Khoa đã nhận lời ghép đôi với bạn.");
+        assertThat(TestNotifications.typesOf(jdbc, id("khoa")))
+                .containsExactly("PAIR_REQUEST_RECEIVED", "PAIR_REQUEST_RECEIVED");
+        assertThat(TestNotifications.contentsOf(jdbc, id("minh")))
+                .containsExactly("Lời mời ghép đôi gửi Khoa đã bị hủy.");
+        assertThat(TestNotifications.contentsOf(jdbc, id("vy"))).containsExactly("Lời mời ghép đôi gửi Lan đã bị hủy.");
+        assertThat(TestNotifications.typesOf(jdbc, id("hoa"))).containsExactly("PAIR_REQUEST_RECEIVED");
+    }
+
+    @Test
+    void BR_NT_3_decline_notifiesTheSender() throws Exception {
+        long request = TestPairing.sendTo(mvc, lan, khoa);
+
+        TestPairing.act(mvc, khoa, request, "decline").andExpect(status().isOk());
+
+        assertThat(TestNotifications.typesOf(jdbc, id("lan"))).containsExactly("PAIR_REQUEST_DECLINED");
+        assertThat(TestNotifications.contentsOf(jdbc, id("lan")))
+                .containsExactly("Khoa đã từ chối lời mời ghép đôi của bạn.");
+    }
+
+    @Test
+    void BR_NT_3_declineAll_notifiesEachSenderOnce_butNotTheOwnerOfAnOverdueRequest() throws Exception {
+        Browser minh = TestPairing.register(mvc, "minh@mail.com", "Minh");
+        Browser tu = TestPairing.register(mvc, "tu@mail.com", "Tú");
+        TestPairing.sendTo(mvc, tu, khoa);
+        clock.advance(TTL); // Tú's request is overdue: the expiry job's, not "decline all"'s (BR-PR-8)
+        TestPairing.sendTo(mvc, lan, khoa);
+        TestPairing.sendTo(mvc, minh, khoa);
+
+        mvc.perform(khoa.apply(post("/api/pair-requests/decline-all")).with(csrf()))
+                .andExpect(jsonPath("$.declinedCount").value(2));
+
+        assertThat(TestNotifications.contentsOf(jdbc, id("lan")))
+                .containsExactly("Khoa đã từ chối lời mời ghép đôi của bạn.");
+        assertThat(TestNotifications.contentsOf(jdbc, id("minh")))
+                .containsExactly("Khoa đã từ chối lời mời ghép đôi của bạn.");
+        assertThat(TestNotifications.typesOf(jdbc, id("tu"))).isEmpty();
+    }
+
+    @Test
+    void BR_NT_3_senderCancels_nobodyIsNotified() throws Exception {
+        long request = TestPairing.sendTo(mvc, lan, khoa);
+
+        TestPairing.act(mvc, lan, request, "cancel").andExpect(status().isOk());
+
+        assertThat(TestNotifications.typesOf(jdbc, id("lan"))).isEmpty();
+        assertThat(TestNotifications.typesOf(jdbc, id("khoa"))).containsExactly("PAIR_REQUEST_RECEIVED");
+    }
+
+    @Test
+    void BR_NT_3_expiry_notifiesTheSenderOnce_evenWhenTheJobRunsTwice() throws Exception {
+        TestPairing.sendTo(mvc, lan, khoa);
+        clock.advance(TTL);
+
+        expiryJob.expireOverdue();
+        expiryJob.expireOverdue();
+
+        assertThat(TestNotifications.typesOf(jdbc, id("lan"))).containsExactly("PAIR_REQUEST_EXPIRED");
+        assertThat(TestNotifications.contentsOf(jdbc, id("lan")))
+                .containsExactly("Lời mời ghép đôi gửi Khoa đã hết hạn.");
+    }
+
+    /**
+     * Accepting an overdue request (not yet recorded by the job) is refused and rolls back: nobody is told. Its
+     * EXPIRED notification comes from the job only.
+     */
+    @Test
+    void BR_NT_3_refusedAccept_rollsBack_andNotifiesNobody() throws Exception {
+        long request = TestPairing.sendTo(mvc, lan, khoa);
+        clock.advance(TTL);
+
+        expectNotPending(TestPairing.act(mvc, khoa, request, "accept"), HAS_EXPIRED);
+
+        assertThat(TestNotifications.typesOf(jdbc, id("lan"))).isEmpty();
+    }
+
     private ResultActions fetch(Browser browser, long requestId) throws Exception {
         return mvc.perform(browser.apply(get("/api/pair-requests/" + requestId)));
     }
@@ -474,6 +581,11 @@ class PairRequestLifecycleTest {
         return actions.andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("PAIR_REQUEST_NOT_PENDING"))
                 .andExpect(jsonPath("$.message").value(message));
+    }
+
+    /** The id of {@code name}@mail.com. */
+    private long id(String name) {
+        return TestPairing.userId(jdbc, name + "@mail.com");
     }
 
     private static String body(ResultActions actions) throws Exception {

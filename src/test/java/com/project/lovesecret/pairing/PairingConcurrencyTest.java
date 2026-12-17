@@ -7,9 +7,11 @@ import com.project.lovesecret.common.error.BusinessException;
 import com.project.lovesecret.pairing.repository.PairRequestRepository;
 import com.project.lovesecret.pairing.service.PairRequestExpiryJob;
 import com.project.lovesecret.pairing.service.PairRequestService;
+import com.project.lovesecret.pairing.service.PairingNotifications;
 import com.project.lovesecret.support.Concurrently;
 import com.project.lovesecret.support.IntegrationTest;
 import com.project.lovesecret.support.MutableClock;
+import com.project.lovesecret.support.TestNotifications;
 import com.project.lovesecret.support.TestPairing;
 import java.time.Clock;
 import java.time.Duration;
@@ -52,6 +54,9 @@ class PairingConcurrencyTest {
 
     @Autowired
     PairProperties pairProperties;
+
+    @Autowired
+    PairingNotifications pairingNotifications;
 
     @Autowired
     TransactionTemplate transactions;
@@ -110,10 +115,12 @@ class PairingConcurrencyTest {
         if (status(request).equals("ACCEPTED")) {
             assertThat(outcomes).containsExactly(OK, "PAIR_REQUEST_NOT_PENDING: Lời mời này đã được đồng ý.");
             assertThat(count("SELECT COUNT(*) FROM couple")).isEqualTo(1);
+            assertThat(types(a)).containsExactly("PAIR_REQUEST_ACCEPTED"); // BR-NT-3: only the winner's notification
         } else {
             assertThat(status(request)).isEqualTo("CANCELLED");
             assertThat(outcomes).containsExactly("PAIR_REQUEST_NOT_PENDING: Lời mời này đã bị hủy.", OK);
             assertThat(count("SELECT COUNT(*) FROM couple")).isZero();
+            assertThat(types(a)).isEmpty(); // the rolled-back acceptance left no notification
         }
         assertCoupleMembersAgree();
     }
@@ -141,6 +148,7 @@ class PairingConcurrencyTest {
             int couples = count("SELECT COUNT(*) FROM couple WHERE ? IN (user1_id, user2_id)", a);
             assertThat(couples).isEqualTo(status.equals("ACCEPTED") ? 1 : 0);
             assertThat(status).isEqualTo(microsFromDeadline < 0 ? "ACCEPTED" : "EXPIRED"); // derived, not raced
+            assertThat(types(a)).containsExactly("PAIR_REQUEST_" + status); // BR-NT-3: one, the winner's
             clock.reset();
         }
     }
@@ -161,6 +169,7 @@ class PairingConcurrencyTest {
                 requestRepository,
                 pairProperties,
                 transactions,
+                pairingNotifications,
                 Clock.fixed(deadline.plusNanos(1_000), clock.getZone()));
 
         List<String> outcomes = Concurrently.run(
@@ -175,6 +184,7 @@ class PairingConcurrencyTest {
             assertThat(outcomes).containsExactly("PAIR_REQUEST_NOT_PENDING", "1");
             assertThat(count("SELECT COUNT(*) FROM couple")).isZero();
         }
+        assertThat(types(a)).containsExactly("PAIR_REQUEST_" + status); // BR-NT-3: never both
         assertCoupleMembersAgree();
     }
 
@@ -197,6 +207,13 @@ class PairingConcurrencyTest {
                 .isEqualTo(1);
         assertThat(List.of(status(aToC), status(bToA))).containsExactlyInAnyOrder("ACCEPTED", "CANCELLED");
         assertCoupleMembersAgree();
+        if (status(aToC).equals("ACCEPTED")) { // C first: B, a third party for A and C, is told (BR-NT-3)
+            assertThat(types(a)).containsExactly("PAIR_REQUEST_ACCEPTED");
+            assertThat(types(b)).containsExactly("PAIR_REQUEST_CANCELLED");
+        } else { // A first: A's own request to C is cancelled, and A just paired, so nobody is told
+            assertThat(types(a)).isEmpty();
+            assertThat(types(b)).containsExactly("PAIR_REQUEST_ACCEPTED");
+        }
     }
 
     /**
@@ -280,6 +297,70 @@ class PairingConcurrencyTest {
             assertThat(count("SELECT COUNT(*) FROM couple")).isZero();
         }
         assertThat(outcomes.get(1)).isEqualTo(OK);
+        // BR-NT-3: each sender is told exactly what happened to their request, once
+        assertThat(List.of(types(a), types(b), types(c)))
+                .containsExactly(
+                        List.of("PAIR_REQUEST_" + statuses.get(0)),
+                        List.of("PAIR_REQUEST_" + statuses.get(1)),
+                        List.of("PAIR_REQUEST_" + statuses.get(2)));
+    }
+
+    /**
+     * 9b. "Decline all" while one sender cancels their request: each request ends DECLINED or CANCELLED, and its
+     * sender is told "declined" exactly when it ended DECLINED (BR-NT-3), never for a request cancelled first.
+     */
+    @RepeatedTest(5)
+    void BR_NT_3_declineAllWhileASenderCancels_toldOnlyWhatHappened() throws Exception {
+        long me = user("Me");
+        long a = user("A");
+        long b = user("B");
+        long fromA = sent(a, me);
+        long fromB = sent(b, me);
+
+        List<String> outcomes =
+                Concurrently.run(outcome(() -> requests.declineAll(me)), outcome(() -> requests.cancel(a, fromA)));
+
+        assertThat(status(fromB)).isEqualTo("DECLINED");
+        assertThat(types(b)).containsExactly("PAIR_REQUEST_DECLINED");
+        if (status(fromA).equals("CANCELLED")) {
+            assertThat(outcomes.get(1)).isEqualTo(OK);
+            assertThat(types(a)).isEmpty();
+        } else {
+            assertThat(status(fromA)).isEqualTo("DECLINED");
+            assertThat(outcomes.get(1)).isEqualTo("PAIR_REQUEST_NOT_PENDING");
+            assertThat(types(a)).containsExactly("PAIR_REQUEST_DECLINED");
+        }
+        assertThat(outcomes.get(0)).isEqualTo(OK);
+    }
+
+    /**
+     * 10. Two acceptances cancelling the same third request: X→Y, then T→X, then W→T; Y accepts X while T accepts
+     * W, and both cancel T→X. With the foreign key of V12 the notification to T (a third party for Y and X) took a
+     * shared lock on T's users row, held by T's own acceptance, which waited for the T→X row held by Y's: a deadlock
+     * (DATA-MODEL §3.15). Since V16 inserting a notification locks no users row, so both succeed.
+     */
+    @RepeatedTest(10)
+    void BR_NT_3_twoAcceptancesCancellingTheSameRequest_bothSucceed() throws Exception {
+        long x = user("X");
+        long y = user("Y");
+        long t = user("T");
+        long w = user("W");
+        long xToY = sent(x, y);
+        long tToX = sent(t, x);
+        long wToT = sent(w, t);
+
+        List<String> outcomes =
+                Concurrently.run(outcome(() -> requests.accept(y, xToY)), outcome(() -> requests.accept(t, wToT)));
+
+        assertThat(outcomes).containsExactly(OK, OK);
+        assertThat(status(tToX)).isEqualTo("CANCELLED");
+        assertThat(count("SELECT COUNT(*) FROM couple")).isEqualTo(2);
+        assertCoupleMembersAgree();
+        assertThat(types(x)).containsExactly("PAIR_REQUEST_RECEIVED", "PAIR_REQUEST_ACCEPTED");
+        assertThat(types(w)).containsExactly("PAIR_REQUEST_ACCEPTED");
+        // Whichever acceptance cancelled T→X decides: Y's tells T (a third party for it), T's own does not.
+        assertThat(types(t))
+                .isIn(List.of("PAIR_REQUEST_RECEIVED"), List.of("PAIR_REQUEST_RECEIVED", "PAIR_REQUEST_CANCELLED"));
     }
 
     // ---------------------------------------------------------------- helpers
@@ -295,6 +376,10 @@ class PairingConcurrencyTest {
     /** A request sent through the service (so every rule applied); returns its id. */
     private long sent(long sender, long receiver) {
         return requests.send(sender, code(receiver)).id();
+    }
+
+    private List<String> types(long userId) {
+        return TestNotifications.typesOf(jdbc, userId);
     }
 
     private String status(long requestId) {

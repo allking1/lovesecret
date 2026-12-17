@@ -25,11 +25,17 @@ public class PairRequestSender {
     private final PairRequestRepository requests;
     private final UserApi users;
     private final PairProperties properties;
+    private final PairingNotifications notifications;
 
-    public PairRequestSender(PairRequestRepository requests, UserApi users, PairProperties properties) {
+    public PairRequestSender(
+            PairRequestRepository requests,
+            UserApi users,
+            PairProperties properties,
+            PairingNotifications notifications) {
         this.requests = requests;
         this.users = users;
         this.properties = properties;
+        this.notifications = notifications;
     }
 
     /**
@@ -51,6 +57,7 @@ public class PairRequestSender {
      * <p>Both users rows are locked (ascending id) before checking. Anyone pairing, sending to, or
      * accepting a request of these two people locks the same rows, so they queue. The owner's code is
      * re-read under the lock: if it changed since the lookup, the old code no longer works (SPEC §7.2).
+     * The receiver is notified in the same transaction (BR-NT-3).
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public PairRequestResponse send(long senderId, String pairCode, Instant now) {
@@ -76,6 +83,7 @@ public class PairRequestSender {
             throw rejected(); // BR-PR-5: one answer for every reason
         }
         PairRequest request = requests.save(PairRequest.send(senderId, receiver.id(), now));
+        notifications.received(receiver.id(), sender.displayName(), now);
         // BR-PR-14: the sender already holds the receiver's code, and sees only the display name.
         return new PairRequestViews(properties.request().ttl())
                 .of(request, senderId, receiver.displayName(), PairRequestStatus.PENDING);

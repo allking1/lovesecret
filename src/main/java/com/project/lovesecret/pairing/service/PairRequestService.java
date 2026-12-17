@@ -21,11 +21,13 @@ import com.project.lovesecret.pairing.entity.Couple;
 import com.project.lovesecret.pairing.entity.PairRequest;
 import com.project.lovesecret.pairing.entity.PairRequestStatus;
 import com.project.lovesecret.pairing.repository.CoupleRepository;
+import com.project.lovesecret.pairing.repository.PairRequestParties;
 import com.project.lovesecret.pairing.repository.PairRequestRepository;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.springframework.data.domain.Limit;
@@ -64,6 +66,7 @@ public class PairRequestService {
     private final TransactionTemplate countingTransaction;
 
     private final PairRequestViews views;
+    private final PairingNotifications notifications;
     private final Clock clock;
 
     public PairRequestService(
@@ -76,6 +79,7 @@ public class PairRequestService {
             PairProperties properties,
             LimitsProperties limits,
             PlatformTransactionManager transactionManager,
+            PairingNotifications notifications,
             Clock clock) {
         this.requests = requests;
         this.couples = couples;
@@ -88,6 +92,7 @@ public class PairRequestService {
         this.countingTransaction = new TransactionTemplate(transactionManager);
         this.countingTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.views = new PairRequestViews(properties.request().ttl());
+        this.notifications = notifications;
         this.clock = clock;
     }
 
@@ -124,7 +129,8 @@ public class PairRequestService {
      * BR-PR-10/11. {@code READ_COMMITTED} and both users locked before re-checking, like sending. Then,
      * in order: the conditional update decides against a concurrent cancel/decline/expiry (one winner);
      * {@code assignCouple} must change exactly both rows (last guard against two couples per person);
-     * the other live requests of both people are cancelled one by one in id order.
+     * the other live requests of both people are cancelled one by one in id order. The accepted sender and the
+     * third-party senders whose requests were cancelled are notified in this transaction (BR-NT-3).
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public CoupleResponse accept(long me, long requestId) {
@@ -149,9 +155,15 @@ public class PairRequestService {
         if (users.assignCouple(couple.getId(), senderId, me) != COUPLE_SIZE) {
             throw new BusinessException(ErrorCode.CONFLICT); // unreachable while the locks above are taken
         }
-        for (long otherId : requests.findOtherLiveIdsOf(senderId, me, requestId, cutoff)) {
-            requests.resolve(otherId, PairRequestStatus.CANCELLED, now, cutoff); // BR-PR-10
+        List<PairRequestParties> cancelled = new ArrayList<>();
+        for (PairRequestParties other : requests.findOtherLiveOf(senderId, me, requestId, cutoff)) {
+            // BR-PR-10. 0 = its sender cancelled it meanwhile (cancelling locks only that row): nobody to tell.
+            if (requests.resolve(other.id(), PairRequestStatus.CANCELLED, now, cutoff) == 1) {
+                cancelled.add(other);
+            }
         }
+        notifications.accepted(senderId, me, now);
+        notifications.cancelledByPairing(cancelled, senderId, me, now);
         return coupleService.toResponse(couple, me, now);
     }
 
@@ -159,29 +171,50 @@ public class PairRequestService {
      * BR-PR-9: the receiver declines one request. Starts the BR-PR-12 cooldown. {@code READ_COMMITTED}
      * like {@link #accept}: when the conditional update finds the request no longer pending, the
      * BR-PR-15 message must name what happened <i>meanwhile</i>, which a REPEATABLE READ snapshot taken
-     * at the first read would hide.
+     * at the first read would hide. The sender is notified (BR-NT-3).
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public PairRequestResponse decline(long me, long requestId) {
-        return resolveAs(me, requestId, PairRequestStatus.DECLINED, false);
+        Instant now = DatabaseTime.now(clock);
+        PairRequest request = resolveAs(me, requestId, PairRequestStatus.DECLINED, false, now);
+        notifications.declined(List.of(parties(request)), now);
+        return view(request, me, PairRequestStatus.DECLINED);
     }
 
-    /** BR-PR-7: the sender cancels their request. No cooldown. {@code READ_COMMITTED}: see {@link #decline}. */
+    /**
+     * BR-PR-7: the sender cancels their request. No cooldown, and no notification (BR-NT-3 has no row for it: the
+     * request just leaves the receiver's list). {@code READ_COMMITTED}: see {@link #decline}.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public PairRequestResponse cancel(long me, long requestId) {
-        return resolveAs(me, requestId, PairRequestStatus.CANCELLED, true);
+        Instant now = DatabaseTime.now(clock);
+        PairRequest request = resolveAs(me, requestId, PairRequestStatus.CANCELLED, true, now);
+        return view(request, me, PairRequestStatus.CANCELLED);
     }
 
     /**
      * BR-PR-3 "decline all": each live request is declined (and each sender gets the BR-PR-12 cooldown).
      * Locks the caller's users row first, like accepting does: otherwise this multi-row update and an
      * acceptance of one of these requests could lock the request rows in opposite orders and deadlock.
+     *
+     * <p>One conditional update per request, in ascending id (the order accepting uses), not one bulk update: each
+     * sender is notified only when the update of their request won (BR-NT-3). With a list read first and a bulk
+     * update after, a request its sender cancelled in between would still be told "declined". The list is complete:
+     * no new request to the caller can be sent while their users row is locked.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public DeclineAllResponse declineAll(long me) {
         Instant now = DatabaseTime.now(clock);
+        Instant cutoff = cutoff(now);
         users.lockForPairing(me);
-        return new DeclineAllResponse(requests.declineAllReceivedBy(me, now, cutoff(now)));
+        List<PairRequestParties> declined = new ArrayList<>();
+        for (PairRequestParties request : requests.findLiveReceivedBy(me, cutoff)) {
+            if (requests.resolve(request.id(), PairRequestStatus.DECLINED, now, cutoff) == 1) {
+                declined.add(request);
+            }
+        }
+        notifications.declined(declined, now);
+        return new DeclineAllResponse(declined.size());
     }
 
     /** One request seen by its sender or receiver, status as derived now (BR-PR-8). */
@@ -216,8 +249,8 @@ public class PairRequestService {
         return PageResponse.withNext(items, Cursor.encode(last.getCreatedAt(), last.getId()));
     }
 
-    private PairRequestResponse resolveAs(long me, long requestId, PairRequestStatus target, boolean bySender) {
-        Instant now = DatabaseTime.now(clock);
+    /** Decline or cancel: the request as loaded before the change (its parties never change). */
+    private PairRequest resolveAs(long me, long requestId, PairRequestStatus target, boolean bySender, Instant now) {
         PairRequest request = visibleTo(me, requestId);
         if (request.isSentBy(me) != bySender) {
             throw new BusinessException(ErrorCode.FORBIDDEN); // visible, but the other side's action
@@ -225,7 +258,11 @@ public class PairRequestService {
         if (requests.resolve(requestId, target, now, cutoff(now)) == 0) {
             throw notPending(request, now);
         }
-        return view(request, me, target);
+        return request;
+    }
+
+    private static PairRequestParties parties(PairRequest request) {
+        return new PairRequestParties(request.getId(), request.getSenderId(), request.getReceiverId());
     }
 
     /**

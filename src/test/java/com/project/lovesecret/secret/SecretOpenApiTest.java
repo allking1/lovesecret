@@ -92,7 +92,8 @@ class SecretOpenApiTest {
 
         TestSecrets.open(mvc, pair.b(), id, 4).andExpect(status().isOk());
 
-        List<Map<String, Object>> rows = jdbc.queryForList("SELECT user_id, type, content FROM notification");
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "SELECT user_id, type, content FROM notification WHERE type NOT LIKE 'PAIR_REQUEST%'");
         assertThat(rows).hasSize(1);
         assertThat(rows.getFirst())
                 .containsEntry("user_id", an)
@@ -110,7 +111,8 @@ class SecretOpenApiTest {
                 .andExpect(jsonPath("$.title").doesNotExist());
 
         assertThat(TestStars.walletOf(jdbc, pair.coupleId(), binh)).containsExactly(0, 7);
-        assertThat(jdbc.queryForObject("SELECT content FROM notification", String.class))
+        assertThat(jdbc.queryForObject(
+                        "SELECT content FROM notification WHERE type NOT LIKE 'PAIR_REQUEST%'", String.class))
                 .isEqualTo("Bình vừa mở một Bí mật của bạn.");
     }
 
@@ -389,8 +391,10 @@ class SecretOpenApiTest {
         return id;
     }
 
+    /** Notifications other than the pairing ones {@code TestPairing.pair} creates on the way (BR-NT-3). */
     private int notificationCount() {
-        return jdbc.queryForObject("SELECT COUNT(*) FROM notification", Integer.class);
+        return jdbc.queryForObject(
+                "SELECT COUNT(*) FROM notification WHERE type NOT LIKE 'PAIR_REQUEST%'", Integer.class);
     }
 
     private static void expectNotFound(ResultActions actions) throws Exception {

@@ -88,7 +88,7 @@ erDiagram
     }
     notification {
         bigint id PK
-        bigint user_id FK
+        bigint user_id
         varchar type
         varchar content
         datetime created_at
@@ -336,7 +336,7 @@ Cơ chế job (chốt ở lát 6):
 - *Vì sao một transaction cho mỗi lượt:* một lượt lỗi chỉ rollback chính nó. Gộp cả đợt thì một lỗi làm mất mọi lượt cùng đợt, và vì không nhắc bù nên mất hẳn.
 - *Vì sao khóa dòng `event` thay vì bắt lỗi UNIQUE:* hai lần chạy job (hoặc job và thao tác sửa/xóa) xếp hàng trên dòng `event`; lần sau đọc `READ_COMMITTED` nên thấy lượt nhắc lần trước đã ghi, không có lỗi nào phải bắt. UNIQUE vẫn là hàng rào cuối (job ghi log `warn` nếu gặp). Bản thiết kế đầu ghi "bắt lỗi UNIQUE ở ngoài transaction"; cách này gọn hơn vì không dựa vào exception.
 - *Vì sao không dùng `INSERT … ON DUPLICATE KEY UPDATE`:* Connector/J mặc định báo "1 dòng bị ảnh hưởng" cả khi trùng (`useAffectedRows=false`), nên không biết lượt này có mới hay không để tạo thông báo.
-- Thứ tự khóa `couple` → `event` → `users` (khóa đọc ngầm qua khóa ngoại của `notification`) khớp các thao tác khác.
+- Thứ tự khóa `couple` → `event` khớp các thao tác khác. (Lát 6 còn khóa đọc ngầm `users` qua khóa ngoại của `notification`; lát 9 bỏ khóa ngoại đó, xem §3.15.)
 - Email (lát 11) gửi `@Async` **sau khi commit**.
 
 ### 3.6. `diary_entry` (`diary`, lát 5)
@@ -548,16 +548,20 @@ Index: `(archive_id, written_at)`.
 | Cột | Kiểu | Ràng buộc / ghi chú |
 |---|---|---|
 | `id` | BIGINT | PK |
-| `user_id` | BIGINT | NOT NULL, FK → `users` |
+| `user_id` | BIGINT | NOT NULL, trỏ tới `users` nhưng **không có khóa ngoại** (bỏ ở lát 9, V16, lý do bên dưới) |
 | `type` | VARCHAR(40) | NOT NULL, **không CHECK**: thêm loại mới chỉ cần thêm hằng enum |
 | `content` | VARCHAR(500) | NOT NULL, câu tiếng Việt tạo sẵn lúc phát sinh |
 | `created_at` | DATETIME(6) | NOT NULL |
 | `read_at` | DATETIME(6) | NULL nghĩa là chưa đọc |
 
-Index:
-- `idx_notification_user_id (user_id)`: đỡ khóa ngoại (lát 6).
-- `(user_id, created_at, id)`: danh sách mới nhất trước (thêm ở lát 9, cùng truy vấn cần nó).
-- `(user_id, read_at)`: đếm chưa đọc, hỏi lại mỗi 30 giây (BR-NT-5; thêm ở lát 9).
+Index (lát 9, V16):
+- `idx_notification_user_created (user_id, created_at, id)`: danh sách mới nhất trước, con trỏ `(created_at, id)`.
+- `idx_notification_user_read (user_id, read_at)`: đếm chưa đọc, hỏi lại mỗi `notification.poll-interval` (BR-NT-5).
+- `idx_notification_user_id (user_id)` của lát 6 chỉ để đỡ khóa ngoại, nên bỏ cùng khóa ngoại.
+
+**Vì sao bỏ khóa ngoại `fk_notification_user` (lát 9):** chèn một dòng con thì InnoDB khóa đọc dòng cha. Lúc "đồng ý" (BR-PR-10), thông báo "đã bị hủy" cho người gửi thứ ba được chèn **sau** khi đã khóa các dòng `pair_request`, nên phải chờ trên dòng `users` của người đó: ngược thứ tự khóa của ghép đôi (`users` → `pair_request`, §3.2). Hai lượt đồng ý cùng lúc, lượt nào cũng hủy lời mời của người kia, có thể chờ nhau theo vòng. `user_id` luôn do server lấy từ một người dùng đang tồn tại, và tài khoản không bao giờ bị xóa (SPEC §9), nên khóa ngoại không chặn được lỗi thật nào. Job `ENDED` ở lát 10 (thông báo cho cả hai người) cũng không phải tính tới khóa ngầm này.
+
+**Đánh dấu đã đọc** là một câu `UPDATE … SET read_at = now WHERE … AND read_at IS NULL`, không khóa trước: InnoDB tự khóa dòng trong lúc cập nhật, điều kiện `read_at IS NULL` giữ lần đọc đầu tiên. "Đã đọc hết" nhận `upToId` (id **lớn nhất** trong các thông báo đang hiện, không phải id của dòng đầu: danh sách xếp theo `created_at`, mà hai transaction có thể ghi `created_at` ngược thứ tự id) và chỉ cập nhật `id <= upToId`, nên thông báo tới đúng lúc bấm vẫn chưa đọc. Câu này chạy ở `READ_COMMITTED`: ở REPEATABLE READ, InnoDB khóa cả khoảng trống của đoạn index vừa quét, làm transaction ghép đôi đang chèn thông báo cho người này phải chờ.
 
 - Tạo thông báo chỉ qua `NotificationApi.notify`, `propagation = MANDATORY`: thông báo luôn commit/rollback cùng thay đổi gây ra nó.
 
@@ -682,7 +686,7 @@ Chạy lại sau khi đã commit thì bước 1 trả `0` dòng, nên không có
 | `event`, `event_reminder` | `event` | 6 |
 | `star_wallet`, `star_gift` | `star` | 7 (ví tạo ở lượt nhận đầu tiên) |
 | `secret` | `secret` | 8 |
-| `notification` | `notification` | 6 (phần ghi, cho nhắc Sự kiện; danh sách ở lát 9) |
+| `notification` | `notification` | 6 (phần ghi, cho nhắc Sự kiện); 9 (danh sách, đã đọc, bỏ khóa ngoại) |
 | `archive`, `archive_item` | `breakup` | 10 |
 
 ## 9. Ma trận luật → dữ liệu

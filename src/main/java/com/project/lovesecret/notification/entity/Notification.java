@@ -39,7 +39,7 @@ public class Notification {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
-    /** {@code null} while unread (BR-NT-5, slice 9). */
+    /** {@code null} while unread; set once, by the first "mark as read" (BR-NT-5). */
     @Column(name = "read_at")
     private Instant readAt;
 

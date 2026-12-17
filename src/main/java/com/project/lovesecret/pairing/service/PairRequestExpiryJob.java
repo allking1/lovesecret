@@ -2,6 +2,7 @@ package com.project.lovesecret.pairing.service;
 
 import com.project.lovesecret.common.time.DatabaseTime;
 import com.project.lovesecret.pairing.PairProperties;
+import com.project.lovesecret.pairing.repository.PairRequestParties;
 import com.project.lovesecret.pairing.repository.PairRequestRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -18,7 +19,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * already derives from {@code created_at}, so running late never breaks a rule. Each request is its
  * own small transaction with the {@code created_at <= cutoff} condition, the exact opposite of the
  * condition people's actions use, so a request accepted at the deadline has one outcome only.
- * Running twice changes nothing more (idempotent). Notifications for expired requests come in slice 9.
+ * Running twice changes nothing more (idempotent). The sender is notified in the same small transaction, only when
+ * its update won, so a second run never notifies twice (BR-NT-3, SPEC §7.3).
  */
 @Service
 public class PairRequestExpiryJob {
@@ -31,13 +33,19 @@ public class PairRequestExpiryJob {
     private final PairRequestRepository requests;
     private final PairProperties properties;
     private final TransactionTemplate transactions;
+    private final PairingNotifications notifications;
     private final Clock clock;
 
     public PairRequestExpiryJob(
-            PairRequestRepository requests, PairProperties properties, TransactionTemplate transactions, Clock clock) {
+            PairRequestRepository requests,
+            PairProperties properties,
+            TransactionTemplate transactions,
+            PairingNotifications notifications,
+            Clock clock) {
         this.requests = requests;
         this.properties = properties;
         this.transactions = transactions;
+        this.notifications = notifications;
         this.clock = clock;
     }
 
@@ -56,14 +64,23 @@ public class PairRequestExpiryJob {
         Instant now = DatabaseTime.now(clock);
         Instant cutoff = now.minus(properties.request().ttl());
         int expired = 0;
-        List<Long> ids;
+        List<PairRequestParties> overdue;
         do {
-            ids = requests.findOverduePendingIds(cutoff, Limit.of(BATCH_SIZE));
-            for (long id : ids) {
-                Integer changed = transactions.execute(status -> requests.expire(id, now, cutoff));
+            overdue = requests.findOverduePending(cutoff, Limit.of(BATCH_SIZE));
+            for (PairRequestParties request : overdue) {
+                Integer changed = transactions.execute(status -> expire(request, now, cutoff));
                 expired += changed == null ? 0 : changed;
             }
-        } while (ids.size() == BATCH_SIZE);
+        } while (overdue.size() == BATCH_SIZE);
         return expired;
+    }
+
+    /** One request, inside its transaction: 0 when someone acted on it first (accepted, declined, cancelled). */
+    private int expire(PairRequestParties request, Instant now, Instant cutoff) {
+        if (requests.expire(request.id(), now, cutoff) == 0) {
+            return 0;
+        }
+        notifications.expired(request, now);
+        return 1;
     }
 }

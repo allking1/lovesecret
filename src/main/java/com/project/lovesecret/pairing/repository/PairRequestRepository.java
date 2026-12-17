@@ -68,14 +68,18 @@ public interface PairRequestRepository extends JpaRepository<PairRequest, Long> 
     @Query("select r.status from PairRequest r where r.id = :id")
     PairRequestStatus findStatusById(@Param("id") long id);
 
-    /** "Decline all" (BR-PR-3): every live request to {@code receiverId}; each counts for BR-PR-12. */
-    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    /**
+     * "Decline all" (BR-PR-3): every live request to {@code receiverId}, ascending id. The caller declines them one
+     * by one with {@link #resolve}, in this order (like {@link #findOtherLiveOf}), and notifies the sender of each
+     * one its update won: a request cancelled in between is then never told "declined".
+     */
     @Query("""
-            update PairRequest r set r.status = DECLINED, r.resolvedAt = :now
+            select new com.project.lovesecret.pairing.repository.PairRequestParties(r.id, r.senderId, r.receiverId)
+            from PairRequest r
             where r.receiverId = :receiverId and r.status = PENDING and r.createdAt > :cutoff
+            order by r.id
             """)
-    int declineAllReceivedBy(
-            @Param("receiverId") long receiverId, @Param("now") Instant now, @Param("cutoff") Instant cutoff);
+    List<PairRequestParties> findLiveReceivedBy(@Param("receiverId") long receiverId, @Param("cutoff") Instant cutoff);
 
     /**
      * BR-PR-10: the other live requests of either person (sent or received), ascending id. The caller
@@ -84,12 +88,13 @@ public interface PairRequestRepository extends JpaRepository<PairRequest, Long> 
      * sending a request needs them too.
      */
     @Query("""
-            select r.id from PairRequest r
+            select new com.project.lovesecret.pairing.repository.PairRequestParties(r.id, r.senderId, r.receiverId)
+            from PairRequest r
             where r.status = PENDING and r.createdAt > :cutoff and r.id <> :exceptId
               and (r.senderId in (:userA, :userB) or r.receiverId in (:userA, :userB))
             order by r.id
             """)
-    List<Long> findOtherLiveIdsOf(
+    List<PairRequestParties> findOtherLiveOf(
             @Param("userA") long userA,
             @Param("userB") long userB,
             @Param("exceptId") long exceptId,
@@ -127,11 +132,12 @@ public interface PairRequestRepository extends JpaRepository<PairRequest, Long> 
 
     /** Expiry job: overdue requests still recorded as PENDING, oldest first. */
     @Query("""
-            select r.id from PairRequest r
+            select new com.project.lovesecret.pairing.repository.PairRequestParties(r.id, r.senderId, r.receiverId)
+            from PairRequest r
             where r.status = PENDING and r.createdAt <= :cutoff
             order by r.createdAt, r.id
             """)
-    List<Long> findOverduePendingIds(@Param("cutoff") Instant cutoff, Limit limit);
+    List<PairRequestParties> findOverduePending(@Param("cutoff") Instant cutoff, Limit limit);
 
     /** Expiry job: records EXPIRED only if still PENDING and overdue (BR-PR-8). Idempotent. */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
