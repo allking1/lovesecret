@@ -13,6 +13,7 @@ import com.project.lovesecret.common.validation.PairCodeFormat;
 import com.project.lovesecret.common.web.Cursor;
 import com.project.lovesecret.common.web.PageResponse;
 import com.project.lovesecret.pairing.PairProperties;
+import com.project.lovesecret.pairing.api.CoupleEnding;
 import com.project.lovesecret.pairing.dto.CoupleResponse;
 import com.project.lovesecret.pairing.dto.DeclineAllResponse;
 import com.project.lovesecret.pairing.dto.PairRequestDirection;
@@ -65,8 +66,12 @@ public class PairRequestService {
     /** {@code REQUIRES_NEW}: the count must commit even if a caller ever runs {@link #send} in a transaction. */
     private final TransactionTemplate countingTransaction;
 
+    /** {@code READ_COMMITTED}, for the acceptance itself (see {@link #accept}). */
+    private final TransactionTemplate acceptingTransaction;
+
     private final PairRequestViews views;
     private final PairingNotifications notifications;
+    private final CoupleEnding ending;
     private final Clock clock;
 
     public PairRequestService(
@@ -80,6 +85,7 @@ public class PairRequestService {
             LimitsProperties limits,
             PlatformTransactionManager transactionManager,
             PairingNotifications notifications,
+            CoupleEnding ending,
             Clock clock) {
         this.requests = requests;
         this.couples = couples;
@@ -91,8 +97,11 @@ public class PairRequestService {
         this.limits = limits;
         this.countingTransaction = new TransactionTemplate(transactionManager);
         this.countingTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.acceptingTransaction = new TransactionTemplate(transactionManager);
+        this.acceptingTransaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
         this.views = new PairRequestViews(properties.request().ttl());
         this.notifications = notifications;
+        this.ending = ending;
         this.clock = clock;
     }
 
@@ -110,10 +119,19 @@ public class PairRequestService {
      * under the locks instead of trusting it; when the sender's own state changed in between (a request
      * arrived meanwhile), the send is refused with that rule's error but stays counted (SPEC BR-PR-6).
      *
+     * <p>Before any of them, a couple of the sender or of the code's owner whose PAUSED time ran out is recorded as
+     * ENDED (DATA-MODEL §3.1): its {@code current_couple_id} would otherwise still count as "paired" (BR-BR-6). This
+     * runs outside the transactions above, before they lock the users rows (lock order {@code couple} →
+     * {@code users}).
+     *
      * @param rawCode already validated by {@code @PairCode}; any dashes, spaces and case accepted
      */
     public PairRequestResponse send(long senderId, String rawCode) {
         String code = PairCodeFormat.normalize(rawCode);
+        ending.endIfOverdue(senderId);
+        users.findByPairCode(code) // before counting: a failure here must not cost a send (BR-PR-6)
+                .filter(owner -> owner.id() != senderId && owner.isPaired())
+                .ifPresent(owner -> ending.endIfOverdue(owner.id()));
         Instant now = DatabaseTime.now(clock);
         sender.checkSenderMayPair(senderId, now);
         QuotaKey key = new QuotaKey(senderId, QuotaType.PAIR_REQUEST, LocalDate.ofInstant(now, clock.getZone()));
@@ -131,9 +149,22 @@ public class PairRequestService {
      * {@code assignCouple} must change exactly both rows (last guard against two couples per person);
      * the other live requests of both people are cancelled one by one in id order. The accepted sender and the
      * third-party senders whose requests were cancelled are notified in this transaction (BR-NT-3).
+     *
+     * <p>Not one {@code @Transactional}: first, outside any transaction, a couple of either person whose PAUSED time
+     * ran out is recorded as ENDED (DATA-MODEL §3.1, BR-BR-6), before the acceptance locks the users rows (lock
+     * order {@code couple} → {@code users}). Then the acceptance runs in its own transaction.
      */
-    @Transactional(isolation = Isolation.READ_COMMITTED)
     public CoupleResponse accept(long me, long requestId) {
+        requests.findById(requestId)
+                .filter(r -> r.isSentBy(me) || r.isReceivedBy(me))
+                .ifPresent(r -> {
+                    ending.endIfOverdue(r.getSenderId());
+                    ending.endIfOverdue(r.getReceiverId());
+                });
+        return acceptingTransaction.execute(status -> acceptInTransaction(me, requestId));
+    }
+
+    private CoupleResponse acceptInTransaction(long me, long requestId) {
         Instant now = DatabaseTime.now(clock);
         PairRequest request = visibleTo(me, requestId);
         if (!request.isReceivedBy(me)) {

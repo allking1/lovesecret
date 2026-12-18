@@ -2,6 +2,7 @@ package com.project.lovesecret.status;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.project.lovesecret.breakup.service.BreakupService;
 import com.project.lovesecret.common.error.BusinessException;
 import com.project.lovesecret.status.service.StatusService;
 import com.project.lovesecret.support.Concurrently;
@@ -23,8 +24,7 @@ import org.testcontainers.mysql.MySQLContainer;
 
 /**
  * Status under concurrency: two first writes of one person (BR-ST-3), and a write meeting the breakup
- * of the couple (SPEC §7.2, "Một thao tác ghi … đúng lúc người kia bấm chia tay"). The breakup itself is
- * slice 10; here it is the same conditional UPDATE it will run.
+ * of the couple (SPEC §7.2, "Một thao tác ghi … đúng lúc người kia bấm chia tay"), through the real breakup.
  */
 @IntegrationTest
 class StatusConcurrencyTest {
@@ -36,6 +36,9 @@ class StatusConcurrencyTest {
 
     @Autowired
     TransactionTemplate transactions;
+
+    @Autowired
+    BreakupService breakups;
 
     @Autowired
     JdbcTemplate jdbc;
@@ -125,13 +128,10 @@ class StatusConcurrencyTest {
                 .isEqualTo("PAUSED");
     }
 
-    /** The breakup of slice 10: a conditional UPDATE on the couple row (DATA-MODEL §5). */
+    /** The real "Chia tay", joining the caller's transaction: a conditional UPDATE of the couple row. */
     private int pauseIfActive() {
-        return jdbc.update(
-                "UPDATE couple SET status = 'PAUSED', paused_at = ?, paused_by_id = ? WHERE id = ? AND status = 'ACTIVE'",
-                TestPairing.utc(clock.instant()),
-                binh,
-                coupleId);
+        breakups.pause(binh, clock.instant());
+        return 1;
     }
 
     private String storedContent() {

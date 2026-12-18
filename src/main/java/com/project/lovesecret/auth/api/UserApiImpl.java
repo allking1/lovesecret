@@ -43,6 +43,11 @@ class UserApiImpl implements UserApi {
     }
 
     @Override
+    public int releaseCouple(long coupleId) {
+        return service.releaseCouple(coupleId);
+    }
+
+    @Override
     public Map<Long, String> displayNames(Collection<Long> userIds) {
         return service.displayNames(userIds);
     }

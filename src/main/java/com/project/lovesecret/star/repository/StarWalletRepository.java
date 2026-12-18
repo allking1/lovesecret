@@ -57,4 +57,12 @@ public interface StarWalletRepository extends JpaRepository<StarWallet, Long> {
                     WHERE couple_id = :coupleId AND user_id = :userId AND balance >= :amount
                     """, nativeQuery = true)
     int debit(@Param("coupleId") long coupleId, @Param("userId") long userId, @Param("amount") int amount);
+
+    /**
+     * BR-BR-5: every row of an ENDED couple. Runs in the ENDED transaction of {@code breakup} (another module): flush,
+     * never clear (persistence.md).
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("delete from StarWallet x where x.coupleId = :coupleId")
+    int deleteByCoupleId(@Param("coupleId") long coupleId);
 }

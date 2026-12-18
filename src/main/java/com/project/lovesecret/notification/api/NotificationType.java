@@ -2,7 +2,7 @@ package com.project.lovesecret.notification.api;
 
 /**
  * Kinds of notification (SPEC BR-NT-3). Stored as text without a CHECK constraint, so a new kind is only a new
- * constant here (DATA-MODEL §3.15). The breakup kinds come with the breakup itself (slice 10).
+ * constant here (DATA-MODEL §3.15).
  */
 public enum NotificationType {
     /** Someone sent the person a pair request (BR-NT-3). */
@@ -25,5 +25,11 @@ public enum NotificationType {
     /** The partner changed the price of a SEALED Secret the person can see (BR-SC-4). */
     SECRET_PRICE_CHANGED,
     /** The partner opened one of the person's Secrets (BR-SC-9). */
-    SECRET_OPENED
+    SECRET_OPENED,
+    /** The partner pressed "Chia tay": the couple is PAUSED (BR-BR-1). */
+    BREAKUP_STARTED,
+    /** The partner, who had pressed "Chia tay", restored the couple (BR-BR-3). */
+    COUPLE_RESTORED,
+    /** The couple ENDED; told to both, with an archive left to each (BR-BR-8). */
+    COUPLE_ENDED
 }

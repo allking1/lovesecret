@@ -2,6 +2,7 @@ package com.project.lovesecret.star;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.project.lovesecret.breakup.service.BreakupService;
 import com.project.lovesecret.common.error.BusinessException;
 import com.project.lovesecret.common.error.ErrorCode;
 import com.project.lovesecret.star.dto.GiveStarsRequest;
@@ -28,8 +29,7 @@ import org.testcontainers.mysql.MySQLContainer;
 
 /**
  * SPEC §7.2 "Tặng sao vượt giới hạn ngày", the wallet upsert under concurrent gifts, and a gift meeting the breakup
- * (§7.2 "Chia tay"; the breakup itself is slice 10, here it is the same conditional UPDATE it will run). Gifts run through the
- * service, each in its own thread and transaction; assertions are on the final database state.
+ * (§7.2 "Chia tay", through the real breakup). Gifts run through the service, each in its own thread and transaction; assertions are on the final database state.
  */
 @IntegrationTest
 class StarGiftConcurrencyTest {
@@ -47,6 +47,9 @@ class StarGiftConcurrencyTest {
 
     @Autowired
     MySQLContainer mysql;
+
+    @Autowired
+    BreakupService breakups;
 
     @Autowired
     JdbcTemplate jdbc;
@@ -184,13 +187,10 @@ class StarGiftConcurrencyTest {
         assertThat(TestStars.starsCounted(jdbc, binh)).isEqualTo(2);
     }
 
-    /** The breakup of slice 10: a conditional UPDATE on the couple row (DATA-MODEL §5). */
+    /** The real "Chia tay", joining the caller's transaction: a conditional UPDATE of the couple row. */
     private int pauseIfActive() {
-        return jdbc.update(
-                "UPDATE couple SET status = 'PAUSED', paused_at = ?, paused_by_id = ? WHERE id = ? AND status = 'ACTIVE'",
-                TestPairing.utc(clock.instant()),
-                binh,
-                coupleId);
+        breakups.pause(binh, clock.instant());
+        return 1;
     }
 
     /** "OK", or the error code; a limit refusal also carries its message, which must name what is left. */

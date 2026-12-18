@@ -9,6 +9,7 @@ import java.util.Optional;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -77,4 +78,31 @@ public interface DiaryEntryRepository extends JpaRepository<DiaryEntry, Long> {
     /** BR-SV-3: which of {@code ids} still exist in the couple. */
     @Query("select e.id from DiaryEntry e where e.coupleId = :coupleId and e.id in :ids")
     List<Long> findExistingIds(@Param("coupleId") long coupleId, @Param("ids") Collection<Long> ids);
+
+    /**
+     * BR-BR-4: the author's pages in every state, for their archive. A projection, not entities: it runs in the
+     * ENDED transaction of {@code breakup} and must leave its persistence context alone.
+     */
+    @Query("""
+            select e.content as content, e.writtenAt as writtenAt, e.publishAt as publishAt from DiaryEntry e
+            where e.coupleId = :coupleId and e.authorId = :authorId
+            order by e.writtenAt, e.id""")
+    List<ArchiveRow> findArchiveRows(@Param("coupleId") long coupleId, @Param("authorId") long authorId);
+
+    interface ArchiveRow {
+        String getContent();
+
+        Instant getWrittenAt();
+
+        /** {@code null} for a DRAFT (§4.3). */
+        Instant getPublishAt();
+    }
+
+    /**
+     * BR-BR-5: every row of an ENDED couple. Runs in the ENDED transaction of {@code breakup} (another module): flush,
+     * never clear (persistence.md).
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("delete from DiaryEntry x where x.coupleId = :coupleId")
+    int deleteByCoupleId(@Param("coupleId") long coupleId);
 }

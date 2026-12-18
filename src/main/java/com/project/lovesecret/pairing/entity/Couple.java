@@ -15,8 +15,8 @@ import java.time.temporal.ChronoUnit;
 
 /**
  * Two users (SPEC §3, §4.2). Stored with {@code user1Id < user2Id} ({@code ck_couple_user_order}):
- * one way to store each pair, and the lock order "smaller id first". Breakup columns are set in
- * slice 10.
+ * one way to store each pair, and the lock order "smaller id first". The breakup columns change only
+ * through the conditional updates of {@code CoupleRepository} (DATA-MODEL §5).
  */
 @Entity
 @Table(name = "couple")

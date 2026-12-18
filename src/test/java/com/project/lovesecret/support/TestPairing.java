@@ -123,7 +123,7 @@ public final class TestPairing {
         return coupleId;
     }
 
-    /** Puts a couple into PAUSED the way the breakup of slice 10 will (SPEC 4.2). */
+    /** Puts a couple into PAUSED directly, as the breakup does (SPEC 4.2), for tests that need no API. */
     public static void pause(JdbcTemplate jdbc, long coupleId, long pausedBy, Instant now) {
         jdbc.update(
                 "UPDATE couple SET status = 'PAUSED', paused_at = ?, paused_by_id = ? WHERE id = ?",

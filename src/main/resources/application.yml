@@ -102,6 +102,7 @@ event:
 
 breakup:
   pause-duration: 72h
+  end-check-interval: 10m         # job that records ENDED; the rule itself never waits for it
 
 notification:
   poll-interval: 30s

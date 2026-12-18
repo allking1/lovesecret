@@ -7,7 +7,7 @@
 
 ## 1. Bối cảnh
 
-**Sản phẩm.** LoveSecret là web app riêng tư cho **cặp đôi**. Hai người ghép đôi bằng mã, rồi dùng 4 chức năng: **Sự kiện** (đếm ngày, nhắc kỷ niệm — riêng tư từng người), **Nhật ký** (dòng thời gian chung, viết là vĩnh viễn), **Status** (một dòng trạng thái 24h), **Secret** (tặng sao cho điều tốt người kia làm; dùng sao để mở Bí mật của người kia). Khi chia tay có 3 ngày tạm ngưng, sau đó mỗi người còn lại một kho sao lưu chỉ đọc.
+**Sản phẩm.** LoveSecret là web app riêng tư cho **cặp đôi**. Hai người ghép đôi bằng mã, rồi dùng 4 chức năng: **Sự kiện** (đếm ngày, nhắc kỷ niệm — riêng tư từng người), **Nhật ký** (dòng thời gian chung, viết là vĩnh viễn), **Status** (một dòng trạng thái 24h), **Secret** (tặng sao cho điều tốt người kia làm; dùng sao để mở Bí mật của người kia). Khi chia tay có 3 ngày tạm ngưng, sau đó mỗi người còn lại một kho Kỷ niệm chỉ đọc.
 
 **Tinh thần sản phẩm.** Chậm, chân thành, tích cực: sao chỉ được tặng, không bị trừ; điều giận dỗi được viết vào Bí mật; những gì người ta trân trọng *lưu lại* thì còn mãi, phần còn lại đi theo mối quan hệ.
 
@@ -86,7 +86,7 @@ Dùng đúng các tên code ở cột 2 cho entity, enum, tên bảng, API, đ�
 | Giá | `price` | Số sao cần tiêu để mở một `Secret` |
 | Lưu | `SavedItem` | Một người giữ lại một `DiaryEntry` hoặc một `Secret` đã mở **của người kia** |
 | Tạm ngưng | `Couple.PAUSED` | 3 ngày sau khi một người bấm chia tay |
-| Sao lưu | `Archive` | Kho **chỉ đọc** còn lại cho mỗi người sau khi cặp đôi `ENDED` |
+| Kỷ niệm | `Archive` | Kho **chỉ đọc** còn lại cho mỗi người sau khi cặp đôi `ENDED` (tên giao diện đổi từ "Sao lưu" ngày 18/12/2026) |
 | Thông báo | `Notification` | Thông báo trong web (chuông) cho một người |
 
 ## 4. Vòng đời trạng thái
@@ -300,17 +300,21 @@ Bảng kiểm thử bắt buộc cho tính mốc:
 - [ ] Mở trừ đúng số sao một lần, kể cả khi bấm mở hai lần liên tiếp hoặc đổi giá đúng lúc mở (mục 7.2).
 - [ ] Kịch bản BR-SC-12 (lưu rồi bị xóa / chưa lưu rồi bị xóa) có test.
 
-### 5.7. Chia tay & sao lưu (`Couple.PAUSED`, `Archive`)
+### 5.7. Chia tay & Kỷ niệm (`Couple.PAUSED`, `Archive`)
 - **BR-BR-1** **Một người** bấm chia tay là đủ, có bước xác nhận → `PAUSED`, ghi người bấm. Người kia nhận `Notification`.
 - **BR-BR-2** Khi `PAUSED`: hai người vẫn **đọc** được dữ liệu hiện có; thao tác **duy nhất** được phép là **lưu / bỏ lưu** (`SavedItem`) trang nhật ký / Bí mật đã mở của người kia. Mọi thao tác ghi khác bị từ chối với `COUPLE_PAUSED` (viết, lưu nháp, sửa, thu hồi, đăng ngay, viết lại, đăng lại trang nhật ký kể cả trang còn `EDITABLE` hoặc `DRAFT`, tặng sao, mở Bí mật, đổi giá, đổi Status, sửa Sự kiện, bấm chia tay lần nữa). Nhắc Sự kiện tạm dừng và không nhắc bù khi khôi phục.
 - **BR-BR-3** Trong `breakup.pause-duration` (72 giờ) kể từ lúc bấm chia tay, **chỉ người bấm chia tay** được **khôi phục** → `ACTIVE`; người kia nhận `Notification`. Từ thời điểm `pausedAt + 72 giờ` trở đi thì không khôi phục được nữa, kể cả khi job chưa chuyển sang `ENDED`.
-- **BR-BR-4** Đủ 72 giờ → `ENDED`. Mỗi người nhận một `Archive` **chỉ đọc** (bản sao nội dung, không tham chiếu bản gốc) gồm:
+  - Người kia bấm khôi phục → `RESTORE_NOT_ALLOWED` (403) "Chỉ người bấm chia tay mới khôi phục được."; khôi phục từ `pausedAt + 72 giờ` trở đi → `RESTORE_WINDOW_CLOSED` (409) "Đã quá 3 ngày nên không khôi phục được nữa." (độ dài lấy từ cấu hình). Khôi phục khi cặp đã `ACTIVE` (vd. bấm ở tab khác) vẫn thành công, không đổi gì, không thông báo. Khi `ENDED` đã được ghi thì người bấm không còn cặp đôi nào để khôi phục → `NOT_IN_COUPLE`. Bấm chia tay lại sau khi khôi phục mở một lần tạm ngưng mới, ai bấm lần đó thì người đó được khôi phục.
+  - Từ `pausedAt + 72 giờ` cặp đôi **coi như đã `ENDED`** ở mọi API (đọc, ghi, lưu → `NOT_IN_COUPLE`) dù job chưa chạy (§7.3). Kịch bản `ENDED` (BR-BR-4…8) được ghi ngay khi người dùng mở một trang (`GET /api/couples/current`), xem danh sách Kỷ niệm, gửi hoặc đồng ý lời mời ghép đôi; còn lại do job chạy mỗi `breakup.end-check-interval`.
+  - `GET /api/couples/current` của cặp `PAUSED` có thêm `breakup`: người gọi có phải người bấm không, lúc bấm, hạn khôi phục và thời gian còn lại (theo đồng hồ server).
+- **BR-BR-4** Đủ 72 giờ → `ENDED`; thời điểm kết thúc là `pausedAt + 72 giờ`, dù việc ghi (job hoặc lúc người dùng mở trang) chạy muộn hơn. Mỗi người nhận một `Archive` **chỉ đọc** (bản sao nội dung, không tham chiếu bản gốc) gồm:
   - mọi `DiaryEntry` và `Secret` **do chính mình viết** (mọi trạng thái) **mà chưa bị chính mình xóa**;
   - mọi `DiaryEntry` và `Secret` **của người kia mà mình đã lưu** (bản sao trong `SavedItem`, BR-SV-1).
 - **BR-BR-5** Mọi dữ liệu khác của cặp đôi bị **xóa**: `Event`, `StarWallet` (số dư và tổng), `StarGift`, `Status`, phần nhật ký và Bí mật không thuộc BR-BR-4.
 - **BR-BR-6** Sau `ENDED`, hai người lại tự do ghép đôi (với nhau hoặc người khác) như tài khoản mới; cặp đôi mới bắt đầu dữ liệu trống. `Archive` cũ vẫn đọc được.
 - **BR-BR-7** Mỗi lần một cặp đôi `ENDED` sinh **một** `Archive` cho mỗi người; một người có thể có **nhiều** `Archive`. `Archive` đọc được bất kể người đó hiện có cặp đôi hay không.
 - **BR-BR-8** Hai người nhận `Notification` khi cặp đôi chuyển `ENDED`.
+- **BR-BR-9** Đọc Kỷ niệm: danh sách các kho của mình (kết thúc gần nhất trước), mỗi kho có hai tab **"Nhật ký"** / **"Bí mật"**, xếp **cũ trước** (chốt 18/12/2026: đọc như lật lại cuốn sổ), phân trang `limits.page-size`. Mỗi mục ghi bài của mình hay bản đã lưu của người kia, và trạng thái lúc `ENDED` (trang nhật ký chưa từng đăng là "nháp"; Bí mật giữ `PRIVATE`/`SEALED`/`OPENED`). Kho của người khác → 404.
 
 **Hoàn thành khi:**
 - [ ] Trong `PAUSED`, mọi thao tác ghi trừ lưu đều bị từ chối.
@@ -336,7 +340,7 @@ Bảng kiểm thử bắt buộc cho tính mốc:
 | Yêu cầu hết hạn (`EXPIRED`) | Người gửi |
 | Yêu cầu tự động hủy vì một trong hai người vừa ghép đôi (BR-PR-10) | Người gửi, trừ khi chính người gửi là một trong hai người vừa ghép đôi |
 
-Người gửi tự hủy lời mời (BR-PR-7) thì không ai nhận thông báo. Câu chữ ghép đôi đã duyệt (17/12/2026), chỉ có tên hiển thị (BR-PR-14): "{tên} gửi bạn lời mời ghép đôi." / "{tên} đã nhận lời ghép đôi với bạn." / "{tên} đã từ chối lời mời ghép đôi của bạn." (mỗi lời mời của "Từ chối tất cả" một thông báo) / "Lời mời ghép đôi gửi {tên} đã hết hạn." (do job chốt `EXPIRED` tạo, BR-PR-8) / "Lời mời ghép đôi gửi {tên} đã bị hủy." (không nói lý do, như BR-PR-15).
+Người gửi tự hủy lời mời (BR-PR-7) thì không ai nhận thông báo. Câu chữ chia tay đã duyệt (18/12/2026): "{tên} đã bấm chia tay. Trong 3 ngày tới {tên} vẫn có thể quay lại." (gửi người kia) / "{tên} đã khôi phục, hai bạn lại bên nhau." (gửi người kia) / "Chuyện của bạn và {tên} đã khép lại. Những gì bạn giữ nằm trong Kỷ niệm." (gửi mỗi người, tên là người kia). Câu chữ ghép đôi đã duyệt (17/12/2026), chỉ có tên hiển thị (BR-PR-14): "{tên} gửi bạn lời mời ghép đôi." / "{tên} đã nhận lời ghép đôi với bạn." / "{tên} đã từ chối lời mời ghép đôi của bạn." (mỗi lời mời của "Từ chối tất cả" một thông báo) / "Lời mời ghép đôi gửi {tên} đã hết hạn." (do job chốt `EXPIRED` tạo, BR-PR-8) / "Lời mời ghép đôi gửi {tên} đã bị hủy." (không nói lý do, như BR-PR-15).
 
 - **BR-NT-4** Thông báo chỉ chứa **loại** (`type`) và **nội dung chữ** tạo sẵn lúc phát sinh, không phụ thuộc vào dữ liệu gốc còn tồn tại hay không. Thông báo thuộc về người dùng, **được giữ lại** sau khi cặp đôi `ENDED`. Không thông báo khi Bí mật bị rút lại hoặc bị xóa.
 - **BR-NT-5** Người dùng đánh dấu đã đọc **từng cái** hoặc **tất cả**; danh sách mới nhất trước, phân trang `limits.page-size`. Frontend hỏi lại số thông báo chưa đọc mỗi `notification.poll-interval` (không có push, §9). Đánh dấu lại một thông báo đã đọc không đổi gì; thông báo của người khác trả 404. "Tất cả" chỉ tới các thông báo **đang hiện** trên trang (`upToId` = id lớn nhất trong số đó): thông báo tới đúng lúc bấm vẫn chưa đọc. Chuông hiện ở mọi trang đã đăng nhập, kể cả khi chưa ghép đôi; danh sách ở trang riêng. Bấm một thông báo thì đánh dấu đã đọc rồi sang trang theo **loại** của nó (không theo dữ liệu gốc, BR-NT-4).
@@ -371,6 +375,7 @@ Các giá trị dưới đây đặt trong `application.yml` (hoặc tương đ�
 | `auth.remember-me.rotation-grace` | 1 phút | BR-AC-6 |
 | `server.servlet.session.timeout` | 30 phút | BR-AC-6 |
 | `breakup.pause-duration` | 72 giờ | BR-BR-3 |
+| `breakup.end-check-interval` | 10 phút | BR-BR-4 (chu kỳ job chốt `ENDED`) |
 | `event.reminder-days-before` | 3, 1 | BR-EV-7 |
 | `event.reminder-time` | 08:00 | BR-EV-9 |
 | `event.day-milestone-step` | 100 ngày | BR-EV-3 |
@@ -423,9 +428,10 @@ Mỗi tình huống sau phải cho kết quả đúng luật và có test đồn
 | Nhóm | Tình huống | Kết quả đúng |
 |---|---|---|
 | Lưu | Lưu Bí mật đúng lúc người viết xóa | Hoặc lưu trước (người đọc giữ bản sao), hoặc xóa trước (lưu bị từ chối); không có bản lưu "nửa vời" |
-| Lưu | Lưu đúng lúc `PAUSED` → `ENDED` | Hoặc được lưu và có trong `Archive`, hoặc bị từ chối; không mất dữ liệu đã lưu thành công |
+| Lưu | Lưu đúng lúc `PAUSED` → `ENDED` | Hoặc được lưu và có trong `Archive`, hoặc bị từ chối; không mất dữ liệu đã lưu thành công. Cơ chế (chốt ở lát 10): lưu khóa chia sẻ dòng `couple`; kịch bản `ENDED` bắt đầu bằng `UPDATE` có điều kiện dòng đó (khóa ghi tới lúc commit) rồi đọc dữ liệu ở `READ_COMMITTED` |
 | Chia tay | Một thao tác ghi (tặng sao, mở Bí mật, viết nhật ký, đổi Status…) đúng lúc người kia bấm chia tay | Thao tác hoặc hoàn tất trước khi `PAUSED`, hoặc bị từ chối với `COUPLE_PAUSED`. Cơ chế (chốt ở lát 4): mọi thao tác ghi khóa chia sẻ dòng `couple` rồi mới kiểm tra `ACTIVE`, trong cùng transaction với lệnh ghi |
-| Chia tay | Hai người cùng bấm chia tay | Chỉ một lần chuyển `PAUSED`, ghi đúng một người bấm |
+| Chia tay | Hai người cùng bấm chia tay | Chỉ một lần chuyển `PAUSED`, ghi đúng một người bấm. Cơ chế (chốt ở lát 10): `UPDATE … WHERE status = 'ACTIVE'` không lấy khóa đọc trước (tránh hai bên cùng chờ nâng khóa); người sau nhận 0 dòng → `COUPLE_PAUSED` |
+| Chia tay | `ENDED` chạy hai lần cùng lúc (job và lúc người dùng mở trang) | Mỗi người đúng một `Archive`, mỗi người một thông báo. Cơ chế (chốt ở lát 10): `UPDATE` có điều kiện `status = 'PAUSED' AND paused_at <= :cutoff`, bên thua nhận 0 dòng và dừng; UNIQUE(`couple_id`, `owner_id`) của `archive` là hàng rào cuối |
 | Sự kiện | Tạo sự kiện thứ 100 ở hai tab cùng lúc (đang có 99) | Đúng một lượt thành công, lượt kia `EVENT_LIMIT_REACHED`; không bao giờ có 101. Cơ chế (chốt ở lát 6): khóa chia sẻ dòng `couple`, rồi khóa dòng `users` của chủ (`FOR UPDATE`), rồi mới đếm, ở `READ_COMMITTED` |
 | Sự kiện | Job nhắc chạy hai lần (kể cả song song); chạy đúng lúc chủ sự kiện sửa / xóa sự kiện; đúng lúc chia tay | Mỗi bộ (sự kiện, mốc, số ngày trước) nhắc tối đa một lần; nhắc theo ngày gốc sau khi sửa, không nhắc sự kiện vừa xóa; cặp vừa `PAUSED` thì không nhắc (và không nhắc bù). Cơ chế (chốt ở lát 6): mỗi lượt nhắc một transaction `READ_COMMITTED`, khóa chia sẻ dòng `couple` → khóa dòng `event` rồi tính lại mốc → kiểm tra `event_reminder` → chèn `event_reminder` + `notification`; UNIQUE là hàng rào cuối |
 | Thông báo | Hai lượt đồng ý cùng lúc hủy chung một lời mời (X→Y, T→X, W→T; Y đồng ý X trong khi T đồng ý W) | Cả hai thành công; mỗi thông báo có đúng khi thay đổi gây ra nó được commit. Cơ chế (chốt ở lát 9): thông báo chèn trong cùng transaction với `UPDATE` có điều kiện mà nó thắng; bảng `notification` không có khóa ngoại tới `users` nên không khóa ngầm dòng của người được báo |
@@ -458,7 +464,7 @@ Từ lát 2, mỗi lát gồm: **backend + test BR → file `http/<chức-năng>
 7. Tặng sao (5.5).
 8. Bí mật (5.6) kèm test đồng thời.
 9. Thông báo trong web (5.8), bổ sung dần vào các lát trên. Phần **ghi** (bảng `notification`, `NotificationApi.notify`) đã làm sớm ở lát 6 cho nhắc Sự kiện; lát 9 làm danh sách, chuông, đánh dấu đã đọc và nối các điểm phát còn lại.
-10. Chia tay & sao lưu (5.7).
+10. Chia tay & Kỷ niệm (5.7).
 11. Email nhắc Sự kiện.
 
 ## 9. Ngoài phạm vi
@@ -505,4 +511,5 @@ Ghi lại các quyết định đã chốt với người phát triển (dùng c
 | 05/12/2026 | Tặng sao (lát 7) | Ví sao tạo bằng `INSERT … ON DUPLICATE KEY UPDATE` ở lượt nhận đầu tiên, không tạo lúc ghép đôi (tránh `pairing` phụ thuộc `star`, không cần migration bù ví); chưa có ví = 0 sao. Chỉ lượt tặng thành công được tính vào 10 sao/ngày (tiêu quota chung transaction với lượt tặng); thông báo 429 nói số sao còn lại. Lịch sử có hai tab "Nhận được" / "Đã tặng"; giao diện ở trang Bí mật (tên hiển thị đồng bộ tiếng Việt, đường dẫn vẫn `/secret/secret.html`), xem chi tiết một lượt tặng trong modal có nền mờ (modal dùng chung, lát 8 dùng cho Bí mật). Thêm mã `STAR_DAILY_LIMIT`; tham số query sai kiểu (vd. `direction`) báo lỗi theo ô; ô số nguyên nhận số thập phân (vd. 2.7 sao) thì báo lỗi theo ô, không tự làm tròn | BR-SG-1…8, §2 |
 | 06/12/2026 | Bí mật (lát 8) | Mở lại Bí mật đã mở thì thành công, trả nội dung, không trừ sao; Bí mật của người kia xếp theo lúc đặt giá (thêm cột `sealed_at`), của mình theo lúc viết; đặt giá lần đầu không thông báo. Đề xuất được đồng ý cùng kế hoạch: người viết không biết người đọc đã lưu hay chưa; đổi sang đúng giá cũ không làm gì, không thông báo; rút lại khi đã `PRIVATE` vẫn thành công; thời điểm viết của bản lưu / `Archive` là lúc viết. Mở khóa dòng `secret` rồi kiểm tra trên dòng đã khóa (thay cho `UPDATE` có điều kiện) để thông báo nói đúng lý do; thứ tự khóa `couple` → `secret` → `star_wallet` → `saved_item`. Thêm mã `NOT_ENOUGH_STARS`, `SECRET_ALREADY_OPENED`, `SECRET_NOT_OPENED`; `NOT_AUTHOR` dùng chung cho nhật ký và Bí mật nên câu chữ thành chung | BR-SC-2…12, BR-SV-1, §2, §7.2 |
 | 17/12/2026 | Thông báo (lát 9) | Danh sách thông báo ở trang riêng; bấm một thông báo thì đánh dấu đã đọc rồi sang trang theo loại. Lời mời tự hủy (BR-PR-10) chỉ báo cho người gửi ngoài cặp vừa ghép; người gửi tự hủy thì không ai nhận. "Đã đọc hết" nhận `upToId` để thông báo vừa tới không bị đánh dấu khi chưa thấy. Bỏ khóa ngoại `notification.user_id → users` (V16): chèn thông báo cho người thứ ba lúc đồng ý từng làm hai lượt đồng ý cùng lúc deadlock (khóa đọc ngầm dòng `users` sau khóa `pair_request`); thêm một dòng vào §7.2. Duyệt năm câu thông báo ghép đôi. Giao diện chọn hướng "Sổ tay" trong 2 bản phác: danh sách chia "Hôm nay" / "Trước đó", mỗi dòng có hình theo chức năng và chấm mực khi chưa đọc; trạng thái rỗng "Chưa có thông báo nào" | BR-NT-3, BR-NT-5, BR-PR-10, §7.2 |
+| 18/12/2026 | Chia tay & Kỷ niệm (lát 10) | Nút "Chia tay" ở trang Tài khoản; `Archive` hiện tên "Kỷ niệm"; mỗi kho hai tab "Nhật ký" / "Bí mật", cũ trước. Thêm mã `RESTORE_NOT_ALLOWED` (403), `RESTORE_WINDOW_CLOSED` (409); khôi phục khi đã `ACTIVE` thành công, không đổi gì. Cặp `PAUSED` quá 72 giờ coi như `ENDED` ở mọi kiểm tra; việc ghi `ENDED` (tạo kho, xóa dữ liệu) chạy ở các điểm vào chưa mở transaction (mở trang, danh sách Kỷ niệm, gửi/đồng ý lời mời) thay vì bên trong `CoupleAccessService`, để không bao giờ chạy lồng trong transaction đang giữ khóa. Thêm cấu hình `breakup.end-check-interval` (10 phút). Duyệt ba câu thông báo chia tay | BR-BR-3, BR-BR-9, §3, §6, §7.2, §7.3 |
 | 06/12/2026 | Bí mật – giao diện (lát 8) | Khung phong thư hướng "Sáp hoa và tem sao" (chọn từ 3 bản phác); hai tab "Của {tên}" / "Của bạn" trên trang Bí mật; giá mặc định 10 sao; hỏi lại trước khi mở, không hỏi lại khi rút lại; bấm phong thư của mình thì sửa, không có nút "Sửa" riêng; trang chủ báo có Bí mật đang chờ mở, không đếm; trang Đã lưu trống đổi thành "Chưa lưu gì" | BR-SC-15 |

@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface StatusRepository extends JpaRepository<Status, Long> {
 
@@ -30,4 +31,12 @@ public interface StatusRepository extends JpaRepository<Status, Long> {
     /** At most two rows: the couple's Statuses not yet expired (BR-ST-2). */
     @Query("SELECT s FROM Status s WHERE s.coupleId = :coupleId AND s.setAt > :cutoff")
     List<Status> findVisible(long coupleId, Instant cutoff);
+
+    /**
+     * BR-BR-5: every row of an ENDED couple. Runs in the ENDED transaction of {@code breakup} (another module): flush,
+     * never clear (persistence.md).
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("delete from Status x where x.coupleId = :coupleId")
+    int deleteByCoupleId(@Param("coupleId") long coupleId);
 }

@@ -2,6 +2,7 @@ package com.project.lovesecret.event;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.project.lovesecret.breakup.service.BreakupService;
 import com.project.lovesecret.event.dto.UpdateEventRequest;
 import com.project.lovesecret.event.service.EventReminderJob;
 import com.project.lovesecret.event.service.EventService;
@@ -46,6 +47,9 @@ class EventReminderJobTest {
 
     @Autowired
     EventService events;
+
+    @Autowired
+    BreakupService breakups;
 
     @Autowired
     TransactionTemplate transactions;
@@ -127,7 +131,7 @@ class EventReminderJobTest {
     @Test
     void BR_BR_2_pausedCouple_noReminder_notCaughtUpAfterRestore() {
         clock.set(LocalDateTime.of(MILESTONE.minusDays(3), REMINDER_TIME));
-        TestPairing.pause(jdbc, coupleId, an, clock.instant());
+        breakups.pause(an, clock.instant());
 
         assertThat(job.remindDue()).isZero();
         restore();
@@ -223,8 +227,7 @@ class EventReminderJobTest {
     }
 
     private void restore() {
-        jdbc.update(
-                "UPDATE couple SET status = 'ACTIVE', paused_at = NULL, paused_by_id = NULL WHERE id = ?", coupleId);
+        breakups.restore(an, clock.instant());
     }
 
     private static void await(CountDownLatch latch) {

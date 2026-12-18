@@ -2,6 +2,7 @@ package com.project.lovesecret.diary;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.project.lovesecret.breakup.service.BreakupService;
 import com.project.lovesecret.common.error.BusinessException;
 import com.project.lovesecret.common.error.DatabaseConstraints;
 import com.project.lovesecret.diary.service.DiaryService;
@@ -64,6 +65,9 @@ class DiaryConcurrencyTest {
 
     @Autowired
     PlatformTransactionManager transactionManager;
+
+    @Autowired
+    BreakupService breakups;
 
     @Autowired
     JdbcTemplate jdbc;
@@ -354,13 +358,10 @@ class DiaryConcurrencyTest {
         return jdbc.queryForList("SELECT content FROM saved_item WHERE source_id = ?", String.class, entryId);
     }
 
-    /** The breakup of slice 10: a conditional UPDATE on the couple row (DATA-MODEL §5). */
+    /** The real "Chia tay", joining the caller's transaction: a conditional UPDATE of the couple row. */
     private int pauseIfActive() {
-        return jdbc.update(
-                "UPDATE couple SET status = 'PAUSED', paused_at = ?, paused_by_id = ? WHERE id = ? AND status = 'ACTIVE'",
-                TestPairing.utc(clock.instant()),
-                binh,
-                coupleId);
+        breakups.pause(binh, clock.instant());
+        return 1;
     }
 
     /** Runs {@code action} in a transaction that stays open (holding its locks) until released. */

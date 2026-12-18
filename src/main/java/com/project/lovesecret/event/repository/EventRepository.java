@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -50,4 +51,12 @@ public interface EventRepository extends JpaRepository<Event, Long> {
             LIMIT :batchSize
             """, nativeQuery = true)
     List<Long> findIdsInActiveCouples(@Param("afterId") long afterId, @Param("batchSize") int batchSize);
+
+    /**
+     * BR-BR-5: every event of an ENDED couple; its reminders go with it ({@code ON DELETE CASCADE}). Runs in the ENDED transaction of {@code breakup} (another module): flush,
+     * never clear (persistence.md).
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("delete from Event x where x.coupleId = :coupleId")
+    int deleteByCoupleId(@Param("coupleId") long coupleId);
 }

@@ -58,4 +58,36 @@ public interface SavedItemRepository extends JpaRepository<SavedItem, Long> {
 
         Long getId();
     }
+
+    /**
+     * BR-BR-4: the copies {@code ownerId} saved in the couple, for their archive. A projection, not entities (runs
+     * in the ENDED transaction of {@code breakup}).
+     */
+    @Query("""
+            select i.sourceType as sourceType, i.authorId as authorId, i.title as title, i.content as content,
+                   i.writtenAt as writtenAt
+            from SavedItem i
+            where i.coupleId = :coupleId and i.ownerId = :ownerId
+            order by i.writtenAt, i.id""")
+    List<ArchiveRow> findArchiveRows(@Param("coupleId") long coupleId, @Param("ownerId") long ownerId);
+
+    interface ArchiveRow {
+        SourceType getSourceType();
+
+        long getAuthorId();
+
+        String getTitle();
+
+        String getContent();
+
+        Instant getWrittenAt();
+    }
+
+    /**
+     * BR-BR-5: every row of an ENDED couple. Runs in the ENDED transaction of {@code breakup} (another module): flush,
+     * never clear (persistence.md).
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("delete from SavedItem x where x.coupleId = :coupleId")
+    int deleteByCoupleId(@Param("coupleId") long coupleId);
 }

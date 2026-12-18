@@ -58,6 +58,14 @@ public interface UserRepository extends JpaRepository<User, Long> {
                     """, nativeQuery = true)
     int assignCouple(@Param("coupleId") long coupleId, @Param("ids") Collection<Long> ids);
 
+    /**
+     * BR-BR-6: the members of an ENDED couple are free again. Runs in the ENDED transaction of {@code breakup}
+     * (another module), so it flushes but never clears the persistence context (persistence.md).
+     */
+    @Modifying(flushAutomatically = true)
+    @Query(value = "UPDATE users SET current_couple_id = NULL WHERE current_couple_id = :coupleId", nativeQuery = true)
+    int releaseCouple(@Param("coupleId") long coupleId);
+
     @Query("select u.id as id, u.displayName as displayName from User u where u.id in :ids")
     List<DisplayNameRow> findDisplayNames(@Param("ids") Collection<Long> ids);
 

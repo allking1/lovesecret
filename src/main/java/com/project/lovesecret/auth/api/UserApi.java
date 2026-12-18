@@ -41,6 +41,14 @@ public interface UserApi {
      */
     int assignCouple(long coupleId, long userA, long userB);
 
+    /**
+     * Clears {@code current_couple_id} of the members of an ENDED couple, so both may pair again (BR-BR-6). Locks
+     * their rows; lock order: after the couple row (DATA-MODEL §3.3). Must run inside the caller's transaction.
+     *
+     * @return rows changed: 2 for a couple whose members still pointed at it
+     */
+    int releaseCouple(long coupleId);
+
     /** Current display names by id; unknown ids are missing from the map. */
     Map<Long, String> displayNames(Collection<Long> userIds);
 }

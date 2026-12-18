@@ -1,6 +1,7 @@
 package com.project.lovesecret.secret.repository;
 
 import com.project.lovesecret.secret.entity.Secret;
+import com.project.lovesecret.secret.entity.SecretStatus;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Collection;
@@ -9,6 +10,7 @@ import java.util.Optional;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -75,4 +77,33 @@ public interface SecretRepository extends JpaRepository<Secret, Long> {
     /** BR-SV-3: which of {@code ids} still exist in the couple. */
     @Query("select s.id from Secret s where s.coupleId = :coupleId and s.id in :ids")
     List<Long> findExistingIds(@Param("coupleId") long coupleId, @Param("ids") Collection<Long> ids);
+
+    /**
+     * BR-BR-4: the author's Secrets in every state, for their archive; one they deleted is gone from the table, so
+     * it is not here (BR-SC-12). A projection, not entities (runs in the ENDED transaction of {@code breakup}).
+     */
+    @Query("""
+            select s.title as title, s.content as content, s.status as status, s.createdAt as createdAt from Secret s
+            where s.coupleId = :coupleId and s.authorId = :authorId
+            order by s.createdAt, s.id""")
+    List<ArchiveRow> findArchiveRows(@Param("coupleId") long coupleId, @Param("authorId") long authorId);
+
+    interface ArchiveRow {
+        String getTitle();
+
+        String getContent();
+
+        SecretStatus getStatus();
+
+        /** When the author wrote it: the writing time of an archive item (BR-SC-11). */
+        Instant getCreatedAt();
+    }
+
+    /**
+     * BR-BR-5: every row of an ENDED couple. Runs in the ENDED transaction of {@code breakup} (another module): flush,
+     * never clear (persistence.md).
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("delete from Secret x where x.coupleId = :coupleId")
+    int deleteByCoupleId(@Param("coupleId") long coupleId);
 }

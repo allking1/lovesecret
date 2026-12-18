@@ -73,6 +73,12 @@ public class UserPairingService {
         return changed;
     }
 
+    /** See {@code UserApi.releaseCouple} (BR-BR-6). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int releaseCouple(long coupleId) {
+        return users.releaseCouple(coupleId);
+    }
+
     @Transactional(readOnly = true)
     public Map<Long, String> displayNames(Collection<Long> userIds) {
         if (userIds.isEmpty()) {

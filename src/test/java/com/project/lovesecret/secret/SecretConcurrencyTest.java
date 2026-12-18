@@ -2,6 +2,7 @@ package com.project.lovesecret.secret;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.project.lovesecret.breakup.service.BreakupService;
 import com.project.lovesecret.common.error.BusinessException;
 import com.project.lovesecret.common.error.DatabaseConstraints;
 import com.project.lovesecret.saved.api.SourceType;
@@ -64,6 +65,9 @@ class SecretConcurrencyTest {
 
     @Autowired
     PlatformTransactionManager transactionManager;
+
+    @Autowired
+    BreakupService breakups;
 
     @Autowired
     JdbcTemplate jdbc;
@@ -345,13 +349,10 @@ class SecretConcurrencyTest {
         return jdbc.queryForObject("SELECT COUNT(*) FROM notification", Integer.class);
     }
 
-    /** The breakup of slice 10: a conditional UPDATE on the couple row (DATA-MODEL §5). */
+    /** The real "Chia tay", joining the caller's transaction: a conditional UPDATE of the couple row. */
     private int pauseIfActive() {
-        return jdbc.update(
-                "UPDATE couple SET status = 'PAUSED', paused_at = ?, paused_by_id = ? WHERE id = ? AND status = 'ACTIVE'",
-                TestPairing.utc(clock.instant()),
-                an,
-                coupleId);
+        breakups.pause(an, clock.instant());
+        return 1;
     }
 
     /**

@@ -274,7 +274,7 @@ class StatusApiTest {
                 .andExpect(jsonPath("$.partner").doesNotExist());
     }
 
-    /** A row left behind by an older couple (slice 10 deletes them on ENDED) must never show. */
+    /** A row left behind by an older couple (ENDED deletes them, BR-BR-5) must never show. */
     @Test
     void staleRowFromOldCouple_notShown() throws Exception {
         Pair other = TestPairing.pair(mvc, "chi@mail.com", "dung@mail.com");

@@ -63,6 +63,18 @@ public enum ErrorCode {
     /** A write while the couple is PAUSED (BR-BR-2). */
     COUPLE_PAUSED(HttpStatus.CONFLICT, CLIENT, "Cặp đôi đang tạm ngưng nên không thể thay đổi dữ liệu."),
 
+    // --- Breakup (SPEC 5.7) ---
+    /**
+     * BR-BR-3: only the person who pressed "Chia tay" may restore; the partner sees the couple, hence 403 and, like
+     * every 403, a SYSTEM error (the partner cannot fix it).
+     */
+    RESTORE_NOT_ALLOWED(HttpStatus.FORBIDDEN, SYSTEM, "Chỉ người bấm chia tay mới khôi phục được."),
+    /**
+     * BR-BR-3: from {@code pausedAt + breakup.pause-duration} on, even before the job records ENDED. The breakup
+     * module puts the configured length into the message.
+     */
+    RESTORE_WINDOW_CLOSED(HttpStatus.CONFLICT, CLIENT, "Đã quá hạn khôi phục nên không khôi phục được nữa."),
+
     // --- Events (SPEC 5.2) ---
     /** BR-EV-8: the person already has {@code limits.events-per-user} events; the service puts the number in. */
     EVENT_LIMIT_REACHED(

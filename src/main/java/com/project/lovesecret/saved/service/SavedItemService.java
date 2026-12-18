@@ -30,7 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Saving and unsaving (SPEC 5.9). Saving locks in a fixed order, the couple row (shared), then the original
  * (shared, by its module), then inserts the copy. A save therefore queues with the author's edit,
  * withdrawal or deletion of the original, so the copy always matches it (SPEC §7.2), and with the
- * {@code PAUSED → ENDED} of slice 10.
+ * {@code PAUSED → ENDED} (SPEC §7.2).
  */
 @Service
 public class SavedItemService {

@@ -224,9 +224,10 @@ erDiagram
 | `created_at` | DATETIME(6) | NOT NULL |
 
 - **`current_couple_id` là hàng rào "mỗi người tối đa một cặp"** (BR-PR-1, §7.2). Lúc đồng ý ghép đôi: `UPDATE users SET current_couple_id = :c WHERE id IN (:a, :b) AND current_couple_id IS NULL` phải trả về **2** dòng, nếu không thì rollback. Cột này cũng giúp `CoupleAccessService` tìm cặp của người gọi bằng một lần đọc theo khóa chính.
-- **Cặp đã hết `PAUSED` nhưng job chưa chạy:** `current_couple_id` vẫn trỏ vào cặp đó, dù theo §7.3 cặp đã `ENDED` (suy ra). Vì vậy, khi một thao tác gặp cặp có `status = 'PAUSED'` và `paused_at + pause-duration ≤ now`, nó chạy **kịch bản `ENDED` (§6)** trong transaction riêng trước, rồi mới làm tiếp. Kịch bản này idempotent nên chạy thừa cũng không sao. Các thao tác đó là:
-  - `CoupleAccessService` (mọi API cần cặp);
-  - gửi và đồng ý lời mời ghép đôi.
+- **Cặp đã hết `PAUSED` nhưng job chưa chạy:** `current_couple_id` vẫn trỏ vào cặp đó, dù theo §7.3 cặp đã `ENDED` (suy ra). Cách xử lý (chốt ở lát 10, đổi so với bản thiết kế đầu):
+  - `CoupleAccessService` (mọi API cần cặp) chỉ **suy ra**: cặp `PAUSED` có `paused_at + pause-duration ≤ now` coi như `ENDED` → `NOT_IN_COUPLE`. Không ghi gì.
+  - **Ghi** kịch bản `ENDED` (§6) ở các điểm vào **chưa mở transaction**: `GET /api/couples/current` (mọi trang gọi khi tải và làm mới), `GET /api/archives`, gửi lời mời (cho người gửi và chủ mã), đồng ý lời mời (cho hai người). Gọi qua `pairing.api.CoupleEnding`, nơi cài đặt từ chối chạy khi đang có transaction.
+  - *Vì sao không ghi trong `CoupleAccessService` như bản đầu:* các method đó chạy bên trong transaction của nơi gọi (`lockForWrite` là `MANDATORY`). Mở transaction con để xóa dữ liệu cặp cần thêm một kết nối; nếu transaction cha đã giữ một khóa mà kịch bản cần, luồng tự chờ chính nó tới hết `innodb_lock_wait_timeout` mà InnoDB không phát hiện được (hai kết nối khác nhau). Kịch bản idempotent nên chạy thừa không sao.
 
   Nhờ vậy người dùng ghép đôi lại được ngay khi hết 72h (BR-BR-6), không phụ thuộc lúc job chạy.
 - Đổi mã (BR-PC-2) chỉ ghi đè `pair_code`, không lưu lịch sử. Mã mới trùng (cực hiếm) thì bị UNIQUE chặn → sinh lại.
@@ -522,7 +523,7 @@ Index khác (lát 5):
 | `ended_at` | DATETIME(6) | NOT NULL |
 
 - **UNIQUE(`couple_id`, `owner_id`)**: mỗi người một Archive cho mỗi lần `ENDED` (BR-BR-7). Job chạy lại không tạo bản thứ hai (§7.3).
-- Index `(owner_id, ended_at)`: một người có thể có nhiều Archive.
+- Index (V17): `idx_archive_couple_id`, `idx_archive_owner_id`, `idx_archive_partner_id` cho ba khóa ngoại; `idx_archive_list (owner_id, ended_at, id)` cho danh sách kết thúc gần nhất trước, phân trang con trỏ.
 - Không có quyền ghi nào trên Archive: API chỉ có GET.
 
 ### 3.14. `archive_item` (`breakup`, lát 10)
@@ -536,10 +537,10 @@ Index khác (lát 5):
 | `author_id` | BIGINT | NOT NULL, FK → `users` |
 | `title` | VARCHAR(100) | NULL |
 | `content` | TEXT | NOT NULL |
-| `secret_status` | VARCHAR(10) | Trạng thái Bí mật lúc `ENDED`. CHECK `(item_type = 'SECRET') = (secret_status IS NOT NULL)` |
+| `state` | VARCHAR(10) | NOT NULL. Trạng thái bản gốc lúc `ENDED`: nhật ký ∈ {`DRAFT`,`PUBLISHED`}, Bí mật ∈ {`PRIVATE`,`SEALED`,`OPENED`} (CHECK theo `item_type`). Lát 10 thay cột `secret_status` của bản đầu: kho có cả trang nhật ký chưa từng đăng (BR-BR-4 "mọi trạng thái"), giao diện cần biết để ghi "nháp" |
 | `written_at` | DATETIME(6) | NOT NULL |
 
-Index: `(archive_id, written_at)`.
+Index (V17): `idx_archive_item_archive_id`, `idx_archive_item_author_id` cho khóa ngoại; `idx_archive_item_tab (archive_id, item_type, written_at, id)` cho một tab, cũ trước, phân trang con trỏ.
 
 **Vì sao sao chép thay vì tham chiếu** (đã chốt với người phát triển): sau `ENDED`, các bảng đang dùng chỉ còn dữ liệu của cặp còn hiệu lực. Không truy vấn nhật ký/Bí mật nào phải nhớ loại cặp `ENDED`, và không có đường nào để dữ liệu cũ lộ qua API hiện tại. Archive tự đứng một mình nên chỉ đọc là điều hiển nhiên. Cái giá phải trả là chép nội dung một lần, không đáng kể ở quy mô đồ án.
 
@@ -627,27 +628,28 @@ Quy tắc chung (§7.3): kiểm tra nghiệp vụ luôn dùng các phép suy ra 
 | Tạo `Couple` | (Chốt muộn `ENDED` nếu cần, §3.1) → `READ_COMMITTED`, khóa 2 dòng `users` theo id tăng dần → chèn `couple` → gán `current_couple_id` (phải đúng 2 dòng) → hủy các lời mời PENDING khác của hai người |
 | `Couple` ACTIVE → PAUSED | `UPDATE couple SET status = 'PAUSED', paused_at = :now, paused_by_id = :me WHERE id = ? AND status = 'ACTIVE'` |
 | `Couple` PAUSED → ACTIVE | `… SET status = 'ACTIVE', paused_at = NULL, paused_by_id = NULL WHERE id = ? AND status = 'PAUSED' AND paused_by_id = :me AND paused_at > :cutoff` |
-| `Couple` PAUSED → ENDED (job) | `… SET status = 'ENDED', ended_at = :now WHERE id = ? AND status = 'PAUSED' AND paused_at <= :cutoff`, rồi chạy kịch bản §6 |
+| `Couple` PAUSED → ENDED (job / chốt muộn) | `… SET status = 'ENDED', ended_at = paused_at + pause-duration WHERE id = ? AND status = 'PAUSED' AND paused_at <= :cutoff`, rồi chạy kịch bản §6. `ended_at` là lúc kết thúc thật, không phải lúc job chạy (lát 10) |
 | `Secret` PRIVATE → SEALED | Khóa dòng (`FOR UPDATE`), kiểm tra người viết và `PRIVATE`, rồi ghi `status = 'SEALED', price = :p, sealed_at = :now` (§3.11) |
 | `Secret` SEALED → PRIVATE | Khóa dòng, kiểm tra người viết và `SEALED`, rồi ghi `status = 'PRIVATE', price = NULL, sealed_at = NULL` |
 | `Secret` SEALED → OPENED | Khóa dòng, kiểm tra người đọc, `SEALED`, `price = :seenPrice`; khóa dòng ví, `UPDATE star_wallet … WHERE balance >= :price`; rồi ghi `status = 'OPENED', opened_at = :now` |
 
 Hai điều kiện `paused_at > :cutoff` (khôi phục) và `paused_at <= :cutoff` (job) loại trừ nhau, nên khôi phục đúng lúc hết hạn chỉ cho ra một kết cục (§7.2). Chi tiết cơ chế khóa: skill `concurrency-patterns`, chốt ở từng lát.
 
-## 6. Kịch bản `ENDED` (một transaction cho mỗi cặp)
+## 6. Kịch bản `ENDED` (một transaction `READ_COMMITTED` cho mỗi cặp, `breakup.service.CoupleEndingService`)
 
-1. `UPDATE couple … status = 'ENDED'` có điều kiện (§5). Nếu `0` dòng thì dừng: đã kết thúc rồi, hoặc vừa được khôi phục.
-2. Với mỗi người trong cặp: chèn `archive`, rồi chèn `archive_item` bằng `INSERT … SELECT` từ:
-   - `diary_entry` có `author_id` = mình (`origin = OWN`);
-   - `secret` có `author_id` = mình, mọi trạng thái (`OWN`). Bí mật mình đã xóa không còn trong bảng nên tự nhiên không có (BR-SC-12);
-   - `saved_item` có `owner_id` = mình (`SAVED`).
+1. `UPDATE couple … status = 'ENDED'` có điều kiện (§5). Nếu `0` dòng thì dừng: đã kết thúc rồi, hoặc vừa được khôi phục. Ngay sau đó `UPDATE users SET current_couple_id = NULL WHERE current_couple_id = ?` (phải đúng 2 dòng): hai người lại tự do ghép đôi (BR-BR-6). Cả hai qua `pairing.api.CoupleLifecycleApi.markEnded`; thứ tự khóa `couple` → `users`.
+2. Với mỗi người trong cặp, gom bản sao từ mọi bean `breakup.api.EndedCoupleData` (mỗi module giữ dữ liệu cặp cài đặt một bean, giống `saved.api.SavableSource`):
+   - `diary`: trang có `author_id` = mình, mọi trạng thái (`OWN`; `publish_at` NULL → `DRAFT`, còn lại `PUBLISHED`);
+   - `secret`: Bí mật có `author_id` = mình, mọi trạng thái (`OWN`). Bí mật mình đã xóa không còn trong bảng nên tự nhiên không có (BR-SC-12);
+   - `saved`: `saved_item` có `owner_id` = mình (`SAVED`).
 
-   Bước này phải là `INSERT … SELECT`, không được đọc bằng JPA rồi lưu lại. Phần `SELECT` của `INSERT … SELECT` đọc bản commit mới nhất và có khóa, nên lấy được cả bài vừa lưu ngay trước đó. Đọc thường bằng JPA thì dùng snapshot cũ của transaction và có thể bỏ sót bài đó.
-3. Xóa dữ liệu của cặp (BR-BR-5) theo thứ tự con trước cha: `saved_item`, `secret`, `diary_entry`, `star_gift`, `star_wallet`, `status`, `event` (`event_reminder` bị xóa theo nhờ CASCADE). Tất cả `WHERE couple_id = ?`.
-4. `UPDATE users SET current_couple_id = NULL WHERE current_couple_id = ?`: hai người lại tự do ghép đôi (BR-BR-6).
-5. Chèn 2 `notification` (BR-BR-8).
+   Gom xong cho cả hai người rồi mới chèn `archive` + `archive_item`.
+3. Gọi `deleteCoupleData` của mọi bean (BR-BR-5): `diary_entry`, `secret`, `saved_item`, `star_gift`, `star_wallet`, `status`, `event` (`event_reminder` bị xóa theo nhờ CASCADE), tất cả `WHERE couple_id = ?`. Không có khóa ngoại giữa các bảng dữ liệu nên thứ tự không quan trọng. Một test đọc `information_schema` kiểm tra mọi bảng có cột `couple_id` không còn dòng của cặp, nên module mới quên cài bean sẽ bị bắt.
+4. Chèn 2 `notification` (BR-BR-8).
 
-Chạy lại sau khi đã commit thì bước 1 trả `0` dòng, nên không có Archive hay thông báo thứ hai. UNIQUE(`couple_id`, `owner_id`) của `archive` là hàng rào thứ hai. Thao tác lưu chạy cùng lúc (§7.2 bổ sung) hoặc commit trước bước 1, nên có mặt trong Archive; hoặc phải chờ khóa dòng `couple` rồi thấy `ENDED` và bị từ chối.
+**Vì sao đọc qua API của từng module ở `READ_COMMITTED` thay vì `INSERT … SELECT` như bản đầu:** bước 1 giữ khóa ghi dòng `couple` tới lúc commit. Mọi thao tác ghi và lưu đều khóa chia sẻ dòng này trước (`lockForWrite` / `lockForSaving`), nên lượt lưu đang chạy phải commit xong thì bước 1 mới chạy được, còn lượt tới sau phải chờ rồi thấy `ENDED` và bị từ chối. Ở `READ_COMMITTED` mỗi câu đọc thấy bản commit mới nhất (không có snapshot cũ), nên đọc bằng projection qua API vẫn lấy đủ bài vừa lưu mà giữ được ranh giới module (`breakup` không viết SQL trên bảng của module khác). Các câu đọc/xóa này chạy trong transaction của module khác nên chỉ `flush`, không `clear` persistence context.
+
+Chạy lại sau khi đã commit thì bước 1 trả `0` dòng, nên không có Archive hay thông báo thứ hai. UNIQUE(`couple_id`, `owner_id`) của `archive` là hàng rào thứ hai.
 
 ## 7. Hàng rào CSDL cho các tình huống đồng thời (§7.2)
 
@@ -671,7 +673,8 @@ Chạy lại sau khi đã commit thì bước 1 trả `0` dòng, nên không có
 | Ghép đôi lại khi cặp cũ hết `PAUSED` mà job chưa chạy | Chốt muộn `ENDED` trong transaction riêng trước khi khóa `users` (thứ tự khóa `couple` → `users`) |
 | Tạo sự kiện thứ 100 ở hai tab | Khóa dòng `users` của chủ (`FOR UPDATE`) sau khóa `couple`, rồi đếm ở `READ_COMMITTED` (§3.4) |
 | Job nhắc chạy hai lần / đúng lúc sửa, xóa sự kiện / đúng lúc chia tay | Mỗi lượt khóa `couple` (chia sẻ) → `event` (`FOR UPDATE`), tính lại mốc, kiểm tra `event_reminder` ở `READ_COMMITTED`; UNIQUE `event_reminder` là hàng rào cuối (§3.5) |
-| `ENDED` chạy hai lần | UNIQUE `archive` |
+| `ENDED` chạy hai lần (kể cả job và chốt muộn cùng lúc) | `UPDATE couple` có điều kiện `status = 'PAUSED' AND paused_at <= :cutoff` (bên thua nhận 0 dòng và dừng); UNIQUE `archive` |
+| Hai người cùng bấm chia tay | `UPDATE … WHERE status = 'ACTIVE'` lấy thẳng khóa ghi (không khóa đọc trước); người sau nhận 0 dòng → `COUPLE_PAUSED` |
 
 ## 8. Bảng → package → lát
 
