@@ -12,13 +12,21 @@
 //   which opens as a letter (§5.5, js/star-gift.js), and the partner's newest sealed Secret when one
 //   waits to be opened (§5.6, js/secret-card.js). The page refreshes itself every 30 s
 //   while visible, and once more right when a Status expires, so the cloud evaporates on time.
-// The other feature summaries come with later slices.
+// - paired but PAUSED (SPEC §5.7): the seal's ribbons loosen and its ink fades, and a banner under it
+//   says who pressed "Chia tay" and how long is left to go back, counted from the server's
+//   remainingMs, with "Khôi phục" for the one who pressed it (BR-BR-3). When the time is up the page
+//   reloads: the server records the end (late ENDED) and the page shows the Kỷ niệm. A refresh that
+//   finds the couple paused or restored by the partner updates the whole page in place.
+// - not paired yet, with archives: under the pairing summary a "Kỷ niệm" summary with the latest
+//   archive (js/keepsake.js) and "Xem tất cả".
 
 import { mountShell } from '/js/shell.js';
 import { ApiError, api } from '/js/api.js';
 import { $, el, icon } from '/js/dom.js';
-import { formatLocalDate, formatPairCode } from '/js/format.js';
+import { formatLocalDate, formatPairCode, formatRemaining } from '/js/format.js';
+import { withBusy } from '/js/form.js';
 import { attachInviteCopy } from '/js/invite-card.js';
+import { keepsake } from '/js/keepsake.js';
 import { mountEntry } from '/js/diary-entry.js';
 import { eventMilestone } from '/js/event-card.js';
 import { secretEnvelope } from '/js/secret-card.js';
@@ -63,6 +71,11 @@ const paired = {
   latest: null, // {mine, partner, now}: what the clouds show now
   day: null,
   since: null,
+  seal: null,
+  banner: null, // the breakup banner while PAUSED
+  bannerOf: null, // who pressed "Chia tay" for the banner on screen: 'me' | 'partner'
+  deadline: 0, // performance.now() when the time to go back runs out
+  countdown: null, // interval of the banner's countdown
 };
 
 // A background refresh must not overwrite what saving or deleting just changed: it may have read
@@ -86,12 +99,17 @@ try {
 async function loadHome() {
   const couple = await getCurrentCouple();
   if (couple) return { couple };
-  const [code, incoming, outgoing] = await Promise.all([
+  const [code, incoming, outgoing, archives] = await Promise.all([
     api('GET', '/api/users/me/pair-code'),
     api('GET', '/api/pair-requests?direction=incoming'),
     api('GET', '/api/pair-requests?direction=outgoing'),
+    // Not loading them only leaves the "Kỷ niệm" summary out.
+    api('GET', '/api/archives').catch((error) => {
+      console.error(error);
+      return null;
+    }),
   ]);
-  return { code, incoming, outgoing: outgoing.items[0] ?? null };
+  return { code, incoming, outgoing: outgoing.items[0] ?? null, archives };
 }
 
 /** The page shell once only: an error after showHome() must not add a second header. */
@@ -110,13 +128,16 @@ function showWelcome() {
   main.removeAttribute('aria-busy');
 }
 
-function showHome(me, { couple, code, incoming, outgoing }) {
+function showHome(me, { couple, code, incoming, outgoing, archives }) {
   // Feature pages need a couple (SPEC §8); the bell shows either way (BR-NT-5).
   mount({ variant: 'app', active: 'home', nav: Boolean(couple), user: me });
   $('#greeting').textContent = `Chào ${me.displayName},`;
   stars.me = me.displayName;
   if (couple) showCouple(me, couple);
-  else showPairSummary(code, incoming, outgoing);
+  else {
+    showPairSummary(code, incoming, outgoing);
+    showArchiveSummary(archives);
+  }
   $('#dashboard').hidden = false;
   main.removeAttribute('aria-busy');
 }
@@ -157,8 +178,10 @@ function showCouple(me, couple) {
     ),
   );
   if (takeJustPairedFlag()) seal.classList.add('couple-seal--just-paired');
+  paired.seal = seal;
   $('#couple').replaceChildren(seal);
   $('#couple').hidden = false;
+  showBreakup(couple);
   loadStatuses();
   loadDiary();
   loadEvents();
@@ -282,10 +305,12 @@ function showActionError(error) {
   if (redirectIfSignedOut(error) || reloadIfUnpaired(error)) return;
   // Not only ApiError: js/postscript.js passes field messages it could not place as plain Errors.
   toast(error?.message || UNEXPECTED_ERROR, { type: 'error' });
-  // The couple was paused meanwhile (BR-BR-2): the own cloud becomes read-only.
+  // The couple was paused meanwhile (BR-BR-2): the own cloud becomes read-only, then the page asks
+  // who pressed "Chia tay" and how long is left.
   if (error instanceof ApiError && error.code === 'COUPLE_PAUSED') {
     paired.couple = { ...paired.couple, status: 'PAUSED' };
     paired.mine.lock(true);
+    refresh();
   }
 }
 
@@ -298,10 +323,7 @@ async function refresh() {
     const [couple, statuses] = await Promise.all([getCurrentCouple(), api('GET', '/api/statuses')]);
     if (!couple) return location.reload();
     if (version !== startedAt || pending > 0) return;
-    paired.couple = couple;
-    setText(paired.day, `Ngày thứ ${couple.dayNumber}`);
-    setText(paired.since, `từ ${formatLocalDate(couple.startedOn)}`);
-    paired.mine.lock(couple.status === 'PAUSED');
+    applyCouple(couple);
     paired.mine.update(statuses.mine, statuses.now);
     paired.partner.update(statuses.partner, statuses.now);
     paired.latest = statuses;
@@ -312,6 +334,89 @@ async function refresh() {
     console.error(error);
   } finally {
     refreshing = false;
+  }
+}
+
+/**
+ * Show the couple as the server sees it now. Paused or restored since the last look (by the partner,
+ * or "Khôi phục" here): the seal, the banner, the own cloud and the summaries follow.
+ */
+function applyCouple(couple) {
+  const before = paired.couple?.status;
+  paired.couple = couple;
+  setText(paired.day, `Ngày thứ ${couple.dayNumber}`);
+  setText(paired.since, `từ ${formatLocalDate(couple.startedOn)}`);
+  showBreakup(couple);
+  paired.mine?.lock(couple.status === 'PAUSED');
+  if (before === couple.status) return;
+  // What can be done changed: the summaries show (or drop) their buttons and countdowns.
+  if (diary.loaded) refreshDiary();
+  if (events.loaded) refreshEvents();
+  if (stars.loaded) refreshStars();
+}
+
+// ---------- Paired, PAUSED: the breakup banner ----------
+
+/**
+ * Under the seal while PAUSED: who pressed "Chia tay", how long is left to go back and, for that
+ * person, "Khôi phục". Rebuilt only when who pressed it changes, so its button keeps the focus; a
+ * refresh only moves the deadline.
+ */
+function showBreakup(couple) {
+  const paused = couple.status === 'PAUSED';
+  paired.seal?.classList.toggle('couple-seal--paused', paused);
+  if (!paused) {
+    clearInterval(paired.countdown);
+    paired.banner?.remove();
+    paired.banner = null;
+    paired.bannerOf = null;
+    return;
+  }
+  const { initiatedByMe, remainingMs } = couple.breakup;
+  paired.deadline = performance.now() + remainingMs;
+  const by = initiatedByMe ? 'me' : 'partner';
+  if (paired.banner && paired.bannerOf === by) return;
+  const partner = couple.partner.displayName;
+  const line = el('span', { role: 'timer' });
+  const banner = el(
+    'div',
+    { class: 'banner' },
+    icon('i-pause', { className: 'banner__icon' }),
+    el('div', { class: 'banner__body' }, el('span', { class: 'banner__title', text: initiatedByMe ? 'Bạn đã bấm chia tay.' : `${partner} đã bấm chia tay.` }), line),
+    initiatedByMe
+      ? el('button', { type: 'button', class: 'btn btn--primary', onClick: (event) => restoreCouple(event.currentTarget) }, icon('i-restore'), 'Khôi phục')
+      : null,
+  );
+  paired.banner?.remove();
+  paired.banner = banner;
+  paired.bannerOf = by;
+  paired.seal.after(banner);
+  clearInterval(paired.countdown);
+  const tick = () => {
+    const left = paired.deadline - performance.now();
+    if (left <= 0) {
+      clearInterval(paired.countdown);
+      location.reload(); // the couple has ended: the server records it and the page shows the Kỷ niệm
+      return;
+    }
+    const remaining = formatRemaining(left);
+    setText(line, initiatedByMe ? `Còn ${remaining} để bạn quay lại.` : `${partner} còn ${remaining} để quay lại.`);
+  };
+  tick();
+  paired.countdown = setInterval(tick, 1000);
+}
+
+/** BR-BR-3: back together; the banner goes, the page unlocks. */
+async function restoreCouple(button) {
+  try {
+    const result = await act(() => withBusy(button, 'Đang khôi phục', () => api('POST', '/api/couples/current/restore')));
+    applyCouple({ ...paired.couple, status: result.status, breakup: result.breakup });
+    $('#couple').focus(); // the button is gone with the banner
+    toast('Đã khôi phục, hai bạn lại bên nhau.');
+  } catch (error) {
+    if (redirectIfSignedOut(error) || reloadIfUnpaired(error)) return;
+    toast(messageOf(error), { type: 'error' });
+    refresh(); // e.g. the time ran out (RESTORE_WINDOW_CLOSED): show what is true now
   }
 }
 
@@ -587,7 +692,8 @@ async function refreshStars() {
 function showStars(wallet, received, partnerSecrets) {
   const partner = paired.couple.partner.displayName;
   const latest = received.items[0];
-  const waiting = partnerSecrets?.items.find((secret) => secret.status === 'SEALED');
+  // While PAUSED nothing can be opened (BR-BR-2): no "đang chờ bạn mở".
+  const waiting = paired.couple.status !== 'PAUSED' && partnerSecrets?.items.find((secret) => secret.status === 'SEALED');
   const canGive = paired.couple.status !== 'PAUSED' && wallet.remainingToday > 0;
   const side = el(
     'div',
@@ -678,6 +784,16 @@ function showPairSummary(code, incoming, outgoing) {
     el('span', { class: 'badge badge--muted' }, icon('i-send', { size: 'sm' }), `Đang chờ ${outgoing.counterpart.displayName} trả lời`);
   $('#pair-summary-body').replaceChildren(card, badge || '', waitingOn || '');
   $('#pair-summary').hidden = false;
+}
+
+// ---------- Not paired yet: the Kỷ niệm summary ----------
+
+/** The latest archive as a bundle of letters; nothing when there is none (BR-BR-7). */
+function showArchiveSummary(page) {
+  const latest = page?.items[0];
+  if (!latest) return;
+  $('#archive-summary-body').replaceChildren(el('li', {}, keepsake(latest)));
+  $('#archive-summary').hidden = false;
 }
 
 function showLoadError(error) {

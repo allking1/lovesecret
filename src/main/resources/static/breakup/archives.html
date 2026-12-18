@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kỷ niệm – LoveSecret</title>
+  <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <script type="module" src="/breakup/archives.js"></script>
+</head>
+<body>
+<main id="main" class="sheet" aria-busy="true">
+  <div class="stack stack--xl">
+    <h1 class="display-title">Kỷ niệm</h1>
+
+    <!-- Các kho Kỷ niệm, kết thúc gần nhất trước (BR-BR-7, BR-BR-9); mỗi kho là một bó thư (js/keepsake.js).
+         archives.js đổi nội dung theo trạng thái đang tải / rỗng / lỗi / có kho. -->
+    <section class="stack stack--lg" aria-labelledby="archives-title">
+      <h2 class="visually-hidden" id="archives-title">Các kỷ niệm</h2>
+      <div id="archives-region" aria-busy="true">
+        <div class="keepsake-grid" aria-label="Đang tải kỷ niệm">
+          <span class="skeleton skeleton--block"></span>
+          <span class="skeleton skeleton--block"></span>
+        </div>
+      </div>
+      <div class="load-more" id="load-more" hidden>
+        <button type="button" class="btn btn--secondary" id="load-more-button"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-chevron-down"></use></svg>Xem thêm</button>
+      </div>
+    </section>
+  </div>
+</main>
+</body>
+</html>

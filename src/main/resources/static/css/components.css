@@ -2315,6 +2315,148 @@ button.secret__envelope:hover .secret__art { transform: translateY(-2px); }
   .couple-seal__day { margin-top: var(--space-3); font-size: var(--text-2xl); }
 }
 
+/* Cặp đôi đang tạm ngưng (BR-BR-2): ruy băng nới lỏng thành nét đứt, hình cặp đôi và hai tên nhạt
+   đi. Chữ vẫn ≥ 4.5 : 1 (--color-ink-faded). Thời gian còn lại và nút "Khôi phục" ở .banner bên dưới. */
+.couple-seal--paused .couple-seal__ribbon {
+  background: repeating-linear-gradient(90deg, var(--color-ribbon) 0 9px, transparent 9px 16px);
+}
+.couple-seal--paused .couple-seal__emblem { opacity: 0.55; }
+.couple-seal--paused .couple-seal__name,
+.couple-seal--paused .couple-seal__day { color: var(--color-ink-faded); }
+
+/* Mục "Cặp đôi" ở trang Tài khoản: tên người ấy viết tay, một dòng phụ, nút bên phải (xuống dòng
+   khi hẹp). */
+.couple-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+}
+
+.couple-row__who { display: flex; flex-direction: column; min-width: 0; }
+
+.couple-row__name {
+  font-family: var(--font-script);
+  font-weight: var(--weight-bold);
+  font-size: var(--text-2xl);
+  line-height: var(--leading-tight);
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+.couple-row__note {
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--color-text-muted);
+}
+
+/* ---- Kỷ niệm (Archive, BR-BR-9): mỗi kho là một bó thư buộc ruy băng ----
+ * .keepsake là link: bó thư (hai tờ thư lệch nhau, ruy băng chữ thập, dấu sáp ở nút buộc, "Bạn và
+ * Lan" viết tay trên tờ trên) rồi ngày bắt đầu – kết thúc. .keepsake-grid xếp các bó thư tự chia cột. */
+.keepsake-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: var(--space-7) var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.keepsake {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  border-radius: var(--radius-paper);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.keepsake__bundle {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+}
+
+.keepsake__sheet {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-paper);
+  background:
+    repeating-linear-gradient(180deg, transparent 0 calc(var(--ruled-pitch) - 1px), var(--color-letter-line) calc(var(--ruled-pitch) - 1px) var(--ruled-pitch))
+      0 var(--space-6) / 100% calc(100% - 2 * var(--space-6)) no-repeat,
+    var(--color-letter);
+  box-shadow: var(--shadow-sheet);
+  transition: box-shadow var(--duration-fast) var(--ease);
+}
+
+/* Tờ phía sau xoay quanh tâm nên chỉ ló ra ở hai góc, không chạm dòng ngày bên dưới. */
+.keepsake__sheet--back {
+  background: var(--color-envelope);
+  transform: rotate(-3deg);
+}
+
+.keepsake:hover .keepsake__sheet:not(.keepsake__sheet--back) { box-shadow: var(--shadow-sheet), var(--shadow-float); }
+
+.keepsake__ribbon {
+  position: absolute;
+  background: var(--color-ribbon);
+}
+
+.keepsake__ribbon--down { top: 0; bottom: 0; left: 30%; width: 8px; margin-left: -4px; }
+.keepsake__ribbon--across { left: 0; right: 0; top: 58%; height: 8px; margin-top: -4px; }
+
+.keepsake__seal {
+  position: absolute;
+  left: 30%;
+  top: 58%;
+  width: 52px;
+  height: 52px;
+  margin: -26px 0 0 -26px;
+  color: var(--color-wax);
+}
+
+.keepsake__names {
+  position: absolute;
+  left: calc(30% + var(--space-7));
+  right: var(--space-4);
+  top: var(--space-5);
+  font-family: var(--font-script);
+  font-weight: var(--weight-bold);
+  font-size: var(--text-2xl);
+  line-height: var(--ruled-pitch);
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+.keepsake__dates {
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Đầu trang đọc một kho: link "Kỷ niệm" quay lại, tên viết tay, ngày. Link quay lại lùi sang trái
+   đúng khoảng trắng bên trái nét mũi tên (i-chevron-left: nét bắt đầu ở 7.6 / 24 bề rộng icon 16px)
+   để mũi tên thẳng mép tiêu đề. */
+.archive-head { display: flex; flex-direction: column; align-items: flex-start; }
+
+.archive-head__back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap);
+  margin-left: calc(-7.6 / 24 * 16px);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+}
+
+.archive-head__dates {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 /* ---- Status: mây suy nghĩ vẽ tay (symbol thought-cloud), chữ viết tay nằm giữa lòng mây ----
  * Mây cố định tỉ lệ 320 : 276; lòng mây đủ chỗ cho 60 ký tự (status.max-length) ở 20px khi mây rộng
  * từ 284px. Mực (chữ và nét mây) phai theo --postscript-age, 0 vừa viết → 1 sắp hết 24 giờ, JS tính
@@ -2547,6 +2689,11 @@ button.postscript__cloud:hover .postscript__prompt { color: var(--color-ink); }
 }
 
 .banner__title { font-weight: var(--weight-semibold); }
+
+/* Hẹp: nút xuống dòng dưới chữ thì thẳng mép chữ, không thẳng mép icon (icon 28px + khoảng cách). */
+@media (max-width: 640px) {
+  .banner > .btn { margin-left: calc(28px + var(--space-4)); }
+}
 
 .banner--error {
   border-color: var(--color-danger);

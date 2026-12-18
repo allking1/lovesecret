@@ -45,7 +45,9 @@ let sequence = 0;
 /**
  * @param {object} data a DiaryEntryResponse {id, mine, authorName, content, writtenAt, state,
  *   editableUntil?, editRemainingMs?, savedItemId?} or a SavedItemResponse {id, sourceType,
- *   sourceId, authorName, title?, content, writtenAt, savedAt, sourceExists}
+ *   sourceId, authorName, title?, content, writtenAt, savedAt, sourceExists} or a diary page of an
+ *   ArchiveItemResponse {id, origin, mine, authorName, title, content, state, writtenAt}: read only,
+ *   "Chưa đăng" on a page never published, "Đã lưu" on the partner's page the owner had saved
  * @param {{
  *   now?: string,                 // server time of the response (year shown when not this year)
  *   receivedAt?: number,          // performance.now() when the response arrived
@@ -73,6 +75,7 @@ let sequence = 0;
 export function mountEntry(data, options = {}) {
   const { compact = false, reader: readable = true, onError = showErrorToast } = options;
   const saved = 'savedAt' in data;
+  const archived = 'origin' in data; // kept in a Kỷ niệm (BR-BR-9): nothing can change any more
   const id = `entry-${++sequence}`;
   let entry = data;
   let now = options.now;
@@ -197,7 +200,12 @@ export function mountEntry(data, options = {}) {
 
   /** The own page after "Viết lại" (BR-DI-8): no countdown, only the author sees it. */
   function isDraft() {
-    return !saved && entry.mine && entry.state === 'DRAFT';
+    return !saved && !archived && entry.mine && entry.state === 'DRAFT';
+  }
+
+  /** A page of a Kỷ niệm that was never published when the couple ended. */
+  function isUnpublished() {
+    return archived && entry.state === 'DRAFT';
   }
 
   function update(next, nextNow = now, receivedAt = performance.now()) {
@@ -258,7 +266,7 @@ export function mountEntry(data, options = {}) {
   function render() {
     node.className = 'entry letter-paper';
     node.classList.toggle('entry--editable', isEditable());
-    node.classList.toggle('entry--draft', isDraft());
+    node.classList.toggle('entry--draft', isDraft() || isUnpublished());
     node.classList.toggle('entry--compact', compact);
     node.classList.toggle('entry--readable', readable && !editing);
     node.classList.toggle('entry--secret', isSecret());
@@ -296,7 +304,10 @@ export function mountEntry(data, options = {}) {
       el('span', { class: 'entry__time', text: `, ${formatTime(written)}` }),
     );
     const parts = [date];
-    if (isDraft()) {
+    if (archived) {
+      if (isUnpublished()) parts.push(el('span', { class: 'badge badge--muted' }, icon('i-pen', { size: 'sm' }), 'Chưa đăng'));
+      else if (!entry.mine) parts.push(el('span', { class: 'badge badge--muted' }, icon('i-bookmark-filled', { size: 'sm' }), 'Đã lưu'));
+    } else if (isDraft()) {
       parts.push(privateBadge());
     } else if (isEditable()) {
       parts.push(privateBadge());
@@ -352,7 +363,7 @@ export function mountEntry(data, options = {}) {
   }
 
   function buttons() {
-    if (editing) return [];
+    if (editing || archived) return [];
     if (saved) {
       return [button('unsave', 'btn--quiet', 'i-bookmark-filled', 'Bỏ lưu', unsave)];
     }
@@ -403,7 +414,7 @@ export function mountEntry(data, options = {}) {
    * (the writer closed without saving) comes back the next time.
    */
   function startEditing(text = unsaved ?? entry.content) {
-    if (locked || busy || editing || !entry.mine || saved) return;
+    if (locked || busy || editing || !entry.mine || saved || archived) return;
     const draft = isDraft();
     const timer = isEditable() ? el('span', { class: 'countdown', role: 'timer' }, icon('i-clock', { size: 'sm' }), '') : null;
     const writer = openDiaryWriter({

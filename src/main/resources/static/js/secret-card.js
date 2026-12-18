@@ -32,14 +32,14 @@ export function secretEnvelope(secret, { dim = false, label, onClick } = {}) {
       alt: '',
     }),
     sealed ? seal() : null,
-    sealed ? stamp(secret.price) : null,
+    sealed && secret.price != null ? stamp(secret.price) : null, // a Kỷ niệm keeps no price
     secret.status === 'OPENED'
       ? el('img', { class: 'secret__broken', src: '/img/seal-broken.svg', width: '76', height: '70', alt: '' })
       : null,
     secret.title
       ? el('span', { class: 'secret__title', text: secret.title })
       : el('span', { class: 'secret__title secret__title--empty', text: 'Không có tiêu đề' }),
-    sealed ? el('span', { class: 'visually-hidden', text: `, giá ${secret.price} sao` }) : null,
+    sealed && secret.price != null ? el('span', { class: 'visually-hidden', text: `, giá ${secret.price} sao` }) : null,
   ];
   if (!onClick) return el('div', { class: 'secret__envelope' }, children);
   return el('button', { type: 'button', class: 'secret__envelope', 'aria-label': label, onClick }, children);
@@ -128,6 +128,31 @@ function ownCard(secret, { partnerName, paused = false, now = new Date(), onRead
           del(),
         ],
   );
+}
+
+/**
+ * A Secret kept in a Kỷ niệm (BR-BR-9): the envelope as it was when the couple ended (no price: the
+ * archive keeps none), a line under it that always shows, and a click that reads it.
+ * @param {object} item ArchiveItemResponse of type SECRET {origin, mine, title, content, state, …}
+ * @param {{partnerName: string, onRead: (item) => void}} options
+ */
+export function archivedSecretCard(item, { partnerName, onRead }) {
+  const status = item.mine ? item.state : 'OPENED'; // a saved copy was an opened Secret
+  const modifier = { PRIVATE: 'secret--open', SEALED: 'secret--sealed', OPENED: 'secret--opened' }[status];
+  return card(
+    item,
+    modifier,
+    secretEnvelope({ ...item, status }, { label: readLabel(item), onClick: () => onRead(item) }),
+    null,
+    [el('span', { class: 'badge badge--muted' }, archivedNote(item, partnerName))],
+  );
+}
+
+/** The badge's parts: "Chưa niêm phong", "Lan chưa mở", "Lan đã mở", or a bookmark and "Đã lưu". */
+export function archivedNote(item, partnerName) {
+  if (!item.mine) return [icon('i-bookmark-filled', { size: 'sm' }), 'Đã lưu'];
+  if (item.state === 'PRIVATE') return ['Chưa niêm phong'];
+  return [item.state === 'SEALED' ? `${partnerName} chưa mở` : `${partnerName} đã mở`];
 }
 
 /** A short line floating over the envelope's top edge, shown on hover or focus (CSS). */

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kỷ niệm – LoveSecret</title>
+  <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <script type="module" src="/breakup/archive.js"></script>
+</head>
+<body>
+<main id="main" class="sheet" aria-busy="true">
+  <div class="stack stack--xl">
+    <!-- Một kho Kỷ niệm (BR-BR-9): "Bạn và Lan", ngày bắt đầu – kết thúc (archive.js điền). -->
+    <div class="archive-head">
+      <a class="archive-head__back" href="/breakup/archives.html"><svg class="icon icon--sm" aria-hidden="true"><use href="/img/icons.svg#i-chevron-left"></use></svg>Kỷ niệm</a>
+      <h1 class="display-title" id="archive-title"><span class="skeleton skeleton--title"></span></h1>
+      <p class="archive-head__dates" id="archive-dates"></p>
+    </div>
+
+    <!-- Hai tab, cũ trước (chốt 18/12/2026); tab nào mở lần đầu mới tải. -->
+    <section class="stack stack--lg" aria-labelledby="archive-title">
+      <div class="tabs" role="tablist" aria-label="Nội dung kỷ niệm">
+        <button type="button" role="tab" class="tabs__tab" id="tab-diary" aria-controls="panel-diary" aria-selected="true">Nhật ký</button>
+        <button type="button" role="tab" class="tabs__tab" id="tab-secret" aria-controls="panel-secret" aria-selected="false" tabindex="-1">Bí mật</button>
+      </div>
+      <div class="stack stack--lg" role="tabpanel" id="panel-diary" aria-labelledby="tab-diary">
+        <div data-region aria-busy="true">
+          <div class="stack" aria-label="Đang tải nhật ký">
+            <span class="skeleton skeleton--line"></span>
+            <span class="skeleton skeleton--line"></span>
+            <span class="skeleton skeleton--line"></span>
+          </div>
+        </div>
+        <div class="load-more" data-more hidden>
+          <button type="button" class="btn btn--secondary"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-chevron-down"></use></svg>Xem thêm</button>
+        </div>
+      </div>
+      <div class="stack stack--lg" role="tabpanel" id="panel-secret" aria-labelledby="tab-secret" hidden>
+        <div data-region aria-busy="true">
+          <div class="secret-grid" aria-label="Đang tải Bí mật">
+            <span class="skeleton skeleton--envelope"></span>
+            <span class="skeleton skeleton--envelope"></span>
+          </div>
+        </div>
+        <div class="load-more" data-more hidden>
+          <button type="button" class="btn btn--secondary"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-chevron-down"></use></svg>Xem thêm</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+</body>
+</html>

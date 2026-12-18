@@ -19,7 +19,7 @@
     <p class="prose text-muted">Mọi trang của LoveSecret chỉ ghép từ token và component trên trang này. Luật dùng: <code>docs/DESIGN-SYSTEM.md</code>.</p>
     <nav class="sg-toc" aria-label="Mục lục">
       <a href="#mau">Màu</a><a href="#chu">Chữ</a><a href="#khoang-cach">Khoảng cách</a><a href="#icon">Icon</a>
-      <a href="#nut">Nút</a><a href="#form">Form</a><a href="#noi-dung">Nội dung</a><a href="#ghep-doi">Ghép đôi</a><a href="#tai-but">Status</a><a href="#nhat-ky">Nhật ký</a>
+      <a href="#nut">Nút</a><a href="#form">Form</a><a href="#noi-dung">Nội dung</a><a href="#ghep-doi">Ghép đôi</a><a href="#tai-but">Status</a><a href="#nhat-ky">Nhật ký</a><a href="#chia-tay">Chia tay</a>
       <a href="#thong-bao">Thông báo</a><a href="#dieu-huong">Điều hướng</a><a href="#trang-thai">Trạng thái</a>
     </nav>
   </header>
@@ -695,6 +695,66 @@
       <button type="button" class="btn btn--secondary" data-sg-diary-motion="fresh"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-refresh"></use></svg>Vừa ghi</button>
       <button type="button" class="btn btn--secondary" data-sg-diary-motion="arriving"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-refresh"></use></svg>Người ấy viết</button>
       <button type="button" class="btn btn--secondary" data-sg-diary-motion="leaving"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-refresh"></use></svg>Thu hồi</button>
+    </div>
+  </section>
+
+  <!-- ===================== Chia tay & Kỷ niệm ===================== -->
+  <section class="section" aria-labelledby="chia-tay">
+    <h2 class="section-title" id="chia-tay"><svg class="section-title__petal" aria-hidden="true"><use href="/img/icons.svg#petal"></use></svg>Chia tay &amp; Kỷ niệm</h2>
+    <h3 class="subheading sg-sub">Dấu cặp đôi khi tạm ngưng</h3>
+    <p class="sg-note"><code>.couple-seal--paused</code>: ruy băng nới lỏng thành nét đứt, hình cặp đôi và hai tên nhạt đi. Ngay dưới là <code>.banner</code>: ai đã bấm chia tay, thời gian còn lại (theo <code>remainingMs</code> của server) và nút "Khôi phục" chỉ cho người bấm.</p>
+    <div class="sg-example">
+      <div class="stack stack--lg">
+        <div class="couple-seal couple-seal--paused">
+          <div class="couple-seal__names">
+            <div class="couple-seal__person">
+              <p class="couple-seal__signature"><span class="couple-seal__name">Linh</span><span class="couple-seal__ribbon" aria-hidden="true"></span></p>
+            </div>
+            <svg class="couple-seal__emblem" aria-hidden="true"><use href="/img/icons.svg#couple"></use></svg>
+            <span class="visually-hidden">và</span>
+            <div class="couple-seal__person">
+              <p class="couple-seal__signature"><span class="couple-seal__ribbon" aria-hidden="true"></span><span class="couple-seal__name">Khoa</span></p>
+            </div>
+            <div class="couple-seal__count">
+              <p class="couple-seal__day">Ngày thứ 281</p>
+              <p class="couple-seal__since">từ 12/03/2026</p>
+            </div>
+          </div>
+        </div>
+        <div class="banner">
+          <svg class="banner__icon" aria-hidden="true"><use href="/img/icons.svg#i-pause"></use></svg>
+          <div class="banner__body"><span class="banner__title">Bạn đã bấm chia tay.</span><span role="timer">Còn 2 ngày 5 giờ để bạn quay lại.</span></div>
+          <button type="button" class="btn btn--primary"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-restore"></use></svg>Khôi phục</button>
+        </div>
+      </div>
+    </div>
+    <h3 class="subheading sg-sub">Mục "Cặp đôi" ở trang Tài khoản</h3>
+    <div class="sg-example">
+      <div class="stack stack--lg">
+        <div class="couple-row">
+          <div class="couple-row__who"><span class="couple-row__name">Khoa</span><span class="couple-row__note">từ 12/03/2026</span></div>
+          <button type="button" class="btn btn--secondary"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-heart-break"></use></svg>Chia tay</button>
+        </div>
+        <div class="couple-row">
+          <div class="couple-row__who"><span class="couple-row__name">Khoa</span><span class="couple-row__note" role="timer">Còn 2 ngày 5 giờ để bạn quay lại</span></div>
+          <button type="button" class="btn btn--primary"><svg class="icon" aria-hidden="true"><use href="/img/icons.svg#i-restore"></use></svg>Khôi phục</button>
+        </div>
+      </div>
+    </div>
+    <h3 class="subheading sg-sub">Kỷ niệm: bó thư</h3>
+    <p class="sg-note">Mỗi kho là một bó hai tờ thư buộc ruy băng chữ thập, dấu sáp ở nút buộc, tên viết tay trên tờ trên (<code>keepsake()</code> trong <code>js/keepsake.js</code>). Trong một kho: <code>.archive-head</code>, hai tab "Nhật ký" / "Bí mật" không ghi số; trang nhật ký là <code>mountEntry()</code> không nút (nhãn "Chưa đăng" / "Đã lưu"), Bí mật là <code>archivedSecretCard()</code>.</p>
+    <div class="sg-example">
+      <div class="stack stack--xl">
+        <ul class="keepsake-grid" aria-label="Ví dụ Kỷ niệm">
+          <li><a class="keepsake" href="#chia-tay"><span class="keepsake__bundle" aria-hidden="true"><span class="keepsake__sheet keepsake__sheet--back"></span><span class="keepsake__sheet"></span><span class="keepsake__ribbon keepsake__ribbon--down"></span><span class="keepsake__ribbon keepsake__ribbon--across"></span><svg class="icon keepsake__seal" aria-hidden="true"><use href="/img/icons.svg#seal"></use></svg><span class="keepsake__names">Bạn và Khoa</span></span><span class="visually-hidden">Bạn và Khoa, </span><span class="keepsake__dates">12/03/2026 – 18/12/2026</span></a></li>
+          <li><a class="keepsake" href="#chia-tay"><span class="keepsake__bundle" aria-hidden="true"><span class="keepsake__sheet keepsake__sheet--back"></span><span class="keepsake__sheet"></span><span class="keepsake__ribbon keepsake__ribbon--down"></span><span class="keepsake__ribbon keepsake__ribbon--across"></span><svg class="icon keepsake__seal" aria-hidden="true"><use href="/img/icons.svg#seal"></use></svg><span class="keepsake__names">Bạn và Minh</span></span><span class="visually-hidden">Bạn và Minh, </span><span class="keepsake__dates">02/09/2024 – 14/01/2026</span></a></li>
+        </ul>
+        <div class="archive-head">
+          <a class="archive-head__back" href="#chia-tay"><svg class="icon icon--sm" aria-hidden="true"><use href="/img/icons.svg#i-chevron-left"></use></svg>Kỷ niệm</a>
+          <p class="display-title">Bạn và Khoa</p>
+          <p class="archive-head__dates">12/03/2026 – 18/12/2026</p>
+        </div>
+      </div>
     </div>
   </section>
 

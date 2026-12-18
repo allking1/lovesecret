@@ -24,9 +24,15 @@ export const NOTICE_TARGETS = Object.freeze({
   PAIR_REQUEST_EXPIRED: PAIR_PAGE,
   PAIR_REQUEST_CANCELLED: PAIR_PAGE,
   PAIR_REQUEST_ACCEPTED: '/',
+  BREAKUP_STARTED: '/',
+  COUPLE_RESTORED: '/',
+  COUPLE_ENDED: '/breakup/archives.html',
 });
 
-/** The feature's own picture (DESIGN-SYSTEM §1): gold star, wax seal, calendar, the couple, a letter. */
+/**
+ * The feature's own picture (DESIGN-SYSTEM §1): gold star, wax seal, calendar, the couple, a letter; a
+ * broken heart for a breakup, the couple again for a restore, the wax seal of a Kỷ niệm bundle.
+ */
 const MOTIFS = Object.freeze({
   STAR_GIFT_RECEIVED: 'star',
   SECRET_PRICE_CHANGED: 'seal',
@@ -37,6 +43,9 @@ const MOTIFS = Object.freeze({
   PAIR_REQUEST_EXPIRED: 'i-envelope',
   PAIR_REQUEST_CANCELLED: 'i-envelope',
   PAIR_REQUEST_ACCEPTED: 'couple',
+  BREAKUP_STARTED: 'i-heart-break',
+  COUPLE_RESTORED: 'couple',
+  COUPLE_ENDED: 'seal',
 });
 
 /** @param {string} type NotificationType */
