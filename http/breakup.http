@@ -1,0 +1,1087 @@
+# Chia tay & Kỷ niệm (lát 10, SPEC §5.7 BR-BR-1…9) — IntelliJ HTTP Client.
+#
+# Chạy app trước: ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+# Mỗi lần chạy đăng ký 2 email ngẫu nhiên mới, nên chạy lại bao nhiêu lần cũng được. Các request phụ thuộc nhau
+# (biến lưu ở request trước), không chạy lẻ.
+#
+# MỘT BƯỚC LÀM TAY giữa request 52 và 53: profile dev dùng đồng hồ thật, mà cặp đôi chỉ kết thúc sau
+# breakup.pause-duration = 72 giờ. Nên:
+#   1. "Run All Requests in File", hoặc chạy lần lượt tới hết request 52.
+#   2. Request 52 in ra log một lệnh docker đã điền sẵn id cặp đôi, dạng:
+#        docker exec lovesecret-mysql-1 mysql -ulovesecret -plovesecret lovesecret -e "UPDATE couple SET paused_at = paused_at - INTERVAL 72 HOUR WHERE id = <id> AND status = 'PAUSED'"
+#      Chạy lệnh đó trong terminal: lùi lúc bấm chia tay về 72 giờ trước, như thể đã chờ đủ 3 ngày.
+#      (Đổi breakup.pause-duration thì đổi số giờ trong lệnh theo.)
+#   3. Chạy tiếp từng request từ 53 tới cuối.
+# Lùi bằng SQL chỉ đổi paused_at; trạng thái ENDED, Kỷ niệm và thông báo đều do app tự chốt: request 55
+# (GET /api/couples/current) chốt muộn khi job chưa chạy (BR-BR-3, DATA-MODEL §3.1).
+# Job chốt ENDED chạy mỗi breakup.end-check-interval = 10 phút; nếu nó chạy đúng vào khoảng giữa bước 2 và
+# request 53, request 53–54 nhận 403 NOT_IN_COUPLE thay vì 409/403 như ghi dưới đây: chạy lại cả file.
+#
+# Một cookie jar nên một trình duyệt: hai người đóng vai lần lượt bằng đăng ký/đăng nhập rồi đăng xuất.
+#   Khoa: đăng ký, ghi lại mã ghép đôi                                                       (1–3)
+#   Lan:  đăng ký, gửi lời mời cho Khoa                                                      (5–7)
+#   Khoa: đồng ý → ACTIVE; viết trang đăng ngay, trang đang viết (nháp), một Bí mật riêng tư (9–17)
+#   Lan:  viết một trang, đăng ngay                                                          (19–22)
+#   Khoa: chia tay → PAUSED; bấm lần nữa 409; ghi bị chặn; đọc, lưu, bỏ lưu vẫn được          (24–38)
+#   Lan:  thông báo chia tay; khôi phục 403; chia tay 409                                    (39–45)
+#   Khoa: khôi phục → ACTIVE, khôi phục lần nữa vẫn 200; ghi lại được; chia tay lần hai       (47–52)
+#   ── lùi paused_at 72 giờ bằng SQL ──
+#   Khoa: khôi phục 409 (quá hạn); đọc 403; GET cặp đôi chốt ENDED → 403; Kỷ niệm của Khoa    (53–64)
+#   Lan:  thông báo kết thúc; Kỷ niệm của Lan; kho của Khoa 404; gửi lời mời lại cho Khoa     (66–74)
+#   Khoa: đồng ý → cặp mới trống, Kỷ niệm cũ vẫn đọc được                                    (77–82)
+#   Chưa đăng nhập → 401                                                                      (83)
+#
+# CSRF (SPEC §2): như auth.http. Token đổi sau đăng ký, đăng nhập và đăng xuất, nên các request đó lưu lại
+# token mới vào {{xsrf}}; sau mỗi lần đăng xuất có một GET /index.html để lấy token mới.
+# Gặp 403 CSRF_INVALID: xóa cookie của localhost (.idea/httpRequests/http-client.cookies) rồi chạy lại từ đầu.
+#
+# Các ca cần tua thời gian, dữ liệu lớn hoặc chạy song song do test Java kiểm tra:
+#   biên đúng pausedAt + 72h cho khôi phục, người kia khôi phục   BreakupApiTest.BR_BR_3_…
+#     sau hạn, khôi phục sau khi đã ghi ENDED
+#   mọi endpoint ghi bị chặn khi PAUSED, lưu/bỏ lưu vẫn được      BreakupApiTest.BR_BR_2_…
+#   Kỷ niệm đúng tập (Bí mật đã xóa không có, bản đã lưu của bài  CoupleEndingTest.BR_BR_4_…
+#     người kia đã xóa vẫn có)
+#   mọi bảng có couple_id không còn dòng của cặp đã kết thúc      CoupleEndingTest.BR_BR_5_…
+#   ghép đôi lại với người khác, nhiều kho, job chạy lại không    CoupleEndingTest.BR_BR_6_… / BR_BR_7_… / …
+#     tạo kho thứ hai, job chạy trễ ghi đúng ngày kết thúc
+#   chốt muộn khi gửi / đồng ý lời mời                             LateEndingTest
+#   hai người cùng bấm chia tay, khôi phục đúng lúc hết hạn ↔ job, BreakupConcurrencyTest
+#     ghi / lưu đúng lúc chia tay hoặc kết thúc, job ↔ chốt muộn
+
+@baseUrl = http://localhost:8080
+@password = matkhau-chia-tay-1
+
+### 0. Lấy token CSRF (và xóa biến của lần chạy trước, để không request nào dùng nhầm id cũ)
+GET {{baseUrl}}/index.html
+
+> {%
+    client.global.clearAll();
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.global.set("today", new Date(Date.now() + 7 * 3600 * 1000).toISOString().substring(0, 10));
+    client.test("có token CSRF", () => client.assert(!!client.global.get("xsrf"), "chưa có token CSRF"));
+%}
+
+### 1. Khoa đăng ký — 201, đã đăng nhập luôn
+POST {{baseUrl}}/api/users
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{$random.uuid}}@mail.com",
+  "password": "{{password}}",
+  "displayName": "Khoa",
+  "rememberMe": false
+}
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.global.set("khoaEmail", response.body.email);
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 2. Mã ghép đôi của Khoa — 200
+GET {{baseUrl}}/api/users/me/pair-code
+
+> {%
+    client.global.set("khoaCode", response.body.pairCode);
+    client.test("200, có mã", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(!!response.body.pairCode, "không có mã");
+    });
+%}
+
+### 3. Khoa đăng xuất — 204
+DELETE {{baseUrl}}/api/sessions/current
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("204 No Content", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### 4. Lấy token CSRF mới
+GET {{baseUrl}}/index.html
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+%}
+
+### 5. Lan đăng ký — 201
+POST {{baseUrl}}/api/users
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{$random.uuid}}@mail.com",
+  "password": "{{password}}",
+  "displayName": "Lan",
+  "rememberMe": false
+}
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.global.set("lanEmail", response.body.email);
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 6. Lan gửi lời mời cho Khoa — 201
+POST {{baseUrl}}/api/pair-requests
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "pairCode": "{{khoaCode}}"
+}
+
+> {%
+    client.global.set("lanToKhoaId", String(response.body.id));
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 7. Lan đăng xuất — 204
+DELETE {{baseUrl}}/api/sessions/current
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("204 No Content", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### 8. Lấy token CSRF mới
+GET {{baseUrl}}/index.html
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+%}
+
+### 9. Khoa đăng nhập — 201
+POST {{baseUrl}}/api/sessions
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{khoaEmail}}",
+  "password": "{{password}}",
+  "rememberMe": false
+}
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 10. Khoa đồng ý — 200, cặp đôi ACTIVE với Lan
+POST {{baseUrl}}/api/pair-requests/{{lanToKhoaId}}/accept
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("200 ACTIVE", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.status === "ACTIVE", "status " + response.body.status);
+    });
+%}
+
+### 11. Cặp đôi hiện tại — 200 ACTIVE, breakup = null (chưa ai bấm chia tay)
+GET {{baseUrl}}/api/couples/current
+
+> {%
+    client.global.set("coupleId", String(response.body.id));
+    client.test("200 ACTIVE, breakup null", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.status === "ACTIVE", "status " + response.body.status);
+        client.assert(response.body.breakup === null, "breakup " + JSON.stringify(response.body.breakup));
+    });
+%}
+
+### 12. Khoa viết một trang (sẽ đăng ngay) — 201
+POST {{baseUrl}}/api/diary-entries
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "content": "Ngày đầu tiên, anh viết vội vài dòng cho em."
+}
+
+> {%
+    client.global.set("khoaPublishedId", String(response.body.id));
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 13. Khoa bấm Đăng ngay — 200 PUBLISHED
+POST {{baseUrl}}/api/diary-entries/{{khoaPublishedId}}/publish
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("200 PUBLISHED", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.state === "PUBLISHED", "state " + response.body.state);
+    });
+%}
+
+### 14. Khoa viết trang thứ hai (sẽ để nháp) — 201
+POST {{baseUrl}}/api/diary-entries
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "content": "Trang này anh chưa muốn cho em đọc."
+}
+
+> {%
+    client.global.set("khoaDraftId", String(response.body.id));
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 15. Khoa bấm Viết lại — 200 DRAFT: trang chưa từng đăng, nhưng vẫn vào Kỷ niệm của Khoa (BR-BR-4 "mọi trạng thái")
+POST {{baseUrl}}/api/diary-entries/{{khoaDraftId}}/redraft
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("200 DRAFT", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.state === "DRAFT", "state " + response.body.state);
+    });
+%}
+
+### 16. Khoa viết một Bí mật, để riêng tư — 201 PRIVATE
+POST {{baseUrl}}/api/secrets
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "title": "Chỉ mình anh biết",
+  "content": "Quà sinh nhật đã mua rồi."
+}
+
+> {%
+    client.test("201 PRIVATE", () => {
+        client.assert(response.status === 201, "status " + response.status);
+        client.assert(response.body.status === "PRIVATE", "status " + response.body.status);
+    });
+%}
+
+### 17. Khoa đăng xuất — 204
+DELETE {{baseUrl}}/api/sessions/current
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("204 No Content", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### 18. Lấy token CSRF mới
+GET {{baseUrl}}/index.html
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+%}
+
+### 19. Lan đăng nhập — 201
+POST {{baseUrl}}/api/sessions
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{lanEmail}}",
+  "password": "{{password}}",
+  "rememberMe": false
+}
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 20. Lan viết một trang — 201
+POST {{baseUrl}}/api/diary-entries
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "content": "Em đọc rồi, mai mình đi ăn kem nhé."
+}
+
+> {%
+    client.global.set("lanEntryId", String(response.body.id));
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 21. Lan bấm Đăng ngay — 200 PUBLISHED (để Khoa lưu được ngay, BR-DI-4)
+POST {{baseUrl}}/api/diary-entries/{{lanEntryId}}/publish
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("200 PUBLISHED", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.state === "PUBLISHED", "state " + response.body.state);
+    });
+%}
+
+### 22. Lan đăng xuất — 204
+DELETE {{baseUrl}}/api/sessions/current
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("204 No Content", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### 23. Lấy token CSRF mới
+GET {{baseUrl}}/index.html
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+%}
+
+### 24. Khoa đăng nhập — 201
+POST {{baseUrl}}/api/sessions
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{khoaEmail}}",
+  "password": "{{password}}",
+  "rememberMe": false
+}
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 25. Khoa bấm Chia tay — 200 PAUSED, Khoa là người bấm, còn đúng 3 ngày để khôi phục (BR-BR-1)
+POST {{baseUrl}}/api/couples/current/breakup
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    const b = response.body.breakup;
+    client.test("200 PAUSED, initiatedByMe, restoreUntil = pausedAt + 72h, 0 < remainingMs ≤ 72h", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.status === "PAUSED", "status " + response.body.status);
+        client.assert(b.initiatedByMe === true, "initiatedByMe " + b.initiatedByMe);
+        const window = Date.parse(b.restoreUntil) - Date.parse(b.pausedAt);
+        client.assert(window === 72 * 3600 * 1000, "restoreUntil − pausedAt = " + window + " ms");
+        client.assert(b.remainingMs > 0 && b.remainingMs <= window, "remainingMs " + b.remainingMs);
+        client.assert(Object.keys(b).sort().join() === "initiatedByMe,pausedAt,remainingMs,restoreUntil",
+            "trường: " + Object.keys(b));
+    });
+%}
+
+### 26. Lỗi: bấm Chia tay lần nữa — 409 COUPLE_PAUSED (BR-BR-2)
+POST {{baseUrl}}/api/couples/current/breakup
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("409 COUPLE_PAUSED", () => {
+        client.assert(response.status === 409, "status " + response.status);
+        client.assert(response.body.code === "COUPLE_PAUSED", "code " + response.body.code);
+        client.assert(response.body.message === "Cặp đôi đang tạm ngưng nên không thể thay đổi dữ liệu.",
+            "message " + response.body.message);
+    });
+%}
+
+### 27. Cặp đôi hiện tại — 200 PAUSED, có breakup để trang chủ đếm ngược (BR-BR-3)
+GET {{baseUrl}}/api/couples/current
+
+> {%
+    const b = response.body.breakup;
+    client.test("200 PAUSED, breakup.initiatedByMe", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.status === "PAUSED", "status " + response.body.status);
+        client.assert(b && b.initiatedByMe === true, "breakup " + JSON.stringify(b));
+        client.assert(b.remainingMs > 0, "remainingMs " + b.remainingMs);
+    });
+%}
+
+### 28. Lỗi: viết nhật ký khi đang tạm ngưng — 409 COUPLE_PAUSED (BR-BR-2)
+POST {{baseUrl}}/api/diary-entries
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "content": "Viết lúc đang tạm ngưng."
+}
+
+> {%
+    client.test("409 COUPLE_PAUSED", () => {
+        client.assert(response.status === 409, "status " + response.status);
+        client.assert(response.body.code === "COUPLE_PAUSED", "code " + response.body.code);
+    });
+%}
+
+### 29. Lỗi: đặt Status khi đang tạm ngưng — 409 COUPLE_PAUSED (BR-BR-2)
+PUT {{baseUrl}}/api/statuses/me
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "content": "Đang buồn"
+}
+
+> {%
+    client.test("409 COUPLE_PAUSED", () => {
+        client.assert(response.status === 409, "status " + response.status);
+        client.assert(response.body.code === "COUPLE_PAUSED", "code " + response.body.code);
+    });
+%}
+
+### 30. Lỗi: tặng sao khi đang tạm ngưng — 409 COUPLE_PAUSED (BR-BR-2)
+POST {{baseUrl}}/api/star-gifts
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "amount": 1,
+  "message": "Xin lỗi em"
+}
+
+> {%
+    client.test("409 COUPLE_PAUSED", () => {
+        client.assert(response.status === 409, "status " + response.status);
+        client.assert(response.body.code === "COUPLE_PAUSED", "code " + response.body.code);
+    });
+%}
+
+### 31. Lỗi: viết Bí mật khi đang tạm ngưng — 409 COUPLE_PAUSED (BR-BR-2)
+POST {{baseUrl}}/api/secrets
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "title": "Lúc tạm ngưng",
+  "content": "Anh nhớ em."
+}
+
+> {%
+    client.test("409 COUPLE_PAUSED", () => {
+        client.assert(response.status === 409, "status " + response.status);
+        client.assert(response.body.code === "COUPLE_PAUSED", "code " + response.body.code);
+    });
+%}
+
+### 32. Lỗi: thêm sự kiện khi đang tạm ngưng — 409 COUPLE_PAUSED (BR-BR-2)
+POST {{baseUrl}}/api/events
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "name": "Ngày làm lành",
+  "originDate": "2026-01-01",
+  "countType": "DAY"
+}
+
+> {%
+    client.test("409 COUPLE_PAUSED", () => {
+        client.assert(response.status === 409, "status " + response.status);
+        client.assert(response.body.code === "COUPLE_PAUSED", "code " + response.body.code);
+    });
+%}
+
+### 33. Đọc vẫn được khi tạm ngưng: dòng thời gian của Khoa — 200, có trang của Lan (BR-BR-2)
+GET {{baseUrl}}/api/diary-entries
+
+> {%
+    client.test("200, có trang Lan đã đăng", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.items.some(e => String(e.id) === client.global.get("lanEntryId")),
+            "không thấy trang của Lan: " + JSON.stringify(response.body.items.map(e => e.id)));
+    });
+%}
+
+### 34. Lưu vẫn được khi tạm ngưng: Khoa lưu trang của Lan — 201 (BR-BR-2, BR-SV-2)
+POST {{baseUrl}}/api/saved-items
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "sourceType": "DIARY_ENTRY",
+  "sourceId": {{lanEntryId}}
+}
+
+> {%
+    client.global.set("khoaSavedId", String(response.body.id));
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 35. Bỏ lưu vẫn được khi tạm ngưng — 204 (BR-BR-2, BR-SV-2)
+DELETE {{baseUrl}}/api/saved-items/{{khoaSavedId}}
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("204 No Content", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### 36. Khoa lưu lại trang của Lan — 201 (bản này sẽ vào Kỷ niệm của Khoa, origin SAVED)
+POST {{baseUrl}}/api/saved-items
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "sourceType": "DIARY_ENTRY",
+  "sourceId": {{lanEntryId}}
+}
+
+> {%
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 37. Khoa đăng xuất — 204
+DELETE {{baseUrl}}/api/sessions/current
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("204 No Content", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### 38. Lấy token CSRF mới
+GET {{baseUrl}}/index.html
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+%}
+
+### 39. Lan đăng nhập — 201
+POST {{baseUrl}}/api/sessions
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{lanEmail}}",
+  "password": "{{password}}",
+  "rememberMe": false
+}
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 40. Thông báo của Lan — mới nhất là BREAKUP_STARTED, đúng câu đã duyệt (BR-BR-1, BR-NT-3)
+GET {{baseUrl}}/api/notifications
+
+> {%
+    const n = response.body.items[0];
+    client.test("200, BREAKUP_STARTED chưa đọc", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(n.type === "BREAKUP_STARTED", "loại " + n.type);
+        client.assert(n.content === "Khoa đã bấm chia tay. Trong 3 ngày tới Khoa vẫn có thể quay lại.", "câu: " + n.content);
+        client.assert(n.read === false, "đã đọc");
+    });
+%}
+
+### 41. Cặp đôi của Lan — 200 PAUSED, initiatedByMe = false (Lan không có nút Khôi phục)
+GET {{baseUrl}}/api/couples/current
+
+> {%
+    const b = response.body.breakup;
+    client.test("200 PAUSED, breakup.initiatedByMe = false", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.status === "PAUSED", "status " + response.body.status);
+        client.assert(b && b.initiatedByMe === false, "breakup " + JSON.stringify(b));
+    });
+%}
+
+### 42. Lỗi: Lan bấm Khôi phục — 403 RESTORE_NOT_ALLOWED: chỉ người bấm chia tay mới khôi phục được (BR-BR-3)
+POST {{baseUrl}}/api/couples/current/restore
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("403 RESTORE_NOT_ALLOWED", () => {
+        client.assert(response.status === 403, "status " + response.status);
+        client.assert(response.body.code === "RESTORE_NOT_ALLOWED", "code " + response.body.code);
+        client.assert(response.body.message === "Chỉ người bấm chia tay mới khôi phục được.", "message " + response.body.message);
+    });
+%}
+
+### 43. Lỗi: Lan cũng bấm Chia tay — 409 COUPLE_PAUSED, người bấm vẫn là Khoa (BR-BR-2)
+POST {{baseUrl}}/api/couples/current/breakup
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("409 COUPLE_PAUSED", () => {
+        client.assert(response.status === 409, "status " + response.status);
+        client.assert(response.body.code === "COUPLE_PAUSED", "code " + response.body.code);
+    });
+%}
+
+### 44. Lan đăng xuất — 204
+DELETE {{baseUrl}}/api/sessions/current
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("204 No Content", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### 45. Lấy token CSRF mới
+GET {{baseUrl}}/index.html
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+%}
+
+### 46. Khoa đăng nhập — 201
+POST {{baseUrl}}/api/sessions
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{khoaEmail}}",
+  "password": "{{password}}",
+  "rememberMe": false
+}
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 47. Khoa bấm Khôi phục trong 3 ngày — 200 ACTIVE, breakup = null; Lan nhận thông báo (BR-BR-3)
+POST {{baseUrl}}/api/couples/current/restore
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("200 ACTIVE, breakup null", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.status === "ACTIVE", "status " + response.body.status);
+        client.assert(response.body.breakup === null, "breakup " + JSON.stringify(response.body.breakup));
+    });
+%}
+
+### 48. Bấm Khôi phục lần nữa (vd. ở tab khác) — 200 ACTIVE, không đổi gì, không thêm thông báo (request 69 đếm)
+POST {{baseUrl}}/api/couples/current/restore
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("200 ACTIVE", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.status === "ACTIVE", "status " + response.body.status);
+    });
+%}
+
+### 49. Sau khi khôi phục ghi lại được: Khoa đặt Status — 200
+PUT {{baseUrl}}/api/statuses/me
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "content": "Làm lành rồi"
+}
+
+> {%
+    client.test("200 OK", () => client.assert(response.status === 200, "status " + response.status));
+%}
+
+### 50. Cặp đôi hiện tại — 200 ACTIVE, vẫn là cặp cũ
+GET {{baseUrl}}/api/couples/current
+
+> {%
+    client.test("200 ACTIVE, cùng id", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.status === "ACTIVE", "status " + response.body.status);
+        client.assert(String(response.body.id) === client.global.get("coupleId"), "id " + response.body.id);
+        client.assert(response.body.breakup === null, "breakup " + JSON.stringify(response.body.breakup));
+    });
+%}
+
+### 51. Thông báo của Khoa — người bấm chia tay / khôi phục không tự nhận thông báo về việc mình làm
+GET {{baseUrl}}/api/notifications
+
+> {%
+    const types = response.body.items.map(n => n.type);
+    client.test("200, không có BREAKUP_STARTED / COUPLE_RESTORED", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(!types.includes("BREAKUP_STARTED") && !types.includes("COUPLE_RESTORED"), "loại " + types);
+    });
+%}
+
+### 52. Khoa bấm Chia tay lần hai — 200 PAUSED. SAU REQUEST NÀY: chạy lệnh docker in trong log (xem đầu file)
+POST {{baseUrl}}/api/couples/current/breakup
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    const sql = "UPDATE couple SET paused_at = paused_at - INTERVAL 72 HOUR WHERE id = " + client.global.get("coupleId")
+        + " AND status = 'PAUSED'";
+    client.global.set("rewindCommand", "docker exec lovesecret-mysql-1 mysql -ulovesecret -plovesecret lovesecret -e \"" + sql + "\"");
+    client.log("Lùi lúc bấm chia tay về 72 giờ trước, rồi chạy tiếp từ request 53:");
+    client.log(client.global.get("rewindCommand"));
+    client.test("200 PAUSED, initiatedByMe", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.status === "PAUSED", "status " + response.body.status);
+        client.assert(response.body.breakup.initiatedByMe === true, "breakup " + JSON.stringify(response.body.breakup));
+    });
+%}
+
+### 53. (sau khi lùi paused_at) Lỗi: Khoa bấm Khôi phục khi đã quá 3 ngày — 409 RESTORE_WINDOW_CLOSED, dù ENDED chưa được ghi (BR-BR-3)
+POST {{baseUrl}}/api/couples/current/restore
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("409 RESTORE_WINDOW_CLOSED", () => {
+        client.assert(response.status === 409, "status " + response.status);
+        client.assert(response.body.code === "RESTORE_WINDOW_CLOSED", "code " + response.body.code);
+        client.assert(response.body.message === "Đã quá 3 ngày nên không khôi phục được nữa.", "message " + response.body.message);
+    });
+%}
+
+### 54. Lỗi: đọc nhật ký khi đã quá hạn — 403 NOT_IN_COUPLE: quá 3 ngày được coi như ENDED dù job chưa chạy (BR-BR-3)
+GET {{baseUrl}}/api/diary-entries
+
+> {%
+    client.test("403 NOT_IN_COUPLE", () => {
+        client.assert(response.status === 403, "status " + response.status);
+        client.assert(response.body.code === "NOT_IN_COUPLE", "code " + response.body.code);
+    });
+%}
+
+### 55. Cặp đôi hiện tại — 403 NOT_IN_COUPLE; request này chốt ENDED: tạo Kỷ niệm cho cả hai, xóa dữ liệu cặp, báo cả hai (BR-BR-4…8)
+GET {{baseUrl}}/api/couples/current
+
+> {%
+    client.test("403 NOT_IN_COUPLE", () => {
+        client.assert(response.status === 403, "status " + response.status);
+        client.assert(response.body.code === "NOT_IN_COUPLE", "code " + response.body.code);
+    });
+%}
+
+### 56. Lỗi: Khoa bấm Khôi phục sau khi đã kết thúc — 403 NOT_IN_COUPLE (không còn cặp đôi để khôi phục)
+POST {{baseUrl}}/api/couples/current/restore
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("403 NOT_IN_COUPLE", () => {
+        client.assert(response.status === 403, "status " + response.status);
+        client.assert(response.body.code === "NOT_IN_COUPLE", "code " + response.body.code);
+    });
+%}
+
+### 57. Danh sách Kỷ niệm của Khoa — 200, một kho với Lan, từ hôm nay tới hôm nay (BR-BR-7, BR-BR-9)
+GET {{baseUrl}}/api/archives
+
+> {%
+    const a = response.body.items[0];
+    client.global.set("khoaArchiveId", String(a.id));
+    client.test("200, [kho với Lan], startedOn = endedOn = hôm nay (giờ Việt Nam)", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.items.length === 1 && response.body.hasMore === false, "items " + response.body.items.length);
+        client.assert(a.partner.displayName === "Lan", "partner " + JSON.stringify(a.partner));
+        client.assert(a.startedOn === client.global.get("today") && a.endedOn === client.global.get("today"),
+            "startedOn " + a.startedOn + ", endedOn " + a.endedOn);
+        client.assert(Object.keys(a).sort().join() === "endedOn,id,partner,startedOn", "trường: " + Object.keys(a));
+    });
+%}
+
+### 58. Một kho Kỷ niệm của Khoa — 200, 3 trang nhật ký (2 của Khoa, 1 bản đã lưu của Lan), 1 Bí mật (BR-BR-4, BR-BR-9)
+GET {{baseUrl}}/api/archives/{{khoaArchiveId}}
+
+> {%
+    const a = response.body;
+    client.test("200, diaryCount 3, secretCount 1", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(a.partner.displayName === "Lan", "partner " + JSON.stringify(a.partner));
+        client.assert(a.diaryCount === 3 && a.secretCount === 1, "diaryCount " + a.diaryCount + ", secretCount " + a.secretCount);
+    });
+%}
+
+### 59. Tab Nhật ký của Khoa — 200, cũ trước: trang đã đăng, trang nháp (DRAFT), trang Lan Khoa đã lưu (SAVED) (BR-BR-4, BR-BR-9)
+GET {{baseUrl}}/api/archives/{{khoaArchiveId}}/items?type=DIARY_ENTRY
+
+> {%
+    const items = response.body.items;
+    client.test("200, 3 mục đúng thứ tự, nguồn, trạng thái, tác giả", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(items.length === 3 && response.body.hasMore === false, "items " + items.length);
+        const [published, draft, saved] = items;
+        client.assert(published.origin === "OWN" && published.mine === true && published.state === "PUBLISHED"
+            && published.content === "Ngày đầu tiên, anh viết vội vài dòng cho em.", "mục 1 " + JSON.stringify(published));
+        client.assert(draft.origin === "OWN" && draft.state === "DRAFT"
+            && draft.content === "Trang này anh chưa muốn cho em đọc.", "mục 2 " + JSON.stringify(draft));
+        client.assert(saved.origin === "SAVED" && saved.mine === false && saved.authorName === "Lan" && saved.state === "PUBLISHED"
+            && saved.content === "Em đọc rồi, mai mình đi ăn kem nhé.", "mục 3 " + JSON.stringify(saved));
+        client.assert(items.every(i => i.title === null), "nhật ký có title");
+        client.assert(Date.parse(published.writtenAt) <= Date.parse(draft.writtenAt)
+            && Date.parse(draft.writtenAt) <= Date.parse(saved.writtenAt), "thứ tự writtenAt");
+        client.assert(Object.keys(published).sort().join() === "authorName,content,id,mine,origin,state,title,writtenAt",
+            "trường: " + Object.keys(published));
+    });
+%}
+
+### 60. Tab Bí mật của Khoa — 200, Bí mật riêng tư của Khoa, giữ tiêu đề (BR-BR-4)
+GET {{baseUrl}}/api/archives/{{khoaArchiveId}}/items?type=SECRET
+
+> {%
+    const s = response.body.items[0];
+    client.test("200, 1 mục OWN PRIVATE", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.items.length === 1, "items " + response.body.items.length);
+        client.assert(s.origin === "OWN" && s.mine === true && s.authorName === "Khoa" && s.state === "PRIVATE", JSON.stringify(s));
+        client.assert(s.title === "Chỉ mình anh biết" && s.content === "Quà sinh nhật đã mua rồi.", JSON.stringify(s));
+    });
+%}
+
+### 61. Lỗi: tab không có — 400 VALIDATION_ERROR
+GET {{baseUrl}}/api/archives/{{khoaArchiveId}}/items?type=STATUS
+
+> {%
+    client.test("400 VALIDATION_ERROR", () => {
+        client.assert(response.status === 400, "status " + response.status);
+        client.assert(response.body.code === "VALIDATION_ERROR", "code " + response.body.code);
+    });
+%}
+
+### 62. Thông báo của Khoa — mới nhất là COUPLE_ENDED, đúng câu đã duyệt (BR-BR-8)
+GET {{baseUrl}}/api/notifications
+
+> {%
+    const n = response.body.items[0];
+    client.test("200, COUPLE_ENDED", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(n.type === "COUPLE_ENDED", "loại " + n.type);
+        client.assert(n.content === "Chuyện của bạn và Lan đã khép lại. Những gì bạn giữ nằm trong Kỷ niệm.", "câu: " + n.content);
+    });
+%}
+
+### 63. Mã ghép đôi của Khoa — 200 (Khoa đã tự do, ghép đôi lại được, BR-BR-6)
+GET {{baseUrl}}/api/users/me/pair-code
+
+> {%
+    client.global.set("khoaCode", response.body.pairCode);
+    client.test("200, có mã", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(!!response.body.pairCode, "không có mã");
+    });
+%}
+
+### 64. Khoa đăng xuất — 204
+DELETE {{baseUrl}}/api/sessions/current
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("204 No Content", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### 65. Lấy token CSRF mới
+GET {{baseUrl}}/index.html
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+%}
+
+### 66. Lan đăng nhập — 201
+POST {{baseUrl}}/api/sessions
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{lanEmail}}",
+  "password": "{{password}}",
+  "rememberMe": false
+}
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 67. Cặp đôi của Lan — 403 NOT_IN_COUPLE (ENDED đã được ghi ở request 55)
+GET {{baseUrl}}/api/couples/current
+
+> {%
+    client.test("403 NOT_IN_COUPLE", () => {
+        client.assert(response.status === 403, "status " + response.status);
+        client.assert(response.body.code === "NOT_IN_COUPLE", "code " + response.body.code);
+    });
+%}
+
+### 68. Lỗi: Lan đọc nhật ký — 403 NOT_IN_COUPLE (dữ liệu cặp đã bị xóa, BR-BR-5)
+GET {{baseUrl}}/api/diary-entries
+
+> {%
+    client.test("403 NOT_IN_COUPLE", () => {
+        client.assert(response.status === 403, "status " + response.status);
+        client.assert(response.body.code === "NOT_IN_COUPLE", "code " + response.body.code);
+    });
+%}
+
+### 69. Thông báo của Lan — kết thúc, chia tay lần hai, khôi phục (một lần, dù Khoa bấm hai lần), chia tay lần đầu (BR-BR-1, BR-BR-3, BR-BR-8)
+GET {{baseUrl}}/api/notifications
+
+> {%
+    const items = response.body.items;
+    client.test("200, 4 thông báo mới nhất đúng loại, đúng câu; thông báo cũ còn sau ENDED (BR-NT-4)", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(items.map(n => n.type).slice(0, 5).join() ===
+            "COUPLE_ENDED,BREAKUP_STARTED,COUPLE_RESTORED,BREAKUP_STARTED,PAIR_REQUEST_ACCEPTED",
+            "loại " + items.map(n => n.type));
+        client.assert(items[0].content === "Chuyện của bạn và Khoa đã khép lại. Những gì bạn giữ nằm trong Kỷ niệm.", "câu 1: " + items[0].content);
+        client.assert(items[2].content === "Khoa đã khôi phục, hai bạn lại bên nhau.", "câu 3: " + items[2].content);
+    });
+%}
+
+### 70. Danh sách Kỷ niệm của Lan — 200, một kho với Khoa, kho khác với kho của Khoa (mỗi người một bản, BR-BR-4)
+GET {{baseUrl}}/api/archives
+
+> {%
+    const a = response.body.items[0];
+    client.global.set("lanArchiveId", String(a.id));
+    client.test("200, [kho với Khoa]", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.items.length === 1, "items " + response.body.items.length);
+        client.assert(a.partner.displayName === "Khoa", "partner " + JSON.stringify(a.partner));
+        client.assert(String(a.id) !== client.global.get("khoaArchiveId"), "trùng kho của Khoa");
+    });
+%}
+
+### 71. Tab Nhật ký của Lan — 200, chỉ trang của Lan; trang của Khoa Lan chưa lưu thì không có (BR-BR-4)
+GET {{baseUrl}}/api/archives/{{lanArchiveId}}/items?type=DIARY_ENTRY
+
+> {%
+    const items = response.body.items;
+    client.test("200, 1 mục OWN của Lan", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(items.length === 1, "items " + items.length);
+        client.assert(items[0].origin === "OWN" && items[0].authorName === "Lan"
+            && items[0].content === "Em đọc rồi, mai mình đi ăn kem nhé.", JSON.stringify(items[0]));
+    });
+%}
+
+### 72. Lỗi: Lan mở kho của Khoa — 404 NOT_FOUND, như không tồn tại (BR-BR-9, SPEC §7.1)
+GET {{baseUrl}}/api/archives/{{khoaArchiveId}}
+
+> {%
+    client.global.set("foreignNotFound", JSON.stringify(response.body));
+    client.test("404 NOT_FOUND", () => {
+        client.assert(response.status === 404, "status " + response.status);
+        client.assert(response.body.code === "NOT_FOUND", "code " + response.body.code);
+    });
+%}
+
+### 73. Lỗi: Lan đọc mục trong kho của Khoa — 404, body giống hệt request 72
+GET {{baseUrl}}/api/archives/{{khoaArchiveId}}/items?type=SECRET
+
+> {%
+    client.test("404, body giống hệt", () => {
+        client.assert(response.status === 404, "status " + response.status);
+        client.assert(JSON.stringify(response.body) === client.global.get("foreignNotFound"), "body khác: " + JSON.stringify(response.body));
+    });
+%}
+
+### 74. Lan gửi lời mời lại cho Khoa — 201 (cả hai đã tự do, BR-BR-6)
+POST {{baseUrl}}/api/pair-requests
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "pairCode": "{{khoaCode}}"
+}
+
+> {%
+    client.global.set("lanToKhoaAgainId", String(response.body.id));
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 75. Lan đăng xuất — 204
+DELETE {{baseUrl}}/api/sessions/current
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("204 No Content", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### 76. Lấy token CSRF mới
+GET {{baseUrl}}/index.html
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+%}
+
+### 77. Khoa đăng nhập — 201
+POST {{baseUrl}}/api/sessions
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "{{khoaEmail}}",
+  "password": "{{password}}",
+  "rememberMe": false
+}
+
+> {%
+    const t = response.headers.valuesOf("Set-Cookie").filter(c => /^LOVESECRET_XSRF=[^;]/.test(c)).pop();
+    if (t) client.global.set("xsrf", t.substring(16, t.indexOf(";")));
+    client.test("201 Created", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### 78. Khoa đồng ý — 200 ACTIVE: một cặp đôi mới, không phải cặp cũ (BR-BR-6)
+POST {{baseUrl}}/api/pair-requests/{{lanToKhoaAgainId}}/accept
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("200 ACTIVE", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.status === "ACTIVE", "status " + response.body.status);
+    });
+%}
+
+### 79. Cặp đôi hiện tại — 200 ACTIVE, id mới, ngày thứ 1
+GET {{baseUrl}}/api/couples/current
+
+> {%
+    client.test("200 ACTIVE, id khác cặp cũ, dayNumber 1", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.status === "ACTIVE", "status " + response.body.status);
+        client.assert(String(response.body.id) !== client.global.get("coupleId"), "vẫn là cặp cũ " + response.body.id);
+        client.assert(response.body.dayNumber === 1, "dayNumber " + response.body.dayNumber);
+    });
+%}
+
+### 80. Dòng thời gian của cặp mới — 200, trống: không mang gì từ cặp cũ sang (BR-BR-6)
+GET {{baseUrl}}/api/diary-entries
+
+> {%
+    client.test("200, trống", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.items.length === 0, "items " + response.body.items.length);
+    });
+%}
+
+### 81. Kỷ niệm của Khoa khi đã có cặp mới — 200, kho cũ vẫn đọc được (BR-BR-7)
+GET {{baseUrl}}/api/archives
+
+> {%
+    client.test("200, vẫn 1 kho", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.items.length === 1, "items " + response.body.items.length);
+        client.assert(String(response.body.items[0].id) === client.global.get("khoaArchiveId"), "id " + response.body.items[0].id);
+    });
+%}
+
+### 82. Khoa đăng xuất — 204
+DELETE {{baseUrl}}/api/sessions/current
+X-XSRF-TOKEN: {{xsrf}}
+
+> {%
+    client.test("204 No Content", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### 83. Chưa đăng nhập xem Kỷ niệm — 401 UNAUTHENTICATED
+GET {{baseUrl}}/api/archives
+
+> {%
+    client.test("401 UNAUTHENTICATED", () => {
+        client.assert(response.status === 401, "status " + response.status);
+        client.assert(response.body.code === "UNAUTHENTICATED", "code " + response.body.code);
+    });
+%}
