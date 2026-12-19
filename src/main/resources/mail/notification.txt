@@ -1,0 +1,8 @@
+[(${name})] ơi,
+
+[(${content})]
+
+[(${linkLabel})]: [(${linkUrl})]
+
+--
+Thư nhắc từ LoveSecret

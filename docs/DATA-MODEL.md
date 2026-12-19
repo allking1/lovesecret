@@ -338,7 +338,7 @@ Cơ chế job (chốt ở lát 6):
 - *Vì sao khóa dòng `event` thay vì bắt lỗi UNIQUE:* hai lần chạy job (hoặc job và thao tác sửa/xóa) xếp hàng trên dòng `event`; lần sau đọc `READ_COMMITTED` nên thấy lượt nhắc lần trước đã ghi, không có lỗi nào phải bắt. UNIQUE vẫn là hàng rào cuối (job ghi log `warn` nếu gặp). Bản thiết kế đầu ghi "bắt lỗi UNIQUE ở ngoài transaction"; cách này gọn hơn vì không dựa vào exception.
 - *Vì sao không dùng `INSERT … ON DUPLICATE KEY UPDATE`:* Connector/J mặc định báo "1 dòng bị ảnh hưởng" cả khi trùng (`useAffectedRows=false`), nên không biết lượt này có mới hay không để tạo thông báo.
 - Thứ tự khóa `couple` → `event` khớp các thao tác khác. (Lát 6 còn khóa đọc ngầm `users` qua khóa ngoại của `notification`; lát 9 bỏ khóa ngoại đó, xem §3.15.)
-- Email (lát 11) gửi `@Async` **sau khi commit**.
+- Email (lát 11) gửi `@Async` **sau khi commit**: `NotificationService.notify` phát sự kiện `NotificationEmailRequested` trong transaction; Spring giữ nó tới lúc commit rồi mới giao cho `NotificationEmailListener` (`@TransactionalEventListener(AFTER_COMMIT)`) chạy trên nhóm luồng gửi mail. *Vì sao không gửi trong transaction:* SMTP chậm, có thể treo tới hết timeout, trong lúc đó khóa `couple` và `event` vẫn bị giữ; và nếu gửi xong mà transaction rollback, người dùng nhận email cho một lượt nhắc không được ghi. Không có bảng mới: email không được lưu, gửi lỗi thì chỉ còn thông báo trong web (SPEC §7.4).
 
 ### 3.6. `diary_entry` (`diary`, lát 5)
 

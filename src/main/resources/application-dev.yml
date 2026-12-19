@@ -5,6 +5,10 @@ spring:
       file: compose.yaml
       lifecycle-management: start-only   # keep MySQL running after the app stops; next start is fast
 
+app:
+  mail:
+    delivery: ${MAIL_DELIVERY:log}    # SPEC §7.4: dev writes e-mails to the log; MAIL_DELIVERY=smtp sends for real
+
 logging:
   level:
     org.hibernate.SQL: debug

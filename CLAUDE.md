@@ -18,7 +18,7 @@ Web app riêng tư cho cặp đôi (đồ án Project 1, HCMUS, làm một mình
 - Chạy app: `./mvnw spring-boot:run -Dspring-boot.run.profiles=dev` — chỉ cần Docker đang chạy: Spring Boot tự bật MySQL 8.4 từ `compose.yaml` (container `lovesecret-mysql-1`, giữ lại sau khi tắt app). App ở `http://localhost:8080`.
 - Toàn bộ test: `./mvnw test` — một lớp test: `./mvnw test -Dtest=TenLopTest` (cần Docker; test tự bật MySQL qua Testcontainers).
 - Format code: `./mvnw spotless:apply` (Palantir Java Format). Kiểm tra đầy đủ trước khi báo xong: `./mvnw verify` (test + `spotless:check`).
-- Biến môi trường `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` chỉ cần khi chạy **không** có Docker Compose; `MAIL_USERNAME`, `MAIL_PASSWORD` chỉ cần khi gửi email thật (profile `dev` ghi email ra log).
+- Biến môi trường `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` chỉ cần khi chạy **không** có Docker Compose; `MAIL_USERNAME`, `MAIL_PASSWORD` chỉ cần khi gửi email thật: profile `dev` ghi email ra log, muốn gửi thật qua Gmail thì thêm `MAIL_DELIVERY=smtp` (SPEC §7.4). Các biến này đặt được trong file `.env` ở thư mục gốc (đã git-ignore). Thử email nhắc mà không chờ 08:00: đặt `EVENT_REMINDER_TIME=HH:mm` (vài phút tới) rồi chạy lại app.
 
 ## Kiến trúc & quy ước
 - Package gốc `com.project.lovesecret`, chia theo chức năng: `com.project.lovesecret.{auth, pairing, event, diary, status, star, secret, saved, breakup, notification, common}`; trong mỗi package chia `api / controller / service / repository / entity / dto` (`auth` có thêm `security`).

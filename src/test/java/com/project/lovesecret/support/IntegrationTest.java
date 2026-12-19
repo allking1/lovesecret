@@ -13,13 +13,19 @@ import org.springframework.context.annotation.Import;
  * Full application on a real MySQL (Testcontainers) with a {@link MutableClock} and MockMvc.
  * Keep every integration test on exactly this annotation so they all share one cached Spring
  * context and one MySQL container; adding per-class configuration would start another one.
- * Before each test the clock is reset to {@link MutableClockConfiguration#DEFAULT_NOW} and every
- * table is emptied ({@link CleanDatabaseExtension}).
+ * Before each test the clock is reset to {@link MutableClockConfiguration#DEFAULT_NOW}, every
+ * table is emptied ({@link CleanDatabaseExtension}) and the recorded e-mails are cleared
+ * ({@link ResetEmailExtension}); e-mails are never really sent ({@link RecordingEmailSender}).
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-@SpringBootTest(properties = "app.scheduling.enabled=false") // jobs are called directly, never by a timer
+@SpringBootTest(
+        properties = {
+            "app.scheduling.enabled=false", // jobs are called directly, never by a timer
+            "app.mail.delivery=log" // no SMTP credentials needed; RecordingEmailSender replaces the sender anyway
+        })
 @AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, MutableClockConfiguration.class})
-@ExtendWith({ResetClockExtension.class, CleanDatabaseExtension.class})
+@Import({TestcontainersConfiguration.class, MutableClockConfiguration.class, EmailTestConfiguration.class})
+// E-mails of the previous test drain before its data is wiped (they read users).
+@ExtendWith({ResetEmailExtension.class, ResetClockExtension.class, CleanDatabaseExtension.class})
 public @interface IntegrationTest {}

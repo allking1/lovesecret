@@ -51,4 +51,9 @@ class UserApiImpl implements UserApi {
     public Map<Long, String> displayNames(Collection<Long> userIds) {
         return service.displayNames(userIds);
     }
+
+    @Override
+    public Optional<EmailRecipient> emailRecipient(long userId) {
+        return service.emailRecipient(userId);
+    }
 }

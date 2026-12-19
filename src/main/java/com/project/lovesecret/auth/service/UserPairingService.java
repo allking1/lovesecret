@@ -1,5 +1,6 @@
 package com.project.lovesecret.auth.service;
 
+import com.project.lovesecret.auth.api.EmailRecipient;
 import com.project.lovesecret.auth.api.PairingProfile;
 import com.project.lovesecret.auth.repository.DisplayNameRow;
 import com.project.lovesecret.auth.repository.PairingRow;
@@ -15,8 +16,8 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * What other modules may do with {@code users} (pairing, and the per-person lock of events), published through
- * {@code auth.api.UserApi}.
+ * What other modules may do with {@code users} (pairing, the per-person lock of events, the address of reminder
+ * e-mails), published through {@code auth.api.UserApi}.
  *
  * <p>Locks and the couple assignment are {@link Propagation#MANDATORY}: a lock taken outside the
  * pairing transaction would be released right after the statement, so the checks that follow would
@@ -86,6 +87,13 @@ public class UserPairingService {
         }
         return users.findDisplayNames(userIds).stream()
                 .collect(Collectors.toMap(DisplayNameRow::getId, DisplayNameRow::getDisplayName));
+    }
+
+    /** See {@code UserApi.emailRecipient} (SPEC §7.4). */
+    @Transactional(readOnly = true)
+    public Optional<EmailRecipient> emailRecipient(long userId) {
+        return users.findEmailRecipientById(userId)
+                .map(row -> new EmailRecipient(row.getEmail(), row.getDisplayName()));
     }
 
     private static PairingProfile toProfile(PairingRow row) {

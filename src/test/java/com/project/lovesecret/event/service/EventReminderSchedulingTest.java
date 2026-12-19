@@ -33,6 +33,7 @@ class EventReminderSchedulingTest {
             .withBean(EventReminderJob.class, () -> mock(EventReminderJob.class))
             .withPropertyValues(
                     "app.timezone=Asia/Ho_Chi_Minh",
+                    "app.public-url=http://localhost:8080",
                     "event.reminder-days-before=3,1",
                     "event.reminder-time=08:00",
                     "event.day-milestone-step=100");

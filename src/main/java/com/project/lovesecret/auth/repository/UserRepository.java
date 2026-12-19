@@ -69,6 +69,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("select u.id as id, u.displayName as displayName from User u where u.id in :ids")
     List<DisplayNameRow> findDisplayNames(@Param("ids") Collection<Long> ids);
 
+    @Query("select u.email as email, u.displayName as displayName from User u where u.id = :id")
+    Optional<EmailRecipientRow> findEmailRecipientById(@Param("id") long id);
+
     String PAIRING_COLUMNS = """
             SELECT id AS id, display_name AS displayName, pair_code AS pairCode,
                    accept_pair_requests AS acceptPairRequests, current_couple_id AS currentCoupleId

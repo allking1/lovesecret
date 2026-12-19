@@ -16,6 +16,7 @@ import com.project.lovesecret.notification.repository.NotificationRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -33,16 +34,19 @@ public class NotificationService {
     private final NotificationRepository notifications;
     private final LimitsProperties limits;
     private final NotificationProperties properties;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
     public NotificationService(
             NotificationRepository notifications,
             LimitsProperties limits,
             NotificationProperties properties,
+            ApplicationEventPublisher events,
             Clock clock) {
         this.notifications = notifications;
         this.limits = limits;
         this.properties = properties;
+        this.events = events;
         this.clock = clock;
     }
 
@@ -51,10 +55,17 @@ public class NotificationService {
      * recorded, a request accepted…), so it must commit or roll back with that change. Created in a transaction of
      * its own, a notification could remain for a change that was rolled back, or a job run again could create a
      * second one (SPEC §7.3).
+     *
+     * <p>An e-mailed kind (BR-NT-2) also publishes {@link NotificationEmailRequested}. Spring holds it until this
+     * transaction ends and hands it to {@link NotificationEmailListener} only if it commits, so a rolled-back
+     * reminder sends no e-mail and the slow SMTP conversation never runs while the caller's locks are held.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void notify(long userId, NotificationType type, String content, Instant now) {
-        notifications.save(Notification.create(userId, type, content, now));
+        Notification saved = notifications.save(Notification.create(userId, type, content, now));
+        if (type.isEmailed()) {
+            events.publishEvent(new NotificationEmailRequested(saved.getId(), userId, type, content));
+        }
     }
 
     /** BR-NT-1, BR-NT-5: the caller's notifications, newest first, cursor-paged. */

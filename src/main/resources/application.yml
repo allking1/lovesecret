@@ -2,6 +2,11 @@ spring:
   application:
     name: lovesecret
 
+  # Optional local secrets (MAIL_USERNAME, MAIL_PASSWORD, MAIL_DELIVERY…), one KEY=value per line.
+  # The file is git-ignored; real environment variables work the same way.
+  config:
+    import: optional:file:.env[.properties]
+
   # Used when no Docker Compose / Testcontainers connection is available.
   # In `dev`, Docker Compose (compose.yaml) supplies the connection instead.
   datasource:
@@ -42,6 +47,18 @@ spring:
     properties:
       mail.smtp.auth: true
       mail.smtp.starttls.enable: true
+      mail.smtp.starttls.required: true   # never send the App Password over an unencrypted connection
+      mail.smtp.ssl.checkserveridentity: true  # the certificate must be smtp.gmail.com's, not just any valid one
+      # Jakarta Mail waits forever by default: a stuck Gmail connection would hold a mail thread for good.
+      mail.smtp.connectiontimeout: 5000   # ms
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
+
+  task:
+    execution:
+      # MailConfig declares its own executor for e-mails; without "force" Spring Boot would then drop the
+      # application executor that everything else uses.
+      mode: force
 
   threads:
     virtual:
@@ -69,6 +86,13 @@ server:
 # ---------------------------------------------------------------------------
 app:
   timezone: Asia/Ho_Chi_Minh
+  public-url: http://localhost:8080   # links in e-mails point here
+  mail:                               # SPEC §7.4 — technical settings, not business numbers
+    delivery: ${MAIL_DELIVERY:smtp}   # smtp = Gmail (needs MAIL_USERNAME, MAIL_PASSWORD); log = write to the log
+    from-address: ${spring.mail.username}
+    from-name: LoveSecret
+    max-concurrent-sends: 2           # Gmail refuses many parallel connections from one account
+    queue-capacity: 500               # e-mails waiting for a sender thread; beyond that they are dropped and logged
 
 auth:
   max-failed-logins: 5
@@ -97,7 +121,7 @@ status:
 
 event:
   reminder-days-before: [3, 1]
-  reminder-time: "08:00"           # quoted: YAML 1.1 would read 08:00 as a base-60 number
+  reminder-time: "${EVENT_REMINDER_TIME:08:00}" # quoted: YAML 1.1 reads 08:00 as base 60; override to try e-mails
   day-milestone-step: 100
 
 breakup:

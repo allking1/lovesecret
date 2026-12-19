@@ -3,6 +3,7 @@ package com.project.lovesecret.common.time;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.project.lovesecret.common.config.AppProperties;
+import java.net.URI;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -16,7 +17,7 @@ class ClockConfigTest {
 
     @Test
     void clockUsesBusinessTimezone() {
-        Clock clock = new ClockConfig().clock(new AppProperties(HCM));
+        Clock clock = new ClockConfig().clock(new AppProperties(HCM, URI.create("http://localhost:8080")));
         assertThat(clock.getZone()).isEqualTo(HCM);
     }
 

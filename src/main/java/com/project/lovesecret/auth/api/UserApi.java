@@ -7,7 +7,7 @@ import java.util.Optional;
 
 /**
  * The only way other modules read or change {@code users} (DATA-MODEL §3.1). Used by {@code pairing},
- * {@code diary} and {@code event}.
+ * {@code diary}, {@code event} and {@code notification}.
  *
  * <p>The locking and writing methods must run inside the caller's transaction (they fail otherwise):
  * a row lock only protects a decision while it is held, i.e. until the caller's transaction commits.
@@ -51,4 +51,7 @@ public interface UserApi {
 
     /** Current display names by id; unknown ids are missing from the map. */
     Map<Long, String> displayNames(Collection<Long> userIds);
+
+    /** Address and name to e-mail {@code userId} (SPEC §7.4); empty for an unknown id. Plain read, no lock. */
+    Optional<EmailRecipient> emailRecipient(long userId);
 }

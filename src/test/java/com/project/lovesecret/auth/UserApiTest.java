@@ -3,6 +3,7 @@ package com.project.lovesecret.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.project.lovesecret.auth.api.EmailRecipient;
 import com.project.lovesecret.auth.api.UserApi;
 import com.project.lovesecret.support.IntegrationTest;
 import com.project.lovesecret.support.MutableClock;
@@ -13,7 +14,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** The contract of {@code auth.api.UserApi} that pairing relies on (DATA-MODEL §3.1). */
+/** The contract of {@code auth.api.UserApi} that pairing and notification rely on (DATA-MODEL §3.1). */
 @IntegrationTest
 class UserApiTest {
 
@@ -51,5 +52,15 @@ class UserApiTest {
             assertThat(p.isPaired()).isFalse();
             assertThat(p.acceptsPairRequests()).isTrue();
         });
+    }
+
+    /** SPEC §7.4: the reminder e-mail goes to the stored address, greeting the current display name. */
+    @Test
+    void emailRecipient_returnsAddressAndName_emptyForUnknownUser() {
+        long lan = TestPairing.insertUser(jdbc, "Lan", clock.instant());
+        String email = jdbc.queryForObject("SELECT email FROM users WHERE id = ?", String.class, lan);
+
+        assertThat(users.emailRecipient(lan)).contains(new EmailRecipient(email, "Lan"));
+        assertThat(users.emailRecipient(lan + 1000)).isEmpty();
     }
 }
