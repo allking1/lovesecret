@@ -3,8 +3,12 @@ package com.project.lovesecret.breakup;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.project.lovesecret.breakup.service.BreakupService;
+import com.project.lovesecret.breakup.service.CoupleEndingJob;
 import com.project.lovesecret.breakup.service.CoupleEndingService;
 import com.project.lovesecret.common.error.BusinessException;
+import com.project.lovesecret.pairing.dto.CoupleResponse;
+import com.project.lovesecret.pairing.dto.PairRequestResponse;
+import com.project.lovesecret.pairing.service.PairRequestService;
 import com.project.lovesecret.saved.api.SourceType;
 import com.project.lovesecret.saved.service.SavedItemService;
 import com.project.lovesecret.support.Concurrently;
@@ -47,6 +51,12 @@ class BreakupConcurrencyTest {
 
     @Autowired
     CoupleEndingService ending;
+
+    @Autowired
+    CoupleEndingJob job;
+
+    @Autowired
+    PairRequestService pairing;
 
     @Autowired
     SavedItemService saved;
@@ -202,6 +212,44 @@ class BreakupConcurrencyTest {
         assertThat(TestBreakup.archiveCount(jdbc)).isEqualTo(2);
         assertThat(TestNotifications.typesOf(jdbc, an)).containsOnlyOnce("COUPLE_ENDED");
         assertThat(TestNotifications.typesOf(jdbc, binh)).containsOnlyOnce("COUPLE_ENDED");
+    }
+
+    /**
+     * BR-BR-6 under concurrency: Bình's couple is past its PAUSED time but not recorded yet, and Bình sends a
+     * request to a new person exactly while the job records ENDED. Both record ENDED for the same couple; the
+     * conditional update lets one win and the other change nothing. The send then succeeds, and accepting it leaves
+     * Bình in exactly one couple, the new one. (Accepting cannot meet a late ENDED: a pending request is only ever
+     * between two people without a couple, BR-PR-1, BR-PR-4, BR-PR-10.)
+     */
+    @RepeatedTest(5)
+    void BR_BR_6_sendWhileTheJobRecordsEnded_oneArchiveEach_thenOneNewCouple() throws Exception {
+        breakups.pause(an, pausedAt);
+        clock.setInstant(deadline.plus(1, ChronoUnit.MINUTES));
+        long cuong = TestPairing.insertUser(jdbc, "Cường", clock.instant());
+        String cuongsCode = TestPairing.pairCodeOf(jdbc, cuong);
+
+        List<Object> results = Concurrently.run(job::endOverdue, () -> pairing.send(binh, cuongsCode));
+
+        assertThat((Integer) results.get(0)).isBetween(0, 1);
+        PairRequestResponse request = (PairRequestResponse) results.get(1);
+        assertThat(request.status().name()).isEqualTo("PENDING");
+        assertThat(TestBreakup.coupleStatus(jdbc, coupleId)).isEqualTo("ENDED");
+        assertThat(TestBreakup.archiveCount(jdbc)).isEqualTo(2);
+        assertThat(TestNotifications.typesOf(jdbc, an)).containsOnlyOnce("COUPLE_ENDED");
+        assertThat(TestNotifications.typesOf(jdbc, binh)).containsOnlyOnce("COUPLE_ENDED");
+
+        CoupleResponse newCouple = pairing.accept(cuong, request.id());
+
+        assertThat(newCouple.status().name()).isEqualTo("ACTIVE");
+        long newCoupleId = TestBreakup.currentCoupleOf(jdbc, binh);
+        assertThat(newCoupleId).isNotEqualTo(coupleId);
+        assertThat(TestBreakup.currentCoupleOf(jdbc, cuong)).isEqualTo(newCoupleId);
+        assertThat(TestBreakup.currentCoupleOf(jdbc, an)).isNull();
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM couple WHERE status IN ('ACTIVE', 'PAUSED') AND ? IN (user1_id, user2_id)",
+                        Integer.class,
+                        binh))
+                .isEqualTo(1);
     }
 
     private long binhsPublishedEntry() {

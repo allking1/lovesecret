@@ -216,9 +216,58 @@ class EventReminderJobTest {
         assertThat(TestEvents.notificationCount(jdbc)).isZero();
     }
 
+    /**
+     * SPEC §7.3: a reminder that fails on a lock (here a deadlock victim; a lock wait timeout takes the same path) is
+     * skipped without stopping the run, so the other due events are still reminded. Its transaction rolled back, so
+     * nothing of it was recorded and a run later the same day sends it once.
+     *
+     * <p>The deadlock: a holder locks An's event and changes another row (so InnoDB, which rolls back the
+     * transaction that changed fewer rows, picks the job as the victim); the job takes the couple row (shared) and
+     * waits on the event; the holder then asks for the couple row exclusively. The holder rolls back at the end.
+     */
+    @RepeatedTest(3)
+    void BR_EV_9_reminderLosingADeadlock_isSkipped_othersStillSent_rerunSendsIt() throws Exception {
+        long secondEventId = TestEvents.insertEvent(jdbc, coupleId, an, "Gặp nhau", ORIGIN, "DAY", clock.instant());
+        clock.set(LocalDateTime.of(MILESTONE.minusDays(3), REMINDER_TIME));
+        CountDownLatch locked = new CountDownLatch(1);
+        CountDownLatch closeTheCycle = new CountDownLatch(1);
+        CompletableFuture<Void> holder = CompletableFuture.runAsync(() -> transactions.executeWithoutResult(s -> {
+            jdbc.queryForList("SELECT id FROM event WHERE id = ? FOR UPDATE", eventId);
+            jdbc.update("UPDATE event SET name = 'Đổi tạm' WHERE id = ?", secondEventId);
+            locked.countDown();
+            await(closeTheCycle);
+            jdbc.queryForList("SELECT id FROM couple WHERE id = ? FOR UPDATE", coupleId);
+            s.setRollbackOnly();
+        }));
+        assertThat(locked.await(SECONDS, TimeUnit.SECONDS)).isTrue();
+
+        CompletableFuture<Integer> run = CompletableFuture.supplyAsync(job::remindDue);
+        try {
+            LockWaits.awaitWaiting(mysql, 1); // the job holds the couple row and waits on An's first event
+        } finally {
+            closeTheCycle.countDown();
+        }
+        holder.get(SECONDS, TimeUnit.SECONDS);
+
+        assertThat(run.get(SECONDS, TimeUnit.SECONDS)).isEqualTo(1);
+        assertThat(remindedEvents()).containsExactly(secondEventId);
+        assertThat(TestEvents.notificationCount(jdbc)).isEqualTo(1);
+
+        assertThat(job.remindDue()).isEqualTo(1);
+        assertThat(remindedEvents()).containsExactlyInAnyOrder(secondEventId, eventId);
+        assertThat(TestEvents.notificationCount(jdbc)).isEqualTo(2);
+        assertThat(jdbc.queryForList("SELECT content FROM notification ORDER BY id", String.class))
+                .containsExactly(
+                        "Còn 3 ngày nữa là “Gặp nhau” tròn 100 ngày.", "Còn 3 ngày nữa là “Yêu nhau” tròn 100 ngày.");
+    }
+
     private int runOn(LocalDate day) {
         clock.set(LocalDateTime.of(day, REMINDER_TIME));
         return job.remindDue();
+    }
+
+    private List<Long> remindedEvents() {
+        return jdbc.queryForList("SELECT event_id FROM event_reminder ORDER BY id", Long.class);
     }
 
     private List<String> reminders() {
