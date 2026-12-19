@@ -2,11 +2,6 @@ spring:
   application:
     name: lovesecret
 
-  # Optional local secrets (MAIL_USERNAME, MAIL_PASSWORD, MAIL_DELIVERY…), one KEY=value per line.
-  # The file is git-ignored; real environment variables work the same way.
-  config:
-    import: optional:file:.env[.properties]
-
   # Used when no Docker Compose / Testcontainers connection is available.
   # In `dev`, Docker Compose (compose.yaml) supplies the connection instead.
   datasource:
@@ -145,3 +140,14 @@ limits:
   secret-content: 10000
   secret-max-price: 1000
   page-size: 20
+
+---
+# Optional local secrets (MAIL_USERNAME, MAIL_PASSWORD, MAIL_DELIVERY…), one KEY=value per line.
+# The file is git-ignored; real environment variables work the same way.
+# Tests run with the `test` profile (@IntegrationTest) and never read it, so a developer's .env
+# (e.g. EVENT_REMINDER_TIME for trying reminders) cannot change test results.
+spring:
+  config:
+    activate:
+      on-profile: "!test"
+    import: optional:file:.env[.properties]
