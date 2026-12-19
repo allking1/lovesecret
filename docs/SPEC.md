@@ -454,6 +454,7 @@ Cần job chạy nền cho: hết hạn `PairRequest` (BR-PR-8), chuyển `PAUSE
 - **Chọn cách gửi** bằng `MAIL_DELIVERY` (`app.mail.delivery`): `smtp` (mặc định, cần `MAIL_USERNAME`, `MAIL_PASSWORD`, thiếu thì app không khởi động) hoặc `log` (mặc định của profile `dev`). Ở chế độ `log`, log ghi tiêu đề và nội dung chữ của email, địa chỉ đã che (`l***@gmail.com`): ngoại lệ có chủ ý của luật "không log email, nội dung người dùng viết", vì chỉ dùng khi không gửi thật. Biến môi trường có thể đặt trong file `.env` ở thư mục gốc (đã nằm trong `.gitignore`).
 - **Nội dung email nhắc** (câu chữ duyệt 19/12/2026): tiêu đề là câu thông báo bỏ dấu chấm cuối (vd. "Ngày mai là “Ngày yêu nhau” tròn 500 ngày"); thân thư "{tên} ơi," → câu thông báo → nút "Xem sự kiện" (mở trang Sự kiện, địa chỉ gốc `app.public-url`) → chân thư "Thư nhắc từ LoveSecret". Có bản HTML và bản chữ thường; mọi dữ liệu người dùng trong bản HTML được escape (tên sự kiện, tên hiển thị).
 - **Giao diện email** (mẫu "Thư niêm sáp", chọn 19/12/2026): xem DESIGN-SYSTEM §9.
+- **Rủi ro đã chấp nhận (ghi trong báo cáo):** bản đồ án không xác minh email (§9), nên nếu ai đó đăng ký bằng địa chỉ của người khác thì email nhắc của tài khoản đó tới chủ thật của địa chỉ. Thư chỉ có tên hiển thị, tên sự kiện và số ngày tới mốc, không có nội dung nhật ký hay Bí mật. Hướng phát triển: chỉ gửi thư nhắc tới địa chỉ đã xác minh.
 
 ## 8. Thứ tự cài đặt đề xuất
 
@@ -474,7 +475,7 @@ Từ lát 2, mỗi lát gồm: **backend + test BR → file `http/<chức-năng>
 11. Email nhắc Sự kiện.
 
 ## 9. Ngoài phạm vi
-Ứng dụng di động; vai trò quản trị viên; mã hóa nội dung / mã hóa đầu-cuối; khóa web bằng PIN; nhắn tin, bình luận, thả cảm xúc; ảnh hoặc tệp đính kèm (mọi nội dung là văn bản); khôi phục dữ liệu cũ khi ghép đôi lại; thông báo đẩy (push) trên trình duyệt; **xác minh email; quên / đặt lại mật khẩu; xóa tài khoản**; triển khai lên server thật (HTTPS).
+Ứng dụng di động; vai trò quản trị viên; mã hóa nội dung / mã hóa đầu-cuối; khóa web bằng PIN; nhắn tin, bình luận, thả cảm xúc; ảnh hoặc tệp đính kèm (mọi nội dung là văn bản); khôi phục dữ liệu cũ khi ghép đôi lại; thông báo đẩy (push) trên trình duyệt; **xác minh email (hệ quả với email nhắc: §7.4); quên / đặt lại mật khẩu; xóa tài khoản**; triển khai lên server thật (HTTPS).
 
 ## 10. Nhật ký quyết định
 
@@ -522,3 +523,4 @@ Ghi lại các quyết định đã chốt với người phát triển (dùng c
 | 19/12/2026 | Giao diện email nhắc (lát 11 bước C) | Chọn mẫu "Thư niêm sáp" trong 2 mẫu (mẫu kia là "Bưu thiếp"): ruy băng ngang với dấu sáp ở giữa, tên "LoveSecret" viết tay, mọi chữ canh giữa. Kích thước theo token. Phần viết tay là ảnh PNG đính kèm trong thư (`cid:`), vì email không có web font. Không dùng Georgia vì font này thiếu dấu chồng (ắ, ế) | §7.4, DESIGN-SYSTEM §9 |
 | 18/12/2026 | Chia tay & Kỷ niệm – giao diện (lát 10) | Chọn hướng "Ruy băng lỏng, bó thư" (từ 2 bản phác): khi tạm ngưng ruy băng thành nét đứt, banner dưới dấu cặp đôi; mỗi kho Kỷ niệm là một bó thư; Bí mật trong kho là phong thư như trang Bí mật. Tab "Nhật ký" / "Bí mật" không ghi số mục; icon và chữ canh giữa cùng dòng | BR-BR-9 |
 | 06/12/2026 | Bí mật – giao diện (lát 8) | Khung phong thư hướng "Sáp hoa và tem sao" (chọn từ 3 bản phác); hai tab "Của {tên}" / "Của bạn" trên trang Bí mật; giá mặc định 10 sao; hỏi lại trước khi mở, không hỏi lại khi rút lại; bấm phong thư của mình thì sửa, không có nút "Sửa" riêng; trang chủ báo có Bí mật đang chờ mở, không đếm; trang Đã lưu trống đổi thành "Chưa lưu gì" | BR-SC-15 |
+| 19/12/2026 | Duyệt cuối: email chưa xác minh | Giữ "xác minh email" ngoài phạm vi (§9); ghi rõ rủi ro email nhắc có thể tới người không phải chủ tài khoản, nội dung thư giới hạn ở tên hiển thị, tên sự kiện, số ngày | §7.4, §9 |

@@ -32,7 +32,7 @@ erDiagram
     users }o--o| couple : "current_couple_id"
     couple }o--|| users : "user1_id / user2_id"
     users ||--o{ daily_quota : "đếm theo ngày"
-    users ||--o{ notification : "nhận"
+    users ||--o{ notification : "nhận (user_id, không khóa ngoại, §3.15)"
     users ||--o{ archive : "sở hữu (owner_id)"
     users ||--o{ remember_me_token : "ghi nhớ đăng nhập"
     couple ||--o{ archive : "sinh ra khi ENDED (2 bản)"
@@ -110,7 +110,7 @@ erDiagram
         bigint author_id FK
         varchar title
         text content
-        varchar secret_status
+        varchar state
         datetime written_at
     }
 ```
@@ -714,6 +714,6 @@ Chạy lại sau khi đã commit thì bước 1 trả `0` dòng, nên không có
 1. **`users.current_couple_id` thay vì bảng thành viên.** Luật "một người tối đa một cặp" trở thành một UPDATE có điều kiện `IS NULL` trên đúng dòng của người đó, nên CSDL tự chặn hai cặp, kể cả khi code có lỗi. Cột này cũng giúp mỗi request tìm ra cặp của người gọi bằng một lần đọc theo khóa chính. Cái giá là dữ liệu trùng lặp (cặp đã biết ai là thành viên), nên phải gán/xóa cột trong **cùng transaction** với lúc tạo cặp hoặc kết thúc cặp.
 2. **Trạng thái phụ thuộc thời gian không lưu thành cột.** Nhật ký `EDITABLE`, Status hết hạn, lời mời quá hạn đều tính từ dấu thời gian. Nếu lưu thành cột thì giữa hai lần job chạy dữ liệu sẽ sai luật; tính từ dấu thời gian thì luôn đúng ở mọi thời điểm. `pair_request` và `couple` vẫn có `status` vì có những chuyển trạng thái không do thời gian (đồng ý, khôi phục); với hai bảng này job chỉ chốt.
 3. **Sao chép (`saved_item`, `archive_item`) thay vì tham chiếu.** Nội dung đã đóng băng nên bản sao không bao giờ lệch. Đổi lại, có thể xóa hẳn bản gốc và dọn sạch dữ liệu cặp đôi mà không phải giữ xóa mềm, cũng không phải thêm điều kiện lọc "chưa xóa / chưa ENDED" vào mọi truy vấn, vốn là nguồn lỗi lộ dữ liệu thường gặp.
-4. **Ví theo (cặp, người), tạo sẵn 2 dòng.** BR-BR-5/6 nói cặp mới bắt đầu với ví trống, nên ví thuộc về cặp. Tạo sẵn thì mọi thao tác chỉ là UPDATE nguyên tử trên dòng đã có, không có tình huống "hai transaction cùng chèn ví".
+4. **Ví theo (cặp, người), tạo ở lượt nhận sao đầu tiên.** BR-BR-5/6 nói cặp mới bắt đầu với ví trống, nên ví thuộc về cặp. Bản thiết kế đầu tạo sẵn 2 dòng lúc ghép đôi; lát 7 (quyết định 05/12/2026) đổi sang tạo ở lượt nhận đầu tiên bằng một câu upsert nguyên tử (§3.8), để `pairing` không phải gọi `star` và không cần migration bù ví. "Hai lượt cộng cùng lúc vào ví chưa có dòng" được UNIQUE(`couple_id`, `user_id`) + upsert xếp hàng (§7).
 5. **Một bảng `daily_quota` cho ba giới hạn theo ngày.** Một cơ chế đếm, một cách chống tranh chấp (`INSERT … ON DUPLICATE KEY UPDATE` + UPDATE có điều kiện), viết và test một lần. Hai bài học kèm theo. Thứ nhất, `INSERT IGNORE` trông vô hại nhưng gây deadlock khi chạy song song (§3.10). Thứ hai, đếm cả lần thất bại thì phần đếm phải nằm ở transaction riêng, nếu không rollback sẽ xóa mất nó.
 6. **Trạng thái suy ra phải được "chốt muộn" ở nơi dùng tới.** Lời mời quá hạn và cặp hết `PAUSED` có thể vẫn mang trạng thái cũ trong CSDL vì job chưa chạy. Mọi thao tác chạm vào chúng phải coi chúng theo trạng thái suy ra (§3.1, §5). Nếu không, đúng/sai của luật sẽ phụ thuộc vào lúc job chạy.
