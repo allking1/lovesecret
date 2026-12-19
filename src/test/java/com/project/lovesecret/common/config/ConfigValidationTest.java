@@ -3,10 +3,15 @@ package com.project.lovesecret.common.config;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.project.lovesecret.auth.PairCodeProperties;
+import com.project.lovesecret.breakup.BreakupProperties;
+import com.project.lovesecret.diary.DiaryProperties;
+import com.project.lovesecret.notification.NotificationProperties;
 import com.project.lovesecret.pairing.PairProperties;
 import com.project.lovesecret.star.StarProperties;
 import com.project.lovesecret.status.StatusProperties;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -22,7 +27,10 @@ class ConfigValidationTest {
         PairProperties.class,
         PairCodeProperties.class,
         LimitsProperties.class,
-        StatusProperties.class
+        StatusProperties.class,
+        DiaryProperties.class,
+        NotificationProperties.class,
+        BreakupProperties.class
     })
     static class PropertiesConfig {}
 
@@ -49,7 +57,11 @@ class ConfigValidationTest {
                     "limits.secret-title=100",
                     "limits.secret-content=10000",
                     "limits.secret-max-price=1000",
-                    "limits.page-size=20");
+                    "limits.page-size=20",
+                    "diary.edit-window=5m",
+                    "notification.poll-interval=30s",
+                    "breakup.pause-duration=72h",
+                    "breakup.end-check-interval=10m");
 
     @Test
     void validValuesStart() {
@@ -71,6 +83,20 @@ class ConfigValidationTest {
     @Test
     void zeroStatusTtlFailsStartup() {
         runner.withPropertyValues("status.ttl=0s")
+                .run(context -> assertThat(context).hasFailed());
+    }
+
+    /** A zero window would silently change its rule; a zero job interval would spin the job. */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "diary.edit-window",
+                "notification.poll-interval",
+                "breakup.pause-duration",
+                "breakup.end-check-interval"
+            })
+    void zeroDurationFailsStartup(String key) {
+        runner.withPropertyValues(key + "=0s")
                 .run(context -> assertThat(context).hasFailed());
     }
 

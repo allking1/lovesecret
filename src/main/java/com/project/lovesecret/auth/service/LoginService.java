@@ -3,6 +3,7 @@ package com.project.lovesecret.auth.service;
 import com.project.lovesecret.auth.AuthProperties;
 import com.project.lovesecret.auth.entity.User;
 import com.project.lovesecret.auth.repository.UserRepository;
+import com.project.lovesecret.common.time.DatabaseTime;
 import com.project.lovesecret.common.validation.Emails;
 import java.time.Clock;
 import java.time.Duration;
@@ -36,7 +37,7 @@ public class LoginService {
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public LoginOutcome attempt(String rawEmail, String rawPassword) {
-        Instant now = Instant.now(clock);
+        Instant now = DatabaseTime.now(clock);
         Optional<User> found = users.findByEmailForUpdate(Emails.normalize(rawEmail));
         if (found.isEmpty()) {
             passwordHasher.spendComparisonTime();

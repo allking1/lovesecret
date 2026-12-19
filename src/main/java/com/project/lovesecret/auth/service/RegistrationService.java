@@ -5,6 +5,7 @@ import com.project.lovesecret.auth.repository.UserRepository;
 import com.project.lovesecret.common.error.BusinessException;
 import com.project.lovesecret.common.error.DatabaseConstraints;
 import com.project.lovesecret.common.error.ErrorCode;
+import com.project.lovesecret.common.time.DatabaseTime;
 import com.project.lovesecret.common.validation.Emails;
 import com.project.lovesecret.common.validation.Texts;
 import java.time.Clock;
@@ -57,7 +58,7 @@ public class RegistrationService {
         }
         String passwordHash = passwordHasher.hash(rawPassword); // slow BCrypt, outside any transaction
         String displayName = Texts.normalize(rawDisplayName);
-        Instant now = Instant.now(clock);
+        Instant now = DatabaseTime.now(clock);
 
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             String pairCode = pairCodes.generate();

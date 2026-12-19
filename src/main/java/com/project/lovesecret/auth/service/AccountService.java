@@ -7,6 +7,7 @@ import com.project.lovesecret.auth.repository.RememberMeTokenRepository;
 import com.project.lovesecret.auth.repository.UserRepository;
 import com.project.lovesecret.common.error.BusinessException;
 import com.project.lovesecret.common.error.ErrorCode;
+import com.project.lovesecret.common.time.DatabaseTime;
 import com.project.lovesecret.common.validation.Texts;
 import java.time.Clock;
 import java.time.Duration;
@@ -81,7 +82,7 @@ public class AccountService {
         }
         // Hash before taking the row lock: BCrypt is slow, and the lock blocks logins of this account.
         String newHash = passwordHasher.hash(newPassword);
-        Instant now = Instant.now(clock);
+        Instant now = DatabaseTime.now(clock);
         User user = users.findByIdForUpdate(userId).orElseThrow(AccountService::notFound);
         if (user.isLoginLocked(now)) {
             return new PasswordChangeOutcome.Locked(Duration.between(now, user.getLockedUntil()));

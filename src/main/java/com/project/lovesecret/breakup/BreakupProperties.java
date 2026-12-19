@@ -2,6 +2,7 @@ package com.project.lovesecret.breakup;
 
 import jakarta.validation.constraints.NotNull;
 import java.time.Duration;
+import org.hibernate.validator.constraints.time.DurationMin;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
@@ -16,4 +17,5 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties(prefix = "breakup")
 public record BreakupProperties(
-        @NotNull Duration pauseDuration, @NotNull Duration endCheckInterval) {}
+        @NotNull @DurationMin(seconds = 1) Duration pauseDuration,
+        @NotNull @DurationMin(seconds = 1) Duration endCheckInterval) {}

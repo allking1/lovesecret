@@ -5,6 +5,7 @@ import com.project.lovesecret.auth.entity.RememberMeToken;
 import com.project.lovesecret.auth.entity.User;
 import com.project.lovesecret.auth.repository.RememberMeTokenRepository;
 import com.project.lovesecret.auth.repository.UserRepository;
+import com.project.lovesecret.common.time.DatabaseTime;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -68,7 +69,7 @@ public class RememberMeService {
                 .isEmpty()) {
             return Optional.empty();
         }
-        Instant now = Instant.now(clock);
+        Instant now = DatabaseTime.now(clock);
         tokens.deleteExpiredOfUser(userId, now); // housekeeping; expired rows are never accepted anyway
         String series = randomPart();
         String token = randomPart();
@@ -108,7 +109,7 @@ public class RememberMeService {
         }
 
         String presentedHash = sha256(parts.token());
-        Instant now = Instant.now(clock);
+        Instant now = DatabaseTime.now(clock);
         String newToken = randomPart();
         int rotated = tokens.rotate(
                 series,
