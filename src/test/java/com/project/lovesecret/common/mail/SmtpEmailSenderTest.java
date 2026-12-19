@@ -7,12 +7,16 @@ import com.icegreen.greenmail.configuration.GreenMailConfiguration;
 import com.icegreen.greenmail.junit5.GreenMailExtension;
 import com.icegreen.greenmail.util.GreenMailUtil;
 import com.icegreen.greenmail.util.ServerSetupTest;
+import jakarta.mail.BodyPart;
 import jakarta.mail.Multipart;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Properties;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 
 /**
@@ -54,6 +58,35 @@ class SmtpEmailSenderTest {
                 .contains(REMINDER.html());
     }
 
+    /** The handwritten header travels inside the message, so clients show it without loading anything (SPEC §7.4). */
+    @Test
+    void send_attachesInlineImages_underTheirContentId() throws Exception {
+        byte[] png = {(byte) 0x89, 'P', 'N', 'G'};
+        EmailMessage withHeader = new EmailMessage(
+                REMINDER.to(),
+                REMINDER.subject(),
+                REMINDER.text(),
+                "<img src=\"cid:lovesecret-header\">" + REMINDER.html(),
+                List.of(new InlineImage("lovesecret-header", new ByteArrayResource(png), "image/png")));
+
+        new SmtpEmailSender(mailSender(APP_PASSWORD), ACCOUNT, "LoveSecret").send(withHeader);
+
+        MimeMessage message = smtp.getReceivedMessages()[0];
+        List<BodyPart> images = new ArrayList<>();
+        for (BodyPart part : parts((Multipart) message.getContent())) {
+            if (part.getHeader("Content-ID") != null) {
+                images.add(part);
+            }
+        }
+        assertThat(images).hasSize(1);
+        BodyPart image = images.getFirst();
+        assertThat(image.getHeader("Content-ID")).containsExactly("<lovesecret-header>");
+        assertThat(image.getContentType()).startsWith("image/png");
+        assertThat(image.getDisposition()).isEqualTo(BodyPart.INLINE);
+        assertThat(image.getInputStream().readAllBytes()).isEqualTo(png);
+        assertThat(GreenMailUtil.getBody(message)).contains("multipart/related");
+    }
+
     @Test
     void send_wrongAppPassword_throwsEmailDeliveryException() {
         SmtpEmailSender sender = new SmtpEmailSender(mailSender("wrong-password"), ACCOUNT, "LoveSecret");
@@ -73,6 +106,20 @@ class SmtpEmailSenderTest {
         properties.setProperty("mail.smtp.auth", "true");
         sender.setJavaMailProperties(properties);
         return sender;
+    }
+
+    /** Every leaf part, however deeply the multiparts are nested. */
+    private static List<BodyPart> parts(Multipart multipart) throws Exception {
+        List<BodyPart> leaves = new ArrayList<>();
+        for (int i = 0; i < multipart.getCount(); i++) {
+            BodyPart part = multipart.getBodyPart(i);
+            if (part.getContent() instanceof Multipart nested) {
+                leaves.addAll(parts(nested));
+            } else {
+                leaves.add(part);
+            }
+        }
+        return leaves;
     }
 
     /** Every text part, however deeply the multiparts are nested, with LF line breaks. */

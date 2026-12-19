@@ -215,3 +215,23 @@ Quy ước tên: `.khoi`, `.khoi__phan`, `.khoi--bien-the`. HTML mẫu của t�
 - Animation trang trí tự chạy. Ngoại lệ duy nhất là trang chào (chưa đăng nhập): hai link hiện dần từng ký tự một lần và cánh hoa rơi liên tục (§1). Ngoài trang chào chỉ có chuyển động đáp lại thao tác (toast, công tắc, vòng xoay đang gửi, khung xương đang tải, thư vừa trả lời trượt ra, hình cặp đôi hiện ra và nảy nhẹ một lần khi vừa ghép đôi; mây suy nghĩ: mây phồng nhẹ khi bắt đầu viết, mực ướt khô lại khi lưu, chữ của người ấy hiện ra theo nét mực khi vừa đổi, nét gạch khi xóa, bay hơi khi hết hạn, bộ đếm hiện ra khi gần chạm giới hạn; nhật ký: khung đứt nét khô thành trang thường khi hết 5 phút, mực khô khi vừa ghi, trang mới của người ấy hiện từ trên xuống, trang trượt ra khi thu hồi hoặc bỏ lưu, dấu trang rơi xuống khi bấm Lưu; modal: khung hiện lên nhẹ và nền mờ dần khi mở, lùi xuống nhanh hơn khi đóng; modal đọc nhật ký: trang mới trượt vào khi lật) và tất cả tắt khi `prefers-reduced-motion`.
 - Dùng Dancing Script cho đoạn văn hoặc chữ nhỏ dưới 20px.
 - Thêm thư viện CSS hoặc JS, bước build, hay font từ CDN.
+
+## 9. Email (`resources/mail/`)
+
+Email nhắc Sự kiện (SPEC §7.4) theo mẫu **"Thư niêm sáp"** (chọn ngày 19/12/2026): tờ thư buộc ruy băng, dấu sáp ở giữa, mọi chữ canh giữa.
+
+- **Template:** `mail/notification.html` (+ bản chữ thường `notification.txt`), dựng bằng Thymeleaf trong `NotificationEmailComposer`.
+- **Giới hạn của email client:** không có `<style>`, biến CSS, web font, SVG hay media query; ảnh từ `localhost` không tải được. Vì vậy dùng layout bảng và `style` nội tuyến. Token được ghi thẳng giá trị nhưng giữ đúng thang:
+  - tờ thư như `.sheet`: giấy `--color-paper`, rộng `--sheet-width-narrow` 544px, bo `--radius-paper`, bóng `--shadow-sheet`, đặt trên nền bàn `--color-desk`;
+  - nút như `.btn--primary`: cao `--tap` 44px, bo `--radius-button`;
+  - chữ 17px (lời chào), 20px (câu nhắc, màu mực), 13px (chân thư, chữ phụ);
+  - khoảng cách theo bậc 4px.
+
+  Mọi mã màu phải có trong `tokens.css`; `NotificationEmailComposerTest` kiểm tra điều này.
+- **Font:** `'Palatino Linotype', 'Book Antiqua', 'Times New Roman', serif`. Không dùng Georgia: font này thiếu dấu chồng (ắ, ế…) nên trình duyệt vẽ dấu lệch ra cạnh chữ.
+- **Phần viết tay** (ruy băng `--color-ribbon` 8px như `.keepsake__ribbon`, dấu sáp `seal` màu `--color-wax` với bóng `--shadow-stamp`, chữ "LoveSecret" Dancing Script `--text-4xl`):
+  - là ảnh `mail/images/header.png`, vẽ gấp đôi kích thước (1090 × 290 cho khung 544 × 144) để nét sắc trên màn hình dày điểm;
+  - được đính kèm trong thư với `Content-ID` `lovesecret-header` (`InlineImage`), nên client hiện ngay mà không phải tải ảnh từ mạng;
+  - có `alt="LoveSecret"` cho client chặn ảnh.
+
+  Đổi hình thì vẽ lại bằng symbol `seal` và font Dancing Script tự host, rồi chụp nền trong suốt ở tỉ lệ 2×.

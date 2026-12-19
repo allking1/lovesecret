@@ -3,11 +3,14 @@ package com.project.lovesecret.notification.service;
 import com.project.lovesecret.auth.api.EmailRecipient;
 import com.project.lovesecret.common.config.AppProperties;
 import com.project.lovesecret.common.mail.EmailMessage;
+import com.project.lovesecret.common.mail.InlineImage;
 import com.project.lovesecret.notification.api.NotificationType;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
@@ -21,11 +24,17 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
  * <p>Thymeleaf escapes every value written with {@code th:text} / {@code th:href}, so an event named
  * {@code <b>Anh</b>} shows as text and cannot inject HTML into the e-mail (the server-side twin of the frontend's
  * {@code textContent} rule, SPEC §7.1). Only the core engine is used: no web views, no Spring Boot auto-configuration.
+ *
+ * <p>The handwritten header is a picture attached to the message ({@code cid:}): e-mail clients have no web fonts.
  */
 @Component
 public class NotificationEmailComposer {
 
     static final String TEMPLATE = "notification";
+
+    /** Ribbon, wax seal and "LoveSecret" in Dancing Script, drawn at twice its 544 px width for sharp screens. */
+    static final InlineImage HEADER =
+            new InlineImage("lovesecret-header", new ClassPathResource("mail/images/header.png"), "image/png");
 
     private final TemplateEngine engine;
     private final URI publicUrl;
@@ -53,7 +62,8 @@ public class NotificationEmailComposer {
                 to.email(),
                 subjectOf(content),
                 engine.process(TEMPLATE + ".txt", context),
-                engine.process(TEMPLATE + ".html", context));
+                engine.process(TEMPLATE + ".html", context),
+                List.of(HEADER));
     }
 
     /** The subject is the notification's sentence without its final period: "Ngày mai là “Yêu nhau” tròn 100 ngày". */

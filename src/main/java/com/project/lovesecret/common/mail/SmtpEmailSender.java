@@ -43,6 +43,9 @@ public class SmtpEmailSender implements EmailSender {
             helper.setTo(message.to());
             helper.setSubject(message.subject());
             helper.setText(message.text(), message.html());
+            for (InlineImage image : message.images()) {
+                helper.addInline(image.contentId(), image.source(), image.contentType());
+            }
             mailSender.send(mime);
         } catch (MessagingException | MailException e) {
             throw new EmailDeliveryException("The SMTP server did not accept the e-mail", e);

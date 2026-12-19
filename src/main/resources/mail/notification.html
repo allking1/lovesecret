@@ -1,9 +1,15 @@
 <!DOCTYPE html>
 <!--/*
-  E-mail of a notification (SPEC §7.4, BR-NT-2), filled by NotificationEmailComposer.
-  E-mail clients ignore <style> blocks, web fonts and SVG: table layout, inline styles, system fonts.
-  Colours come from static/css/tokens.css (checked by NotificationEmailTemplateTest).
-  Provisional layout of slice 11 step A; the final design comes with step C.
+  E-mail of a notification (SPEC §7.4, BR-NT-2), filled by NotificationEmailComposer: "Thư niêm sáp", a letter
+  tied with a ribbon and a wax seal, everything centred.
+  E-mail clients ignore <style> blocks, web fonts and SVG: table layout, inline styles, and the handwritten header
+  is a PNG attached to the message (cid:lovesecret-header, mail/images/header.png).
+  Fonts: Georgia lacks the stacked Vietnamese marks (ắ, ế…), so Palatino Linotype (Windows), Times New Roman
+  (macOS, iOS) or the system serif (Android).
+  Sizes follow docs/DESIGN-SYSTEM.md as literal values (e-mail has no CSS variables): the paper is .sheet
+  (--sheet-width-narrow 544px, --radius-paper, --shadow-sheet), the button is .btn--primary (--tap high,
+  --radius-button), text is on the type scale (17 / 20 / 13px), spacing on the 4px steps.
+  Colours come from static/css/tokens.css (checked by NotificationEmailComposerTest).
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head>
@@ -16,31 +22,33 @@
   <div style="display:none; max-height:0; overflow:hidden;" th:text="${content}">Ngày mai là “Yêu nhau” tròn 100 ngày.</div>
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F4E2E5;">
     <tr>
-      <td align="center" style="padding:32px 16px;">
+      <td align="center" style="padding:32px 12px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
-               style="max-width:560px; background-color:#FBEFF0; border:1px solid #E3BAC5; border-radius:12px;">
+               style="max-width:544px; background-color:#FBEFF0; border-radius:4px; box-shadow:0 1px 0 #E6C7CE, 0 18px 40px rgba(122,52,76,0.10);">
           <tr>
-            <td style="padding:32px 32px 8px; font-family:'Segoe Script','Brush Script MT',cursive; font-size:28px; color:#9A3A5C;">
-              LoveSecret
+            <td align="center" style="padding:24px 0 0;">
+              <!--/* Alt text styled like the header, for clients that hold pictures back. */-->
+              <img src="cid:lovesecret-header" width="544" alt="LoveSecret"
+                   style="display:block; width:100%; max-width:544px; height:auto; border:0; font-family:'Segoe Script','Brush Script MT',cursive; font-size:28px; color:#9A3A5C; text-align:center;">
             </td>
           </tr>
           <tr>
-            <td style="padding:16px 32px 0; font-family:Georgia,'Times New Roman',serif; font-size:17px; line-height:1.6; color:#4A3036;"
+            <td align="center" style="padding:24px 32px 0; font-family:'Palatino Linotype','Book Antiqua','Times New Roman',serif; font-size:17px; line-height:1.75; color:#4A3036;"
                 th:text="|${name} ơi,|">Lan ơi,</td>
           </tr>
           <tr>
-            <td style="padding:8px 32px 24px; font-family:Georgia,'Times New Roman',serif; font-size:20px; line-height:1.5; color:#9A3A5C;"
+            <td align="center" style="padding:8px 32px 24px; font-family:'Palatino Linotype','Book Antiqua','Times New Roman',serif; font-size:20px; line-height:1.6; color:#9A3A5C;"
                 th:text="${content}">Ngày mai là “Yêu nhau” tròn 100 ngày.</td>
           </tr>
           <tr>
-            <td style="padding:0 32px 32px;">
+            <td align="center" style="padding:0 32px 48px;">
               <a th:href="${linkUrl}" href="http://localhost:8080/event/events.html"
-                 style="display:inline-block; padding:12px 24px; background-color:#9A3A5C; color:#FFFFFF; border-radius:999px; font-family:Georgia,'Times New Roman',serif; font-size:16px; text-decoration:none;"
+                 style="display:inline-block; padding:12px 20px; background-color:#9A3A5C; color:#FFFFFF; border-radius:10px; font-family:'Palatino Linotype','Book Antiqua','Times New Roman',serif; font-size:16px; font-weight:600; line-height:20px; text-decoration:none;"
                  th:text="${linkLabel}">Xem sự kiện</a>
             </td>
           </tr>
         </table>
-        <p style="margin:16px 0 0; font-family:Georgia,'Times New Roman',serif; font-size:13px; color:#765A61;">Thư nhắc từ LoveSecret</p>
+        <p style="margin:16px 0 0; font-family:'Palatino Linotype','Book Antiqua','Times New Roman',serif; font-size:13px; line-height:1.6; color:#765A61;">Thư nhắc từ LoveSecret</p>
       </td>
     </tr>
   </table>

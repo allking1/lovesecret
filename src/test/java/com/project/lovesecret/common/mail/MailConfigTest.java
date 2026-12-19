@@ -8,6 +8,7 @@ import com.project.lovesecret.common.mail.MailDeliveryProperties.MailDelivery;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
@@ -57,6 +58,20 @@ class MailConfigTest {
     void subjectWithALineBreak_isRefused() {
         assertThatThrownBy(() -> new EmailMessage("lan@gmail.com", "a\nBcc: x@y.z", "t", "h"))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    /** A Content-ID ends up in a MIME header and in {@code cid:} URLs: no spaces, brackets or line breaks. */
+    @Test
+    void inlineImageWithAnUnsafeContentId_isRefused() {
+        ByteArrayResource png = new ByteArrayResource(new byte[] {1});
+
+        assertThatCode(() -> new InlineImage("lovesecret-header", png, "image/png"))
+                .doesNotThrowAnyException();
+        for (String unsafe : new String[] {"", "a b", "<a>", "a\r\nBcc: x@y.z"}) {
+            assertThatThrownBy(() -> new InlineImage(unsafe, png, "image/png"))
+                    .as(unsafe)
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
     }
 
     private static void await(CountDownLatch latch) {
