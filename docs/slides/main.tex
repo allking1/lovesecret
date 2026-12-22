@@ -1,0 +1,203 @@
+% LoveSecret, Project 1 defense slides. Build: xelatex main.tex (twice).
+\documentclass[aspectratio=169,11pt]{beamer}
+
+% Margins read by the HUST theme, so they must come before it.
+\newcommand{\slideContentLeftMargin}{8mm}
+\newcommand{\slideContentRightMargin}{8mm}
+\newcommand{\slideContentTopPadding}{0mm}
+\newcommand{\hustHeaderHeight}{11mm}
+\usepackage[blue,169]{beamerthemeHUST}
+
+\usepackage{fontspec}
+\setsansfont{Segoe UI}
+\setmonofont[Scale=0.92]{Consolas}
+\usepackage{booktabs}
+\usetikzlibrary{arrows.meta,decorations.pathreplacing}
+
+% The theme draws its logo and lower rule from 80.8 mm down: keep that strip free on every slide.
+\setbeamertemplate{footline}{\vspace*{10mm}}
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamertemplate{itemize item}{\textcolor{hustprimary}{\raisebox{0.2ex}{\footnotesize$\bullet$}}}
+
+% Same place as in the theme, plus a strut so every title sits on the same baseline.
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip
+  \begin{tikzpicture}[remember picture,overlay]
+    \node[anchor=west,xshift=5mm,yshift=-4.2mm,inner sep=0pt] at (current page.north west)
+      {\usebeamerfont{frametitle}\usebeamercolor[fg]{frametitle}\strut\insertframetitle};
+  \end{tikzpicture}}
+
+\definecolor{lovepink}{HTML}{D93A76} % the product name only
+\newcommand{\key}[1]{\textcolor{hustprimary}{\textbf{#1}}}
+\newcommand{\diagram}[1]{\centering\includegraphics[width=144mm,height=65mm,keepaspectratio]{#1}\par}
+
+\title{LoveSecret}
+\author{Hồ Sỹ Toàn}
+
+\begin{document}
+
+% 1. Cover: the theme's title background, text kept inside its empty area.
+{
+\setbeamertemplate{background}{\includegraphics[width=\paperwidth,height=\paperheight]{hust-blue-169-title.png}}
+\begin{frame}[plain]
+  \begin{tikzpicture}[remember picture,overlay]
+    \node[align=center,text width=110mm,xshift=-6mm,yshift=0.5mm] at (current page.center) {%
+      {\large\bfseries\color{hustprimary}BÁO CÁO PROJECT 1\par}\vspace{1mm}
+      {\fontsize{36}{38}\selectfont\bfseries\color{lovepink}LoveSecret\par}\vspace{0.5mm}
+      {\color{lovepink}\rule{30mm}{0.6pt}\par}\vspace{2mm}
+      {\normalsize\bfseries\renewcommand{\arraystretch}{1.1}%
+       \begin{tabular}{@{}l@{\hspace{6mm}}l@{}}
+         \textcolor{hustprimary}{Sinh viên} & Hồ Sỹ Toàn \\
+         \textcolor{hustprimary}{MSSV} & 202416368 \\
+         \textcolor{hustprimary}{Giảng viên} & ThS. Lê Vũ Minh Tâm \\
+       \end{tabular}\par}};
+  \end{tikzpicture}
+\end{frame}
+}
+\showPageNumber
+
+% 2
+\begin{frame}{Giới thiệu}
+  \begin{columns}[c]
+    \begin{column}{66mm}
+      {\Large\key{Không gian riêng tư\\cho các cặp đôi}\par}
+      \vspace{7mm}
+      \begin{itemize}\setlength{\itemsep}{4mm}
+        \item Viết nhật ký
+        \item Tặng sao, mở bí mật
+        \item Nhắc các sự kiện quan trọng
+      \end{itemize}
+    \end{column}
+    \begin{column}{74mm}
+      \centering\includegraphics[height=60mm]{home.png}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% 3
+\begin{frame}{Use case tổng quan}
+  \diagram{01-use-case.pdf}
+\end{frame}
+
+% 4
+\begin{frame}{Kiến trúc và công nghệ}
+  \diagram{02-architecture.pdf}
+\end{frame}
+
+% 5
+\begin{frame}{Thiết kế cơ sở dữ liệu}
+  \diagram{03-erd.pdf}
+\end{frame}
+
+% 6
+\begin{frame}{Chia tay và quay lại}
+  \centering
+  \includegraphics[width=144mm,trim=0 22mm 0 22mm,clip]{04-couple-state.pdf}\par
+  \vspace{9mm}
+  {\large Có \key{72 giờ} để đổi ý, chỉ \key{người bấm chia tay} khôi phục được\par}
+\end{frame}
+
+% 7
+\begin{frame}{Kỷ niệm và mối quan hệ mới}
+  \diagram{05-ending-activity.pdf}
+\end{frame}
+
+% 8
+\begin{frame}{Transaction khi mở bí mật}
+  \diagram{06-open-secret-sequence.pdf}
+\end{frame}
+
+% 9
+\begin{frame}{Tối ưu truy vấn và index}
+  \centering\small\setlength{\tabcolsep}{4.5pt}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    \textbf{Dự đoán hay dùng} & \textbf{Lý do} & \textbf{Index} \\
+    \midrule
+    Đếm thông báo chưa đọc & Hỏi lại mỗi 30 giây & \texttt{(user\_id, read\_at)} \\
+    Mở nhật ký & Cả hai cùng đọc & \texttt{(couple\_id, written\_at, id)} \\
+    Mở bí mật của người kia & Nơi dùng sao & \texttt{(couple\_id, author\_id, sealed\_at, id)} \\
+    \bottomrule
+  \end{tabular}\par
+  \vspace{5mm}
+  \begin{tikzpicture}[x=1mm,y=1mm,font=\footnotesize,line width=0.5pt,>={Stealth[length=2mm,width=1.6mm]}]
+    \foreach \i/\c/\d in {0/1/02-12,1/1/20-12,5/3/11-12}
+      \node[draw,align=center,minimum width=20mm,minimum height=9mm,inner sep=0pt] at (\i*20,0) {couple \c\\\d};
+    \foreach \i/\d in {2/01-12,3/09-12,4/15-12}
+      \node[draw,fill=hustprimary!15,align=center,minimum width=20mm,minimum height=9mm,inner sep=0pt] at (\i*20,0) {couple 2\\\d};
+    \draw[decorate,decoration={brace,amplitude=1.5mm}] (30.5,5.5) -- (89.5,5.5) node[midway,above=1.5mm] {lọc theo \texttt{couple\_id}, đã xếp sẵn theo \texttt{written\_at}};
+    \draw[->,hustprimary,line width=0.9pt] (89,-7) -- (31,-7) node[midway,below=0.5mm,text=black] {đọc từ mới nhất, đủ một trang thì dừng};
+  \end{tikzpicture}\par
+  \vspace{3mm}
+  {\normalsize\key{Cursor pagination}\qquad\key{Batch loading, tránh N+1}\par}
+\end{frame}
+
+% 10
+\begin{frame}{REST API: 59 endpoint}
+  \begin{columns}[c]
+    \begin{column}{54mm}
+      \centering\small
+      \begin{tabular}{@{}l@{\hspace{8mm}}r@{}}
+        \toprule
+        \textbf{Module} & \textbf{Số API} \\
+        \midrule
+        Tài khoản & 8 \\
+        Ghép đôi & 8 \\
+        Nhật ký & 10 \\
+        Bí mật & 8 \\
+        Sao & 4 \\
+        Sự kiện & 5 \\
+        Status & 3 \\
+        Lưu & 4 \\
+        Thông báo & 4 \\
+        Chia tay, kỷ niệm & 5 \\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+    \begin{column}{84mm}
+      \centering
+      \includegraphics[width=82mm]{swagger-secret.png}\par
+      \vspace{2mm}
+      {\small Swagger UI, module \texttt{secret}\par}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% 11
+\begin{frame}{Bảo mật: đường đi của một request}
+  \diagram{07-authorization-flow.pdf}
+\end{frame}
+
+% 12
+\begin{frame}{Demo}
+  \centering
+  {\large Tạo dữ liệu mẫu để demo\par}\vspace{1.5mm}
+  {\Large\bfseries Cặp đôi: \textcolor{lovepink}{Gia} và \textcolor{lovepink}{Quỳnh}\par}
+  \vspace{3mm}
+  \includegraphics[height=44mm]{romeo-juliet.pdf}\par
+\end{frame}
+
+% 13
+\begin{frame}{Kết quả và hướng phát triển}
+  \centering
+  {\large \key{836} test đạt \qquad \key{8} lớp test race condition trên MySQL thật\par}
+  \vspace{8mm}
+  \renewcommand{\arraystretch}{1.35}
+  \begin{tabular}{@{}l@{\hspace{14mm}}l@{}}
+    \toprule
+    \textbf{Hạn chế} & \textbf{Hướng phát triển} \\
+    \midrule
+    Chạy local bằng HTTP & HTTPS \\
+    Nội dung chưa mã hóa & AES-GCM \\
+    Session lưu trong RAM & Spring Session \\
+    Chưa xác minh email & Gửi link xác minh \\
+    \bottomrule
+  \end{tabular}
+\end{frame}
+
+% Closing page of the theme
+{
+\setbeamertemplate{background}{\includegraphics[width=\paperwidth,height=\paperheight]{hust-blue-169-end.png}}
+\begin{frame}[plain]\end{frame}
+}
+\end{document}

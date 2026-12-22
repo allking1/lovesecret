@@ -5,11 +5,11 @@
   gen/.style={-{Triangle[open,length=2.6mm,width=2.8mm]}}]
   \draw[frame] (28,8.6) rectangle (120,-55.6);
   \node[font=\small\bfseries] at (74,6) {LoveSecret};
-  \foreach \i/\n/\t in {0/acc/Quản lý tài khoản, 1/noti/Xem thông báo, 2/arc/Xem Kỷ niệm, 3/pair/Ghép đôi bằng mã,
-      4/remind/Nhắc Sự kiện, 5/expire/Đóng lời mời quá hạn, 6/end/Kết thúc cặp quá hạn}
+  \foreach \i/\n/\t in {0/acc/Quản lý tài khoản, 1/noti/Xem thông báo, 2/arc/Xem kỷ niệm, 3/pair/Ghép đôi bằng mã,
+      4/remind/Nhắc sự kiện, 5/expire/Đóng lời mời quá hạn, 6/end/Kết thúc cặp quá hạn}
     \node[uc] (\n) at (51.5,-8.4*\i-0.5) {\t};
-  \foreach \i/\n/\t in {0/diary/Viết và đọc nhật ký, 1/secret/Viết và mở Bí mật, 2/star/Tặng sao,
-      3/save/{Lưu nhật ký, Bí mật}, 4/event/Quản lý Sự kiện, 5/status/Đặt Status, 6/break/{Chia tay, khôi phục}}
+  \foreach \i/\n/\t in {0/diary/Viết và đọc nhật ký, 1/secret/Viết và mở bí mật, 2/star/Tặng sao,
+      3/save/{Lưu nhật ký, bí mật}, 4/event/Quản lý sự kiện, 5/status/Viết status, 6/break/{Chia tay, khôi phục}}
     \node[uc] (\n) at (96.5,-8.4*\i-0.5) {\t};
   % actors
   \pic at (11,-3) {actor};    \node[below] at (11,-11.2) {Người dùng};
