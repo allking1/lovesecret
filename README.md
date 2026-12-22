@@ -1,6 +1,6 @@
 # LoveSecret
 
-Web app riêng tư cho cặp đôi: ghép đôi bằng mã, viết nhật ký chung, đánh dấu những ngày đáng nhớ, tặng sao và mở "Bí mật" bằng sao, chia tay có 3 ngày để quay lại, và giữ "Kỷ niệm" chỉ đọc sau khi kết thúc. Đồ án Project 1, HCMUS.
+Web app riêng tư cho cặp đôi: ghép đôi bằng mã, viết nhật ký chung, đánh dấu những ngày đáng nhớ, tặng sao và mở "Bí mật" bằng sao, chia tay có 3 ngày để quay lại, và giữ "Kỷ niệm" chỉ đọc sau khi kết thúc. Đồ án Project 1, Đại học Bách khoa Hà Nội (HUST).
 
 - Đặc tả chức năng (nguồn sự thật duy nhất): [`docs/SPEC.md`](docs/SPEC.md)
 - Mô hình dữ liệu, lý do thiết kế bảng và khóa: [`docs/DATA-MODEL.md`](docs/DATA-MODEL.md)

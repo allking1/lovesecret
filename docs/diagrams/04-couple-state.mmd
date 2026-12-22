@@ -1,0 +1,29 @@
+---
+config:
+  look: classic
+  themeCSS: "* { filter: none !important; font-family: 'Segoe UI' !important; } .node path, .node circle { stroke: #000 !important; } .statediagram-state rect { fill: #fff !important; stroke: #000 !important; stroke-width: 1px !important; } .divider { stroke: #000 !important; stroke-width: 1px !important; } .edgeLabel, .edgeLabel p { background-color: #fff !important; } .transition { stroke: #000 !important; }"
+  themeVariables:
+    fontFamily: Segoe UI
+    fontSize: "16px"
+    specialStateColor: "#000000"
+    innerEndBackground: "#000000"
+  state:
+    nodeSpacing: 20
+    rankSpacing: 18
+    padding: 6
+---
+%% UML state machine. Transition label = trigger [guard]; "sau 72 giờ" is a time event.
+%% SPEC 4.2, BR-BR-1..3: either person breaks up; only that person restores, while paused_at > now - 72h.
+stateDiagram-v2
+  direction LR
+  PAUSED : PAUSED
+  PAUSED : chỉ đọc, lưu,<br/>bỏ lưu
+  ACTIVE : ACTIVE
+  ACTIVE : đọc và ghi
+  ENDED : ENDED
+  ENDED : có Archive<br/>chỉ đọc
+  [*] --> ACTIVE : đồng ý<br/>lời mời
+  ACTIVE --> PAUSED : một người<br/>bấm chia tay
+  PAUSED --> ACTIVE : người đó khôi phục<br/>[chưa đủ 72 giờ]
+  PAUSED --> ENDED : sau<br/>72 giờ
+  ENDED --> [*]

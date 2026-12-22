@@ -1,0 +1,38 @@
+% UML activity diagram of CoupleEndingService.end (BR-BR-4..8) and what may follow (BR-BR-6).
+% Hourglass = accept time event; dashed frame = structured activity node; empty diamonds = decision and merge.
+\input{preamble}
+\begin{document}
+\begin{tikzpicture}[act/.style={box, fill=white, rounded corners=2mm, text width=22mm, minimum height=14mm},
+  dec/.style={draw, fill=white, diamond, minimum size=8mm, inner sep=0pt}]
+  \draw[densely dashed, rounded corners=2.5mm] (28,13) rectangle (146,-9.5);
+  \node[lab, anchor=west] at (30,10) {«structured» Một transaction};
+  \node[start] (s) at (2,0) {};
+  \draw (12,3.5) -- (18,3.5) -- (12,-3.5) -- (18,-3.5) -- cycle;
+  \coordinate (tl) at (13.6,0); \coordinate (tr) at (16.4,0);
+  \node[lab, below, align=center] at (15,-4) {đủ 72 giờ\\tạm ngưng};
+  \node[act] (a) at (44,0) {Chuyển Couple sang ENDED};
+  \node[act] (b) at (73,0) {Chép vào\\Archive của\\từng người};
+  \node[act] (c) at (102,0) {Xóa dữ liệu\\của cặp};
+  \node[act] (d) at (131,0) {Thông báo\\cho cả hai};
+  \draw[->] (s) -- (tl); \draw[->] (tr) -- (a);
+  \foreach \u/\v in {a/b,b/c,c/d} \draw[->] (\u) -- (\v);
+  \node[dec] (q) at (15,-30) {};
+  \node[final] (f1) at (15,-50) {};
+  \node[dec] (m) at (74,-30) {};
+  \node[act, text width=24mm] (i) at (97,-30) {Gửi và đồng ý\\lời mời};
+  \node[act, text width=27mm] (n) at (129,-30) {Tạo Couple mới,\\dữ liệu trống};
+  \node[final] (f2) at (129,-50) {};
+  \draw[->] (d.south) -- (131,-15.5) -- (15,-15.5) -- (q);
+  \draw[->] (q) -- node[lab, right, pos=0.6] {[không ghép đôi lại]} (f1);
+  \draw[->] (q.east) -- ++(4,0) |- node[lab, above, pos=0.76] {[ghép đôi với người cũ]} (74,-22) -- (m.north);
+  \draw[->] (q.east) -- ++(4,0) |- node[lab, above, pos=0.76] {[ghép đôi với người mới]} (74,-38) -- (m.south);
+  \draw[->] (m) -- (i); \draw[->] (i) -- (n); \draw[->] (n) -- (f2);
+  % UML note
+  \draw[fill=white] (30,-44.5) -- (115,-44.5) -- (118,-47.5) -- (118,-57) -- (30,-57) -- cycle;
+  \draw (115,-44.5) -- (115,-47.5) -- (118,-47.5);
+  \node[lab, align=left, anchor=west] at (31.5,-50.8)
+    {Giữ trong Archive: bài mình viết, bài đã lưu của người kia\\
+     Xóa: sao, Sự kiện, Status và phần còn lại\\
+     Archive vẫn xem được sau khi ghép đôi mới};
+\end{tikzpicture}
+\end{document}

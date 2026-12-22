@@ -1,0 +1,26 @@
+% Shared look of the TikZ diagrams. Drawn at real size for the 146 x 70 mm content area of a 16:9 Beamer slide,
+% so text keeps its size (9pt nodes, 8pt labels) when the PDF is included without scaling.
+\documentclass[tikz,border=1mm]{standalone}
+\usepackage{fontspec}
+\setmainfont{Segoe UI}
+\usetikzlibrary{shapes.geometric,shapes.misc,positioning,arrows.meta,calc}
+\tikzset{
+  every picture/.style={x=1mm, y=1mm, line width=0.5pt, >={Stealth[length=2mm,width=1.6mm]}, font=\small},
+  lab/.style={font=\footnotesize, inner xsep=1mm, inner ysep=0.6mm},
+  box/.style={draw, align=center, inner sep=1mm},
+  frame/.style={draw, fill=black!4},
+  start/.style={circle, fill=black, minimum size=3.2mm, inner sep=0pt},
+  final/.style={circle, draw, minimum size=4.4mm, inner sep=0pt,
+    path picture={\fill (path picture bounding box.center) circle[radius=1.35mm];}},
+  actor/.pic={
+    \draw (0,0) circle[radius=1.6];
+    \draw (0,-1.6) -- (0,-5.4) (-2.8,-3) -- (2.8,-3) (0,-5.4) -- (-2.3,-8.4) (0,-5.4) -- (2.3,-8.4);
+  },
+  % UML dependency: dashed line, open arrow head
+  dep/.style={densely dashed, -{Straight Barb[length=1.5mm,width=2mm]}},
+  % UML component icon, placed at the top right corner of a node: \pic at ($(n.north east)+(-3.4,-1)$) {comp};
+  comp/.pic={
+    \draw[line width=0.35pt, fill=white] (0,0) rectangle (2.4,-2.6);
+    \draw[line width=0.35pt, fill=white] (-0.6,-0.5) rectangle (0.7,-1.05) (-0.6,-1.55) rectangle (0.7,-2.1);
+  },
+}

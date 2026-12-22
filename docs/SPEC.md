@@ -11,7 +11,7 @@
 
 **Tinh thần sản phẩm.** Chậm, chân thành, tích cực: sao chỉ được tặng, không bị trừ; điều giận dỗi được viết vào Bí mật; những gì người ta trân trọng *lưu lại* thì còn mãi, phần còn lại đi theo mối quan hệ.
 
-**Bối cảnh dự án.** Đồ án môn Project 1 (HCMUS), một người làm, khoảng 4–5 tuần (bắt đầu 10/11/2026). Người phát triển là sinh viên đang học Java Spring Boot, hướng tới vị trí Backend Engineer; mục tiêu kèm theo là hiểu sâu backend (thiết kế CSDL, transaction, xử lý đồng thời) để đưa vào CV.
+**Bối cảnh dự án.** Đồ án môn Project 1 (Đại học Bách khoa Hà Nội), một người làm, khoảng 4–5 tuần (bắt đầu 10/11/2026). Người phát triển là sinh viên đang học Java Spring Boot, hướng tới vị trí Backend Engineer; mục tiêu kèm theo là hiểu sâu backend (thiết kế CSDL, transaction, xử lý đồng thời) để đưa vào CV.
 
 **Cách làm việc mong muốn với agent:**
 - Cài đặt theo **lát dọc** (vertical slice) nhỏ, mỗi lát chạy được end-to-end, theo thứ tự ở mục 8.

@@ -1,6 +1,6 @@
 # LoveSecret
 
-Web app riêng tư cho cặp đôi (đồ án Project 1, HCMUS, làm một mình).
+Web app riêng tư cho cặp đôi (đồ án Project 1, HUST, làm một mình).
 
 **Đặc tả: `docs/SPEC.md` là nguồn sự thật duy nhất về chức năng.** Trước khi lập kế hoạch hay viết code cho một chức năng, đọc mục tương ứng trong SPEC (thuật ngữ §3, vòng đời trạng thái §4, luật `BR-…` §5, cấu hình §6, đồng thời §7.2). Spec mơ hồ hoặc mâu thuẫn → hỏi người phát triển, rồi cập nhật SPEC sau khi được đồng ý.
 

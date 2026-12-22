@@ -1,0 +1,30 @@
+% Component diagram (UML component icon, dashed dependency arrows); a row groups modules of one layer. Modules are stacked so that every call goes down; ArchUnit forbids cycles and calls that
+% skip <module>.api. An arrow between two rows = at least one module of the upper row calls the lower row.
+\input{preamble}
+\begin{document}
+\begin{tikzpicture}[mod/.style={box, fill=white, minimum width=48mm, minimum height=5.8mm},
+  sys/.style={box, fill=white, minimum width=24mm, minimum height=20mm}]
+  \draw[frame] (37,5) rectangle (113,-65);
+  \node[font=\small\bfseries] at (75,1.8) {Spring Boot 4.1, Java 25};
+  \node[sys] (web) at (12,-29.5) {Trình duyệt\\HTML, CSS,\\JavaScript};
+  \node[box, fill=white, minimum width=16mm, minimum height=25mm, yshift=0mm] (sec) at (47.5,-29.5) {Spring\\Security\\{\footnotesize session,}\\{\footnotesize CSRF}};
+  \draw[fill=white] (60,-2) rectangle (110,-58);
+  \node[lab] at (85,-5) {10 module, chỉ gọi xuống dưới qua api};
+  \foreach \i/\n/\t in {0/a/{diary, secret, event, status}, 1/b/{star, saved}, 2/c/breakup, 3/d/pairing,
+      4/e/notification, 5/f/auth}
+    \node[mod] (\n) at (85,-11-8.7*\i) {\t};
+  \foreach \u/\v in {a/b,b/c,c/d,d/e,e/f} \draw[dep, dash pattern=on 0.7mm off 0.45mm, -{Straight Barb[length=0.9mm,width=1.5mm]}] (\u) -- (\v);
+  \node[lab] at (75,-61.6) {Mỗi module: controller → service → repository};
+  \node[draw, fill=white, cylinder, shape border rotate=90, aspect=0.22, minimum width=21mm, minimum height=17mm,
+    align=center, inner sep=0.5mm] (db) at (135.5,-18) {MySQL 8.4\\Flyway};
+  \node[box, fill=white, minimum width=21mm, minimum height=14mm] (mail) at (135.5,-44) {Gmail\\SMTP};
+  \draw[dep] (web) -- (sec);
+  \node[lab, above] at (30.5,-29.5) {REST}; \node[lab, below] at (30.5,-29.5) {JSON};
+  \draw[dep] (sec) -- (60,-29.5);
+  \draw[dep] (110,-18) -- (125,-18); \node[lab, above] at (118.6,-18) {JPA};
+  \draw[dep] (110,-44) -- (mail);    \node[lab, above] at (118.6,-44) {email};
+  \foreach \n in {a,b,c,d,e,f} \pic at ($(\n.north east)+(-3.2,-2)$) {comp};
+  \foreach \n in {web,mail} \pic at ($(\n.north east)+(-3.2,-0.9)$) {comp};
+  \pic at ($(sec.north east)+(-3.2,-0.9)$) {comp};
+\end{tikzpicture}
+\end{document}
