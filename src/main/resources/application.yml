@@ -76,6 +76,14 @@ server:
         http-only: true
         same-site: lax
 
+# API documentation (SPEC §2). springdoc is on unless told otherwise, so it is switched off here and on again
+# only in application-dev.yml.
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
 # ---------------------------------------------------------------------------
 # Business configuration — docs/SPEC.md §6. Change values here, never in code.
 # ---------------------------------------------------------------------------

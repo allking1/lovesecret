@@ -30,6 +30,7 @@
 | Kiểm thử | JUnit 5, Spring Boot Test; test tích hợp và test đồng thời chạy trên **MySQL thật qua Testcontainers** (vì cơ chế khóa của InnoDB khác CSDL nhúng) |
 | Frontend | **File tĩnh HTML/CSS/JS, render phía client (CSR)**, gọi REST API bằng `fetch`. Đặt trong `src/main/resources/static/`, do chính ứng dụng Spring Boot phục vụ → cùng origin với API, không cần CORS |
 | API | REST, JSON, mọi endpoint dưới `/api/**` |
+| Tài liệu API | **Swagger UI** (springdoc-openapi 3.2.0) ở `/swagger-ui.html`, sinh từ controller, dùng để xem và gọi thử API. Chỉ bật ở profile `dev`; các profile khác tắt và đường dẫn bị từ chối như mọi đường dẫn lạ |
 | Xác thực | **Session cookie** của Spring Security (HttpOnly), đăng nhập qua API JSON; bật CSRF với token trong cookie để JS gửi kèm header. Lý do: frontend cùng origin nên session đơn giản và an toàn hơn JWT lưu ở `localStorage` |
 | Mật khẩu | Băm bằng BCrypt |
 | Gửi email | Gmail SMTP qua `spring-boot-starter-mail` (`JavaMailSender`) — chi tiết ở mục 7.4 |
@@ -524,3 +525,4 @@ Ghi lại các quyết định đã chốt với người phát triển (dùng c
 | 18/12/2026 | Chia tay & Kỷ niệm – giao diện (lát 10) | Chọn hướng "Ruy băng lỏng, bó thư" (từ 2 bản phác): khi tạm ngưng ruy băng thành nét đứt, banner dưới dấu cặp đôi; mỗi kho Kỷ niệm là một bó thư; Bí mật trong kho là phong thư như trang Bí mật. Tab "Nhật ký" / "Bí mật" không ghi số mục; icon và chữ canh giữa cùng dòng | BR-BR-9 |
 | 06/12/2026 | Bí mật – giao diện (lát 8) | Khung phong thư hướng "Sáp hoa và tem sao" (chọn từ 3 bản phác); hai tab "Của {tên}" / "Của bạn" trên trang Bí mật; giá mặc định 10 sao; hỏi lại trước khi mở, không hỏi lại khi rút lại; bấm phong thư của mình thì sửa, không có nút "Sửa" riêng; trang chủ báo có Bí mật đang chờ mở, không đếm; trang Đã lưu trống đổi thành "Chưa lưu gì" | BR-SC-15 |
 | 19/12/2026 | Duyệt cuối: email chưa xác minh | Giữ "xác minh email" ngoài phạm vi (§9); ghi rõ rủi ro email nhắc có thể tới người không phải chủ tài khoản, nội dung thư giới hạn ở tên hiển thị, tên sự kiện, số ngày | §7.4, §9 |
+| 22/12/2026 | Tài liệu API | Thêm Swagger UI để xem và gọi thử API khi bảo vệ đồ án, chỉ bật ở profile `dev` vì tài liệu liệt kê toàn bộ API. Dùng springdoc 3.2.0 vì bản này xây trên đúng Spring Boot 4.1.2 (3.3.0 cần 4.2.0). Tài liệu có chuỗi filter bảo mật riêng, không nới luật "từ chối mặc định" của chuỗi chính. Endpoint nhóm theo module; đăng xuất khai báo thêm bằng tay vì do filter của Spring Security xử lý | §2 |

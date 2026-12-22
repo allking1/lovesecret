@@ -9,6 +9,19 @@ app:
   mail:
     delivery: ${MAIL_DELIVERY:log}    # SPEC §7.4: dev writes e-mails to the log; MAIL_DELIVERY=smtp sends for real
 
+# Swagger UI at /swagger-ui.html, the OpenAPI document at /v3/api-docs (ApiDocsConfig).
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+    csrf:                             # "Try it out" sends the CSRF header like js/api.js does
+      enabled: true
+      cookie-name: LOVESECRET_XSRF    # must match SecurityConfig.CSRF_COOKIE
+      header-name: X-XSRF-TOKEN       # must match SecurityConfig.CSRF_HEADER
+  paths-to-match: /api/**
+  default-produces-media-type: application/json   # otherwise every response is shown as */*
+
 logging:
   level:
     org.hibernate.SQL: debug

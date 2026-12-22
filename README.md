@@ -54,6 +54,10 @@ Test không đọc file `.env`, nên các giá trị thử nghiệm ở đó kh�
 
 Tên test bắt đầu bằng mã luật nghiệp vụ trong SPEC (vd. `BR_SC_7_openTwiceAtOnce_spendsOnce`). Các tình huống đồng thời ở SPEC §7.2 có test chạy song song trên MySQL thật (`*ConcurrencyTest`).
 
+### Thử API bằng Swagger UI
+
+Chạy app ở profile `dev` rồi mở <http://localhost:8080/swagger-ui.html>: danh sách toàn bộ endpoint theo module, bấm "Try it out" để gọi thử. Gọi `POST /api/sessions` (hoặc đăng nhập trên web ở cùng địa chỉ) trước; cookie phiên và CSRF token được gửi kèm tự động. Các profile khác không có trang này.
+
 ### Thử API bằng file `.http`
 
 Thư mục [`http/`](http) có một file cho mỗi chức năng (`auth`, `pairing`, `status`, `diary`, `event`, `star`, `secret`, `notification`, `breakup`), chạy được bằng HTTP Client của IntelliJ khi app đang chạy ở profile `dev`. Mỗi request có kiểm tra kết quả; đầu mỗi file ghi thứ tự chạy và các lưu ý (vd. `diary.http` phải chờ 5 phút cửa sổ sửa).
