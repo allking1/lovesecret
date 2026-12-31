@@ -1,0 +1,127 @@
+\chapter{Danh sách luật nghiệp vụ}
+\label{app:rules}
+
+Bảng~\ref{tab:rulesall} tóm lược 85 luật nghiệp vụ trong đặc tả. Mã luật gồm tiền tố BR (business rule), nhóm và số thứ tự trong nhóm.
+
+{\tablestyle\renewcommand{\arraystretch}{1.0}
+\setlength{\LTleft}{0pt}\setlength{\LTright}{0pt}
+\begin{longtable}{@{}L{20mm}@{\hspace{4mm}}L{131mm}@{}}
+  \caption{Danh sách 85 luật nghiệp vụ}\label{tab:rulesall}\\
+  \toprule
+  \textbf{Mã} & \textbf{Nội dung} \\
+  \midrule
+  \endfirsthead
+  \caption[]{Danh sách 85 luật nghiệp vụ (tiếp)}\\
+  \toprule
+  \textbf{Mã} & \textbf{Nội dung} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  \multicolumn{2}{@{}l}{\textbf{Tài khoản (AC)}} \\*
+  BR-AC-1 & Người dùng đăng ký bằng email, mật khẩu và tên hiển thị. Mỗi email chỉ thuộc một tài khoản, kể cả khi hai người đăng ký cùng lúc. Đăng ký thành công thì được đăng nhập ngay. \\*
+  BR-AC-2 & Hệ thống sinh một mã ghép đôi khi tạo tài khoản. \\
+  BR-AC-3 & Email có tối đa 254 ký tự, được bỏ khoảng trắng hai đầu và chuyển thành chữ thường. Mật khẩu dài 8–64 ký tự và tối đa 72 byte. Tên hiển thị có tối đa 50 ký tự. \\
+  BR-AC-4 & Người dùng được đăng xuất, đổi tên hiển thị và đổi mật khẩu. Đổi mật khẩu phải nhập đúng mật khẩu cũ; sau khi đổi, mọi phiên đăng nhập khác bị thu hồi. \\
+  BR-AC-5 & Đăng nhập sai 5 lần liên tiếp thì tài khoản bị khóa đăng nhập 15 phút. Thông báo không phân biệt email sai hay mật khẩu sai. \\*
+  BR-AC-6 & Phiên đăng nhập hết hạn sau 30 phút không hoạt động. Khi chọn ghi nhớ đăng nhập, trình duyệt giữ một token 30 ngày và đổi token sau mỗi lần dùng. Token cũ bị dùng lại sau 1 phút thì mọi phiên bị thu hồi. \\
+  \addlinespace[3pt]
+  \multicolumn{2}{@{}l}{\textbf{Mã ghép đôi (PC)}} \\*
+  BR-PC-1 & Mã gồm 8 ký tự chữ in hoa và số, bỏ các ký tự dễ nhầm 0, O, 1, I, L, và duy nhất trong hệ thống. Khi nhập không phân biệt chữ hoa, chữ thường và dấu gạch. \\*
+  BR-PC-2 & Người dùng được đổi mã; mã cũ hết hiệu lực ngay. Lời mời đang chờ không bị ảnh hưởng. \\*
+  BR-PC-3 & Mỗi người đổi mã tối đa 5 lần một ngày. \\
+  \addlinespace[3pt]
+  \multicolumn{2}{@{}l}{\textbf{Lời mời ghép đôi (PR)}} \\*
+  BR-PR-1 & Người gửi lời mời không thuộc cặp đôi nào đang hoạt động hoặc tạm ngưng. \\*
+  BR-PR-2 & Người gửi không có lời mời nào khác đã gửi và đang chờ. \\
+  BR-PR-3 & Người gửi không còn lời mời nào gửi tới mình chưa trả lời; được phép từ chối tất cả trong một thao tác. \\
+  BR-PR-4 & Mã phải tồn tại và không phải mã của người gửi. Chủ mã chưa có cặp, đang bật nhận lời mời, và người gửi không trong thời gian chờ gửi lại. \\
+  BR-PR-5 & Khi vi phạm BR-PR-4, hệ thống chỉ trả về một thông báo chung, không cho biết nguyên nhân. \\
+  BR-PR-6 & Mỗi người gửi tối đa 10 lời mời một ngày, tính cả lần thất bại do BR-PR-4. \\
+  BR-PR-7 & Người gửi được hủy lời mời đang chờ của mình. \\
+  BR-PR-8 & Lời mời hết hạn sau 72 giờ. Lời mời quá hạn không đồng ý được, kể cả khi tác vụ nền chưa ghi nhận. \\
+  BR-PR-9 & Người chưa có cặp nhận được nhiều lời mời cùng lúc và trả lời từng lời mời. \\
+  BR-PR-10 & Đồng ý một lời mời thì tạo cặp đôi mới; mọi lời mời đang chờ khác của hai người bị hủy. \\
+  BR-PR-11 & Khi đồng ý, hệ thống kiểm tra lại toàn bộ điều kiện trong cùng transaction: lời mời còn chờ, chưa quá hạn, cả hai người chưa có cặp. \\
+  BR-PR-12 & Sau khi bị từ chối, người gửi phải chờ 24 giờ mới gửi lại được cho cùng một người. Tự hủy lời mời thì không phải chờ. \\
+  BR-PR-13 & Mỗi người có tùy chọn nhận lời mời, mặc định bật. Khi tắt, lời mời mới bị từ chối theo BR-PR-5; lời mời đang chờ không bị ảnh hưởng. \\
+  BR-PR-14 & Hai bên của lời mời chỉ thấy tên hiển thị của nhau, không thấy email. \\*
+  BR-PR-15 & Thao tác trên lời mời không còn chờ bị từ chối, kèm trạng thái hiện tại của lời mời. Lời mời bị hủy thì không nêu lý do. \\
+  \addlinespace[3pt]
+  \multicolumn{2}{@{}l}{\textbf{Sự kiện (EV)}} \\*
+  BR-EV-1 & Mỗi sự kiện thuộc một người và chỉ người đó xem được. \\*
+  BR-EV-2 & Sự kiện gồm tên, ngày gốc và cách đếm (ngày, tháng, năm, sinh nhật). Người tạo được sửa và xóa. \\
+  BR-EV-3 & Đếm theo ngày: ngày gốc là ngày 1, mỗi 100 ngày là một mốc. \\
+  BR-EV-4 & Đếm theo tháng hoặc năm: mốc luôn được tính từ ngày gốc, không cộng dồn từ mốc trước. \\
+  BR-EV-5 & Nếu tháng đích không có ngày tương ứng thì lấy ngày cuối tháng. \\
+  BR-EV-6 & Ngày hiện tại được xác định theo múi giờ Việt Nam. \\
+  BR-EV-7 & Hệ thống nhắc trước mỗi mốc 3 ngày và 1 ngày, bằng thông báo trên web và email. \\
+  BR-EV-8 & Ngày gốc nằm trong khoảng từ 01/01/1900 tới hôm nay. Mỗi người có tối đa 100 sự kiện. \\
+  BR-EV-9 & Tác vụ nhắc chạy lúc 08:00 mỗi ngày, không nhắc bù. Mỗi mốc và số ngày báo trước chỉ được nhắc một lần. \\*
+  BR-EV-10 & Máy chủ tính số đã đếm và mốc tiếp theo. Danh sách xếp theo mốc gần nhất trước. \\
+  \addlinespace[3pt]
+  \multicolumn{2}{@{}l}{\textbf{Nhật ký (DI)}} \\*
+  BR-DI-1 & Hai người cùng viết trên một dòng thời gian chung. Nội dung là văn bản, tối đa 5.000 ký tự. \\*
+  BR-DI-2 & Trong 5 phút đầu sau khi viết, chỉ người viết thấy trang và được sửa, thu hồi, đăng ngay hoặc viết lại. \\
+  BR-DI-3 & Hết 5 phút hoặc sau khi đăng ngay, trang được công khai cho người kia và không ai sửa hay xóa được nữa. \\
+  BR-DI-4 & Người đọc được lưu trang đã công khai của người kia và được bỏ lưu. \\
+  BR-DI-5 & Nhật ký không có bình luận, thả cảm xúc hay nhắn tin. \\
+  BR-DI-6 & Dòng thời gian xếp theo thời điểm viết, mới nhất trước, mỗi lần tải 20 trang; không gồm bản nháp. \\
+  BR-DI-7 & Người viết được đăng ngay trang đang sửa hoặc bản nháp, bỏ qua thời gian còn lại. \\*
+  BR-DI-8 & Người viết được đưa trang đang sửa về bản nháp. Bản nháp không bị giới hạn thời gian; khi đăng lại, trang có 5 phút mới để sửa. \\
+  \addlinespace[3pt]
+  \multicolumn{2}{@{}l}{\textbf{Status (ST)}} \\*
+  BR-ST-1 & Status là văn bản tự do, tối đa 60 ký tự. \\*
+  BR-ST-2 & Status hiển thị cho người kia và hết hạn sau 24 giờ. Đặt status mới thì thay status cũ và tính lại thời hạn. \\*
+  BR-ST-3 & Hệ thống không lưu lịch sử status. \\
+  \addlinespace[3pt]
+  \multicolumn{2}{@{}l}{\textbf{Sao (SG)}} \\*
+  BR-SG-1 & Mỗi lần tặng gồm ít nhất 1 sao và một lời nhắn bắt buộc, tối đa 200 ký tự. \\*
+  BR-SG-2 & Mỗi người tặng tối đa 10 sao một ngày. Số sao chưa tặng không được cộng dồn. \\
+  BR-SG-3 & Sao được tặng cộng vào số dư và tổng số sao đã nhận của người nhận. \\
+  BR-SG-4 & Sao chỉ được tặng, không bị thu hồi. Lượt tặng không sửa hay xóa được. \\
+  BR-SG-5 & Người nhận xem được lịch sử các lượt tặng kèm lời nhắn, mới nhất trước. \\
+  BR-SG-6 & Người nhận được thông báo khi được tặng sao. \\
+  BR-SG-7 & Mỗi người chỉ xem được ví của mình; người tặng xem được các lượt mình đã tặng. \\*
+  BR-SG-8 & Ví, tặng sao và lịch sử tặng hiển thị trên trang Bí mật; trang chủ hiển thị phần tóm tắt. \\
+  \addlinespace[3pt]
+  \multicolumn{2}{@{}l}{\textbf{Bí mật (SC)}} \\*
+  BR-SC-1 & Mỗi người tự viết bí mật. Bí mật chưa đặt giá ở trạng thái riêng tư và người kia không biết nó tồn tại. \\*
+  BR-SC-2 & Khi được đặt giá từ 1 tới 1.000 sao, bí mật chuyển sang niêm phong. Người kia thấy tiêu đề và giá, không thấy nội dung. \\
+  BR-SC-3 & Người viết được sửa nội dung khi bí mật chưa bị mở. \\
+  BR-SC-4 & Người viết được đổi giá khi bí mật đang niêm phong; người kia nhận thông báo. \\
+  BR-SC-5 & Người viết được rút lại bí mật đang niêm phong về trạng thái riêng tư; giá cũ bị xóa. \\
+  BR-SC-6 & Người kia mở được bí mật khi số dư không nhỏ hơn giá, không cần người viết duyệt. \\
+  BR-SC-7 & Mở bí mật là thao tác nguyên tử: trừ đúng giá, đổi trạng thái và ghi thời điểm mở. Mở lại lần nữa thì không bị trừ thêm sao. \\
+  BR-SC-8 & Yêu cầu mở mang theo giá người đọc đã thấy. Nếu giá đã đổi hoặc bí mật không còn niêm phong thì yêu cầu bị từ chối. \\
+  BR-SC-9 & Người viết nhận thông báo khi bí mật bị mở. \\
+  BR-SC-10 & Bí mật đã mở thì không sửa, đổi giá hay rút lại được; sao đã dùng không được hoàn lại. \\
+  BR-SC-11 & Người đọc được lưu bí mật đã mở. \\
+  BR-SC-12 & Người viết được xóa bí mật đã mở. Nếu người đọc đã lưu thì bản sao vẫn còn; người viết không biết bản sao này tồn tại. \\
+  BR-SC-13 & Bí mật chưa mở bị xóa thì mất hẳn. \\
+  BR-SC-14 & Tiêu đề là tùy chọn, tối đa 100 ký tự, và sửa được khi bí mật chưa bị mở. \\*
+  BR-SC-15 & Bí mật hiển thị dưới dạng phong thư; hình dạng phong thư cho biết trạng thái. \\
+  \addlinespace[3pt]
+  \multicolumn{2}{@{}l}{\textbf{Chia tay (BR)}} \\*
+  BR-BR-1 & Một người bấm chia tay là đủ để cặp đôi chuyển sang tạm ngưng; người kia nhận thông báo. \\*
+  BR-BR-2 & Khi tạm ngưng, hai người đọc được dữ liệu, lưu và bỏ lưu được bài của người kia. Mọi thao tác ghi khác bị từ chối và hệ thống không nhắc sự kiện. \\
+  BR-BR-3 & Trong 72 giờ tạm ngưng, chỉ người bấm chia tay được khôi phục. Đủ 72 giờ thì không khôi phục được nữa. \\
+  BR-BR-4 & Đủ 72 giờ, cặp đôi kết thúc. Mỗi người nhận một kho kỷ niệm chỉ đọc gồm bài mình viết và bài của người kia mà mình đã lưu. \\
+  BR-BR-5 & Mọi dữ liệu khác của cặp đôi bị xóa. \\
+  BR-BR-6 & Sau khi kết thúc, hai người được ghép đôi lại với nhau hoặc với người khác. Cặp đôi mới bắt đầu với dữ liệu trống. \\
+  BR-BR-7 & Mỗi lần kết thúc tạo đúng một kho kỷ niệm cho mỗi người. Kho đọc được kể cả khi người đó đã có cặp mới. \\
+  BR-BR-8 & Hai người nhận thông báo khi cặp đôi kết thúc. \\*
+  BR-BR-9 & Danh sách kho xếp theo lần kết thúc gần nhất trước. Trong kho, nhật ký và bí mật xếp từ cũ đến mới. \\
+  \addlinespace[3pt]
+  \multicolumn{2}{@{}l}{\textbf{Thông báo (NT)}} \\*
+  BR-NT-1 & Mọi thông báo hiển thị trên web, có trạng thái đã đọc hoặc chưa đọc. \\*
+  BR-NT-2 & Chỉ nhắc sự kiện được gửi thêm qua email. \\
+  BR-NT-3 & Thông báo phát sinh khi có lời mời mới, lời mời được đồng ý, bị từ chối, hết hạn hoặc bị hủy tự động; khi được tặng sao; khi bí mật đổi giá hoặc bị mở; khi cặp đôi tạm ngưng, khôi phục hoặc kết thúc; khi sắp tới mốc sự kiện. \\
+  BR-NT-4 & Thông báo lưu sẵn nội dung chữ, không phụ thuộc dữ liệu gốc, và được giữ lại sau khi cặp đôi kết thúc. \\*
+  BR-NT-5 & Người dùng đánh dấu đã đọc từng thông báo hoặc tất cả. Danh sách xếp mới nhất trước; số chưa đọc được cập nhật mỗi 30 giây. \\
+  \addlinespace[3pt]
+  \multicolumn{2}{@{}l}{\textbf{Lưu (SV)}} \\*
+  BR-SV-1 & Lưu là tạo một bản sao của trang nhật ký đã công khai hoặc bí mật đã mở của người kia. \\*
+  BR-SV-2 & Người dùng lưu và bỏ lưu được khi cặp đôi đang hoạt động hoặc tạm ngưng. Mỗi mục chỉ lưu được một lần. \\*
+  BR-SV-3 & Bỏ lưu một mục có bản gốc đã bị xóa thì mục đó mất hẳn; giao diện phải yêu cầu xác nhận. \\
+\end{longtable}}

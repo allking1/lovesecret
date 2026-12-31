@@ -1,0 +1,28 @@
+% UML activity diagram of CoupleEndingService.end (BR-BR-4..8), report version of 05: adds the conditional UPDATE.
+% Hourglass = accept time event; dashed frame = structured activity node; empty diamond = decision;
+% Steps 3-5 are refined in 19-ending-modules-activity.
+% activity edges end in an open arrowhead.
+\input{preamble}
+\begin{document}
+\begin{tikzpicture}[y=0.88mm, edge/.style={-{Straight Barb[length=1.7mm,width=2.1mm]}},
+  act/.style={box, fill=white, rounded corners=2mm, minimum height=14mm},
+  dec/.style={draw, fill=white, diamond, minimum size=8mm, inner sep=0pt}]
+  \draw[densely dashed, rounded corners=2.5mm] (27,16.5) rectangle (153,-38);
+  \node[lab, anchor=west] at (29,13.2) {«structured» Một transaction};
+  \node[start] (s) at (1.7,0) {};
+  \draw (11,3.5) -- (17,3.5) -- (11,-3.5) -- (17,-3.5) -- cycle;
+  \node[lab, below, align=center] at (14,-4) {đủ 72 giờ\\tạm ngưng};
+  \node[act, text width=36mm] (a) at (51,0) {\textbf{1.} Đổi couple từ\\PAUSED sang ENDED\\(UPDATE có điều kiện)};
+  \node[dec] (q) at (88,0) {}; \node[lab, above] at (88,4) {\textbf{2.} Số dòng đổi được};
+  \node[act, text width=24mm] (b) at (43,-27) {\textbf{3.} Gom bản sao\\cho từng người};
+  \node[act, text width=24mm] (c) at (74,-27) {\textbf{4.} Tạo kho\\kỷ niệm};
+  \node[act, text width=24mm] (d) at (105,-27) {\textbf{5.} Xóa dữ liệu\\của cặp};
+  \node[act, text width=20mm] (e) at (134,-27) {\textbf{6.} Thông báo\\cho cả hai};
+  \node[final] (f) at (134,-45) {};
+  \draw[edge] (s) -- (12.6,0); \draw[edge] (15.4,0) -- (a); \draw[edge] (a) -- (q);
+  \draw[edge] (q) -- node[lab, right, pos=0.45] {[1 dòng]} (88,-13) -| (b);
+  \foreach \u/\v in {b/c,c/d,d/e} \draw[edge] (\u) -- (\v);
+  \draw[edge] (e) -- (f);
+  \draw[edge] (q) -- node[lab, above, pos=0.5] {[0 dòng]} (149.5,0) |- (f);
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,120 @@
+\chapter{Khảo sát và phân tích yêu cầu}
+\label{chap:req}
+
+\section{Khảo sát ứng dụng tương tự}
+\label{sec:survey}
+
+Ba ứng dụng dành cho cặp đôi được chọn để so sánh là Been Love Memory~\cite{beenlove}, Between~\cite{between} và Paired~\cite{paired}. Bảng~\ref{tab:survey} dựa trên phần giới thiệu của từng ứng dụng trên App Store. Đồ án không cài và dùng thử các ứng dụng này, nên điều nào trang giới thiệu không nhắc tới thì ghi là ``không thấy mô tả''.
+
+\begin{table}[H]
+  \centering
+  \caption{So sánh LoveSecret với ba ứng dụng cho cặp đôi}
+  \label{tab:survey}
+  \tablestyle
+  \begin{tabularx}{\textwidth}{@{}L{25mm}YYYY@{}}
+    \toprule
+    \textbf{Tiêu chí} & \textbf{Been Love Memory} & \textbf{Between} & \textbf{Paired} & \textbf{LoveSecret} \\
+    \midrule
+    Hoạt động chính & Đếm số ngày bên nhau & Nhắn tin, gọi, lưu ảnh và ghi chú & Câu hỏi hằng ngày, trò chơi, câu đố & Nhật ký chung, tặng sao, mở bí mật \\
+    Ngày quan trọng & Ghi nhớ ngày kỷ niệm, hiện số ngày trên widget & Lịch chung, đếm ngược & Ghi các ngày kỷ niệm & Của riêng từng người, nhắc trước 3 ngày và 1 ngày \\
+    Nội dung mở có điều kiện & Không thấy mô tả & Không thấy mô tả & Trả lời xong mới thấy câu trả lời của người kia & Dùng sao để mở \\
+    Dữ liệu khi hủy ghép đôi & Không thấy mô tả & Không thấy mô tả & Không thấy mô tả & Mỗi người giữ một kho kỷ niệm chỉ đọc \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Cả ba ứng dụng đều giúp theo dõi ngày quan trọng, mỗi ứng dụng một cách. LoveSecret khác ở \textbf{hai điểm}:
+
+\begin{enumerate}
+  \item người viết tự định giá cho bí mật của mình;
+  \item sản phẩm quy định rõ mỗi người giữ lại được gì sau khi chia tay.
+\end{enumerate}
+
+\section{Yêu cầu chức năng}
+\label{sec:functional}
+
+Hình~\ref{fig:usecase} trình bày các chức năng theo \textbf{bốn tác nhân}:
+
+\begin{itemize}
+  \item \textbf{Người dùng:} bất kỳ ai đã có tài khoản;
+  \item \textbf{Người chưa ghép đôi:} được gửi và nhận lời mời;
+  \item \textbf{Người đã ghép đôi:} được dùng nhật ký, bí mật, sự kiện và các chức năng chung khác;
+  \item \textbf{Bộ hẹn giờ:} chạy các tác vụ nền mà không cần ai thao tác.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics{01-use-case.pdf}
+  \caption{Biểu đồ use case của LoveSecret}
+  \label{fig:usecase}
+\end{figure}
+
+Bảng~\ref{tab:features} mô tả ngắn từng nhóm. Thứ tự các nhóm gần với thứ tự một cặp đôi gặp chúng khi dùng sản phẩm.
+
+\begin{table}[H]
+  \centering
+  \caption{Các nhóm chức năng}
+  \label{tab:features}
+  \tablestyle
+  \begin{tabularx}{\textwidth}{@{}L{34mm}Y@{}}
+    \toprule
+    \textbf{Nhóm} & \textbf{Người dùng làm được gì} \\
+    \midrule
+    Tài khoản & Đăng ký, đăng nhập, ghi nhớ đăng nhập, đổi tên và mật khẩu \\
+    Ghép đôi & Gửi lời mời bằng mã 8 ký tự; đồng ý, từ chối hoặc hủy lời mời; đổi mã \\
+    Nhật ký & Viết vào dòng thời gian chung; sửa, thu hồi hoặc viết lại trong 5 phút; lưu nháp \\
+    Tặng sao & Tặng tối đa 10 sao mỗi ngày kèm lời nhắn; xem ví và lịch sử tặng \\
+    Bí mật & Viết, đặt giá, đổi giá, rút lại, xóa; dùng sao để mở bí mật của người kia \\
+    Sự kiện & Thêm ngày quan trọng của riêng mình; đếm theo ngày, tháng, năm hoặc sinh nhật; nhận nhắc nhở \\
+    Status & Đặt một dòng trạng thái dài tối đa 60 ký tự, tự hết hạn sau 24 giờ \\
+    Lưu & Giữ một bản sao trang nhật ký hoặc bí mật đã mở của người kia \\
+    Thông báo & Xem, đánh dấu đã đọc; riêng nhắc sự kiện được gửi thêm qua email \\
+    Chia tay và kỷ niệm & Tạm ngưng 72 giờ, khôi phục, đọc lại kho kỷ niệm \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Vòng đời dữ liệu}
+\label{sec:rules}
+
+\subsection{Vòng đời của cặp đôi}
+\label{sec:couplelife}
+
+Một cặp đôi đi qua ba trạng thái trong Hình~\ref{fig:couplestate}. Một người bấm chia tay là đủ để cặp chuyển sang \code{PAUSED}. Theo luật BR-BR-2, trong thời gian này hai người vẫn đọc được dữ liệu và lưu được nội dung muốn giữ; mọi thao tác ghi khác bị từ chối.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{08-couple-state.pdf}
+  \caption{Biểu đồ trạng thái của cặp đôi}
+  \label{fig:couplestate}
+\end{figure}
+
+\textbf{Quyền khôi phục chỉ thuộc về người đã bấm chia tay} (luật BR-BR-3). Người còn lại không thể tự đưa cặp đôi về trạng thái \code{ACTIVE}. Đủ 72 giờ, cặp chuyển sang \code{ENDED} và không quay lại được nữa; muốn bên nhau lần nữa thì hai người ghép đôi từ đầu, với dữ liệu trống.
+
+\subsection{Vòng đời của nhật ký và bí mật}
+\label{sec:contentlife}
+
+Trạng thái của một trang nhật ký hay một bí mật quyết định ai thấy và ai sửa được nó. Hình~\ref{fig:contentstate} vẽ hai vòng đời này khi cặp đôi đang \code{ACTIVE}; trạng thái kết thúc nghĩa là bản ghi đã bị xóa.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{09-diary-secret-state.pdf}
+  \caption{Biểu đồ trạng thái của trang nhật ký (a) và bí mật (b)}
+  \label{fig:contentstate}
+\end{figure}
+
+Trang nhật ký vừa viết có 5 phút để sửa trước khi người kia nhìn thấy. Người viết có thể đăng ngay, hoặc đưa trang về bản nháp để sửa bao lâu tùy ý. Theo luật BR-DI-3, trang đã công khai không thể sửa hay xóa cho tới khi cặp đôi kết thúc.
+
+Bí mật thì ngược lại: người viết luôn xóa được, kể cả khi đã bị mở. Nếu người đọc đã lưu bí mật đó, bản sao của họ vẫn còn, và người viết không được báo là bản sao này tồn tại.
+
+\section{Yêu cầu phi chức năng}
+\label{sec:nonfunctional}
+
+Hệ thống phải đáp ứng \textbf{bốn yêu cầu phi chức năng} dưới đây. Mỗi yêu cầu có một mã để đối chiếu với phần thiết kế ở Chương~\ref{chap:system} và Chương~\ref{chap:ui}.
+
+\begin{enumerate}[label=\textbf{NFR-\arabic*.}, leftmargin=18mm]
+  \item \textbf{Đảm bảo quyền riêng tư giữa hai người dùng.} Phản hồi đối với dữ liệu mà người gọi không có quyền xem phải trùng với phản hồi đối với dữ liệu không tồn tại. Không API nào được để lộ bản nháp hoặc bí mật chưa đặt giá của người kia. Yêu cầu này được giải quyết ở Mục~\ref{sec:auth}.
+  \item \textbf{Bảo mật tài khoản và phiên làm việc.} Mật khẩu phải được băm bằng BCrypt trước khi lưu. Mọi request thay đổi dữ liệu phải có token chống giả mạo request (CSRF) hợp lệ. Dữ liệu người dùng nhập phải được hiển thị dưới dạng văn bản để ngăn chèn mã độc vào trang (XSS). Yêu cầu này được giải quyết ở Mục~\ref{sec:auth} và Mục~\ref{sec:navigation}.
+  \item \textbf{Đảm bảo tính nhất quán dữ liệu khi xử lý đồng thời.} Khi nhiều request cùng cập nhật một dữ liệu, kết quả phải tương đương với kết quả khi các request được thực hiện lần lượt. Transaction thất bại phải được rollback toàn bộ, không để lại thay đổi một phần. Yêu cầu này được giải quyết ở Mục~\ref{sec:concurrency}.
+  \item \textbf{Đảm bảo hiệu lực đúng hạn của các mốc thời gian.} Trạng thái phụ thuộc thời gian phải được xác định tại thời điểm xử lý request, không phụ thuộc lịch chạy của tác vụ nền. Ví dụ, cặp đôi tạm ngưng đủ 72 giờ phải được coi là đã kết thúc kể cả khi tác vụ nền chưa ghi nhận. Yêu cầu này được giải quyết ở Mục~\ref{sec:design-decisions} và Mục~\ref{sec:jobs}.
+\end{enumerate}

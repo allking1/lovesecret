@@ -1,0 +1,36 @@
+% Event reminder (BR-EV-7, BR-EV-9) for an event that is due and not reminded yet: the e-mail leaves after COMMIT.
+% Numbers: 1 = timer, 2.x = one transaction, 3.x = the e-mail after the commit.
+% Left out: the "already reminded?" query and reading the recipient's address. Spring delivers the event after
+% the commit (@TransactionalEventListener) on a mail thread (@Async), hence the asynchronous message.
+\input{preamble-report}
+\begin{document}
+\begin{tikzpicture}[y=0.87mm]
+  \def\J{15}\def\S{44}\def\N{77}\def\D{100.5}\def\L{123}\def\E{145}
+  \foreach \x in {\J,\S,\N,\D,\L,\E} \draw[life] (\x,-1) -- (\x,-95);
+  \foreach \x/\w/\t in {\J/28/{:EventReminder\\Job}, \S/28/{:EventReminder\\Service}, \N/25/{:Notification\\Service},
+      \D/16/:MySQL, \L/25/{:Notification\\EmailListener}, \E/16/{:Email\\Sender}}
+    \node[head, minimum width=\w mm] at (\x,4) {\t};
+  \draw[bar] (\J-1.2,-6) rectangle (\J+1.2,-93);
+  \fill (1.2,-6) circle[radius=0.9]; \draw[sync] (2,-6) -- node[m] {1: 08:00} (\J-1.2,-6);
+  \fragment{-9}{-90}{1}{153}{loop}{mỗi sự kiện đến hạn và chưa nhắc}
+  \draw[draw=none, fill=white] (\J-1.2,-14) rectangle (\J+1.2,-90);
+  \draw (\J-1.2,-13.6) -- (\J-1.2,-90) (\J+1.2,-13.6) -- (\J+1.2,-90);
+  \draw[bar] (\S-1.2,-19) rectangle (\S+1.2,-81);
+  \draw[bar] (\N-1.2,-48) rectangle (\N+1.2,-60);
+  \draw[bar] (\L-1.2,-73) rectangle (\L+1.2,-88);
+  \draw[bar] (\E-1.2,-79) rectangle (\E+1.2,-85);
+  \draw[sync] (\J+1.2,-19) -- node[m] {2: remindIfDue(…)} (\S-1.2,-19);
+  \foreach \y/\t in {-30/2.2: SELECT couple … FOR SHARE, -36/2.3: SELECT event … FOR UPDATE, -42/2.4: INSERT event\_reminder}
+    \draw[sync] (\S+1.2,\y) -- node[m, inner ysep=0.5mm, outer ysep=0.2mm] {\t} (\D,\y);
+  % short labels stay left of the lifeline of NotificationService
+  \foreach \y/\t in {-24/2.1: BEGIN, -67/2.7: COMMIT}
+    { \draw[sync] (\S+1.2,\y) -- (\D,\y); \node[m, inner xsep=0pt] at (61.1,\y) {\t}; }
+  \draw[sync] (\S+1.2,-48) -- node[m] {2.5: notify(…)} (\N-1.2,-48);
+  \draw[sync] (\N+1.2,-57) -- node[m, inner xsep=0pt, align=center] {2.6: INSERT\\notification} (\D,-57);
+  \draw[reply] (\N-1.2,-60) -- (\S+1.2,-60);
+  \draw[async] (\S+1.2,-73) -- node[m, pos=0.575] {3: NotificationEmailRequested} (\L-1.2,-73);
+  \draw[reply] (\S-1.2,-81) -- node[m] {true} (\J+1.2,-81);
+  \draw[sync] (\L+1.2,-79) -- node[m] {3.1: send(…)} (\E-1.2,-79);
+  \draw[reply] (\E-1.2,-85) -- (\L+1.2,-85);
+\end{tikzpicture}
+\end{document}

@@ -30,6 +30,16 @@ Mở <http://localhost:8080>. Lần đầu Docker tải image `mysql:8.4`; conta
 
 Thử với hai người: mở một cửa sổ ở `http://localhost:8080` và một cửa sổ ở `http://127.0.0.1:8080` (hai địa chỉ có cookie riêng), tạo hai tài khoản, rồi dùng mã ghép đôi của người này để gửi lời mời từ người kia.
 
+### Dữ liệu demo
+
+Tắt app, giữ Docker chạy, rồi chạy:
+
+```bash
+./mvnw test -Dtest=DemoDataSeeder -Ddemo.seed=true
+```
+
+Lệnh này **xóa sạch CSDL dev** rồi tạo cặp đôi Gia (`gia@gmail.com`) và Quỳnh (`quynh@gmail.com`), mật khẩu `12345678`: gần 700 ngày nhật ký, tặng sao, Bí mật, Sự kiện, một lần chia tay đã thành Kỷ niệm và một lần khôi phục. Mọi thao tác đi qua REST API thật với đồng hồ được tua về đúng thời điểm trong kịch bản [`src/test/resources/demo/demo-story.yml`](src/test/resources/demo/demo-story.yml), nên số dư, giới hạn theo ngày, trạng thái và thông báo đều do chính code nghiệp vụ tính. Mốc thời gian tính lùi từ lúc chạy (Status chỉ sống 24 giờ, hôm chạy là sinh nhật Gia), nên chạy lại vào sáng hôm demo. Email chỉ ghi ra log; khi demo cũng nên để `MAIL_DELIVERY=log` vì hai địa chỉ trên là Gmail thật của người khác.
+
 ### Biến môi trường
 
 Đặt trong môi trường hoặc trong file `.env` ở thư mục gốc (đã nằm trong `.gitignore`), mỗi dòng `TÊN=giá trị`:

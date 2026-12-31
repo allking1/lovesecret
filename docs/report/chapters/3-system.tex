@@ -1,0 +1,361 @@
+\chapter{Thiết kế và xây dựng hệ thống}
+\label{chap:system}
+
+\section{Kiến trúc và công nghệ}
+\label{sec:architecture}
+
+LoveSecret là một ứng dụng Spring Boot duy nhất, phục vụ cả giao diện tĩnh lẫn REST API. Mã nguồn chia thành \textbf{10 module} theo chức năng, mỗi module gồm \textbf{ba tầng}:
+
+\begin{itemize}
+  \item \textbf{controller} nhận request và trả kết quả;
+  \item \textbf{service} xử lý nghiệp vụ;
+  \item \textbf{repository} đọc ghi cơ sở dữ liệu (CSDL).
+\end{itemize}
+
+Cách tổ chức này thường gọi là modular monolith: chỉ chạy một tiến trình, nhưng ranh giới giữa các phần vẫn rõ. Hình~\ref{fig:architecture} vẽ các thành phần và chiều phụ thuộc.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics{02-architecture.pdf}
+  \caption{Kiến trúc của LoveSecret}
+  \label{fig:architecture}
+\end{figure}
+
+Các module chỉ gọi nhau qua gói \code{api} của module kia, và chỉ gọi theo chiều đi xuống trong hình. Module \code{secret} muốn trừ sao thì gọi \code{StarWalletApi} chứ không đọc thẳng bảng \code{star_wallet}. Một gói dùng chung tên là \code{common}, không vẽ trong hình, chứa cấu hình, bảo mật và xử lý lỗi; gói này không phụ thuộc module nào.
+
+Quy tắc trên được kiểm tra tự động. ArchUnit~\cite{archunit} đọc mã đã biên dịch và báo kiểm thử thất bại nếu có module phụ thuộc vòng, có lời gọi bỏ qua \code{api}, hoặc có entity bị trả ra ngoài controller. Bảng~\ref{tab:tech} nêu lý do lựa chọn các công nghệ chính trong số những công cụ đã liệt kê ở Bảng~\ref{tab:tools}.
+
+\begin{table}[H]
+  \centering
+  \caption{Lý do lựa chọn công nghệ}
+  \label{tab:tech}
+  \tablestyle
+  \begin{tabularx}{\textwidth}{@{}L{53mm}Y@{}}
+    \toprule
+    \textbf{Công nghệ} & \textbf{Lý do lựa chọn} \\
+    \midrule
+    Java 25, Spring Boot 4.1.2 & Cung cấp sẵn transaction, bảo mật và lập lịch tác vụ; phù hợp mục đích học Spring Boot của đồ án \\
+    Spring Data JPA, Hibernate 7 & Giảm mã truy cập dữ liệu, vẫn cho phép viết truy vấn riêng khi cần khóa \\
+    Spring Security 7 & Hỗ trợ session và CSRF; mặc định chặn mọi đường dẫn chưa được khai báo \\
+    MySQL 8.4 (InnoDB) & Có khóa mức dòng, ràng buộc CHECK và UNIQUE \\
+    Flyway & Lược đồ được định nghĩa bằng 17 tệp SQL viết tay và có phiên bản; Hibernate chỉ đối chiếu, không tự sửa bảng \\
+    HTML, CSS, JavaScript thuần & Tệp tĩnh cùng nguồn gốc với API nên không cần CORS và bước đóng gói \\
+    Testcontainers & Kiểm thử chạy trên MySQL thật, vì cơ chế khóa của InnoDB khác CSDL nhúng \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Cơ sở dữ liệu}
+\label{sec:database}
+
+\subsection{Mô hình dữ liệu}
+
+CSDL có 16 bảng xoay quanh hai bảng \code{users} và \code{couple} như Hình~\ref{fig:erd}. Bên trái là dữ liệu của từng người, tồn tại kể cả khi chưa ghép đôi. Bên phải là dữ liệu của cặp đôi, bị xóa khi cặp kết thúc. Bảng \code{archive} nối với cả hai phía, vì mỗi kho kỷ niệm thuộc về một người và sinh ra từ một cặp.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics{03-erd.pdf}
+  \caption{Sơ đồ quan hệ tổng thể của 16 bảng}
+  \label{fig:erd}
+\end{figure}
+
+Để hình dễ đọc, các khóa ngoại chỉ người viết hay người nhận trỏ về \code{users} được lược bớt. Bảng \code{notification} cũng có quan hệ với \code{users}, nhưng trong CSDL quan hệ này không còn khóa ngoại. Khi chèn một dòng con, InnoDB khóa chia sẻ dòng cha để kiểm tra khóa ngoại; thông báo gửi cho người thứ ba vì thế kéo theo khóa trên dòng \code{users} của họ và có thể gây deadlock khi nhiều lời mời được đồng ý cùng lúc.
+
+Hình~\ref{fig:erdcore} đi vào chi tiết chín bảng cốt lõi. Bảng \code{users} còn bốn cột phục vụ bảo mật và ghép đôi, được thay bằng dấu ba chấm. Cột \code{source_id} của \code{saved_item} không phải khóa ngoại, vì nó trỏ tới \code{diary_entry} hoặc \code{secret} tùy theo \code{source_type}, và bản gốc có thể đã bị xóa.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{16-erd-core-tables.pdf}
+  \caption{Chi tiết chín bảng cốt lõi}
+  \label{fig:erdcore}
+\end{figure}
+
+\subsection{Các quyết định thiết kế}
+\label{sec:design-decisions}
+
+Ba quyết định dưới đây ảnh hưởng tới nhiều chức năng nhất:
+
+\begin{enumerate}
+  \item \textbf{Một người chỉ thuộc một cặp.} Cột \code{users.current_couple_id} giữ luật này bằng cách trỏ tới cặp hiện tại. Khi tạo cặp, câu lệnh \code{UPDATE} chỉ gán giá trị cho người đang có cột này trống và phải đổi đúng hai dòng; đổi được ít hơn nghĩa là có người đã vào cặp khác, và cả transaction bị hủy. Bảng \code{couple} có thêm ràng buộc \code{user1_id < user2_id}. Nhờ đó mỗi cặp chỉ có một cách lưu.
+  \item \textbf{Bài đã lưu là một bản sao.} Khi người đọc lưu một bí mật, hệ thống chép nội dung vào \code{saved_item} chứ không lưu đường dẫn tới bản gốc. Người viết xóa bí mật sau đó thì bản đã lưu không mất. Nội dung chỉ lưu được khi đã công khai hoặc đã mở, tức là không còn sửa được, nên bản sao luôn khớp với bản gốc. Kho kỷ niệm cũng áp dụng cách này.
+  \item \textbf{Trạng thái phụ thuộc thời gian được suy ra, không lưu vào bảng.} Bảng \code{diary_entry} chỉ có một mốc là \code{publish_at}. Cột trống nghĩa là bản nháp, thời điểm hiện tại nhỏ hơn \code{publish_at} nghĩa là còn sửa được, còn lại là đã công khai. Nhờ vậy trang nhật ký hiện ra cho người kia đúng phút thứ năm mà không cần tác vụ nền nào.
+\end{enumerate}
+
+Mọi danh sách đều phân trang bằng \textbf{con trỏ}, mỗi lần 20 mục. Con trỏ ghi lại thời điểm và id của mục cuối cùng đã thấy, và truy vấn sau lấy những mục đứng sau nó. Nếu người kia vừa viết thêm một trang, danh sách đang cuộn không bị lặp hay sót mục như khi phân trang theo số thứ tự. Bảng~\ref{tab:indexes} nêu ba index chính; thứ tự cột của hai index cuối khớp với điều kiện lọc và thứ tự sắp xếp của danh sách.
+
+\begin{table}[H]
+  \centering
+  \caption{Ba index phục vụ các truy vấn chạy thường xuyên}
+  \label{tab:indexes}
+  \tablestyle
+  \begin{tabularx}{\textwidth}{@{}L{24mm}L{62mm}Y@{}}
+    \toprule
+    \textbf{Bảng} & \textbf{Các cột của index} & \textbf{Truy vấn được phục vụ} \\
+    \midrule
+    notification & user_id, read_at & Đếm thông báo chưa đọc, 30 giây một lần \\
+    diary_entry & couple_id, written_at, id & Dòng thời gian, mới nhất trước \\
+    secret & couple_id, author_id, sealed_at, id & Bí mật của người kia, mới đặt giá trước \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{REST API và bảo mật}
+\label{sec:api}
+
+\subsection{Thiết kế REST API}
+
+Backend có 59 endpoint, đều nằm dưới \code{/api} và trao đổi bằng JSON. Đường dẫn đặt theo tài nguyên, phương thức HTTP nói lên thao tác.
+
+Lỗi luôn trả về cùng một dạng gồm mã cố định và một câu tiếng Việt. Giao diện dùng \code{code} để xử lý và hiện nguyên văn \code{message} cho người dùng. Ví dụ, khi giá bí mật vừa đổi, máy chủ trả mã 409 với nội dung:
+
+
+\begin{center}
+\small\setlength{\fboxsep}{8pt}%
+\fbox{\begin{minipage}{0.9\textwidth}\ttfamily
+\{"code": "SECRET\_PRICE\_CHANGED",\\
+\hspace*{1.1ex}"message": "Giá vừa đổi thành 7 sao. Xem lại rồi mở nhé."\}
+\end{minipage}}
+\end{center}
+
+Hệ thống có 35 mã lỗi, liệt kê cùng thông báo tương ứng ở Phụ lục~\ref{app:errors}. Bảng~\ref{tab:api} thống kê số endpoint theo module; danh sách đầy đủ ở Phụ lục~\ref{app:api}.
+
+\begin{table}[H]
+  \centering
+  \caption{Số endpoint theo module}
+  \label{tab:api}
+  \tablestyle
+  \begin{tabularx}{\textwidth}{@{}L{24mm}R{18mm}@{\hspace{8mm}}Y@{}}
+    \toprule
+    \textbf{Module} & \textbf{Số lượng} & \textbf{Ví dụ} \\
+    \midrule
+    auth & 8 & \code{POST /api/sessions}: đăng nhập \\
+    pairing & 8 & \code{POST /api/pair-requests/\{id\}/accept}: đồng ý lời mời \\
+    diary & 10 & \code{POST /api/diary-entries/\{id\}/publish}: đăng ngay \\
+    secret & 8 & \code{POST /api/secrets/\{id\}/open}: mở bí mật \\
+    star & 4 & \code{POST /api/star-gifts}: tặng sao \\
+    event & 5 & \code{PATCH /api/events/\{id\}}: sửa sự kiện \\
+    status & 3 & \code{PUT /api/statuses/me}: đặt status \\
+    saved & 4 & \code{POST /api/saved-items}: lưu một bản sao \\
+    notification & 4 & \code{GET /api/notifications/unread-count}: đếm chưa đọc \\
+    breakup & 5 & \code{POST /api/couples/current/breakup}: chia tay \\
+    \midrule
+    \textbf{Tổng} & \textbf{59} & \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Xác thực và phân quyền}
+\label{sec:auth}
+
+\textbf{Session cookie.} Mật khẩu chỉ được lưu dưới dạng chuỗi băm BCrypt. Sau khi đăng nhập, máy chủ tạo session và gửi mã session trong một cookie \code{HttpOnly}, tức là JavaScript không đọc được. Tài liệu của OWASP khuyên không lưu mã session trong \code{localStorage}, vì mọi đoạn mã chạy trên trang đều đọc được nó~\cite{owasp-html5}. Giao diện và API có cùng nguồn gốc nên session cookie là đủ, và máy chủ thu hồi được các session khác ngay khi người dùng đổi mật khẩu. Một JWT tự chứa vẫn dùng được tới lúc hết hạn, trừ khi máy chủ giữ thêm một danh sách thu hồi.
+
+\textbf{Token CSRF.} Cookie được trình duyệt tự gửi kèm, nên một trang web khác có thể lợi dụng nó để gửi request giả mạo. Để chặn việc này, Spring Security đặt thêm một token CSRF trong cookie mà JavaScript đọc được, và giao diện phải chép token vào header của mỗi request ghi. Đây là cấu hình dành cho ứng dụng một trang trong tài liệu của Spring Security~\cite{spring-csrf}. Trang web khác không đọc được cookie của LoveSecret nên không tạo được header này.
+
+\textbf{Phân quyền.} Hình~\ref{fig:authz} trình bày thứ tự kiểm tra một request tới dữ liệu của cặp đôi. Bộ lọc của Spring Security đảm nhận bước 1 và 2. Bước 3 và 4 nằm trong một service dùng chung là \code{CoupleAccessService}, nên luật tạm ngưng chỉ cài đặt ở một nơi; bước 4 áp dụng cho thao tác ghi, trừ lưu và bỏ lưu. Bước 5 và 6 do từng module thực hiện, vì quyền xem và quyền thao tác phụ thuộc loại dữ liệu. Nhánh từ chối mang chữ a.
+
+\textbf{Mã 404 và 403} được phân biệt có chủ đích:
+
+\begin{itemize}
+  \item \textbf{404} khi người gọi không được thấy dữ liệu. Bí mật chưa đặt giá của người kia trả về 404, giống hệt một id không tồn tại.
+  \item \textbf{403} khi người gọi thấy được dữ liệu nhưng không được làm thao tác đó, ví dụ sửa một trang nhật ký người kia đã công khai.
+\end{itemize}
+
+Việc gửi lời mời cũng áp dụng nguyên tắc này: luật BR-PR-5 quy định một thông báo chung cho mọi trường hợp thất bại, để người dò mã không biết mã đó có tồn tại hay không. Mỗi người còn bị giới hạn 10 lần gửi mỗi ngày, tính cả lần thất bại.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{10-authorization-report.pdf}
+  \caption{Thứ tự kiểm tra một request tới dữ liệu của cặp đôi}
+  \label{fig:authz}
+\end{figure}
+
+\section{Xử lý đồng thời}
+\label{sec:concurrency}
+
+\subsection{Transaction và khóa trong InnoDB}
+
+InnoDB có \textbf{hai loại khóa} trên một dòng~\cite{mysql-locking}:
+
+\begin{itemize}
+  \item \textbf{Khóa chia sẻ,} lấy bằng \code{SELECT … FOR SHARE}: nhiều transaction giữ được cùng lúc, nhưng không ai sửa được dòng đó cho tới khi các transaction ấy kết thúc.
+  \item \textbf{Khóa độc quyền,} lấy bằng \code{SELECT … FOR UPDATE} hoặc \code{UPDATE}: transaction khác muốn khóa cùng dòng phải chờ.
+\end{itemize}
+
+Cả hai loại chỉ được nhả khi commit hoặc rollback. Ba nguyên tắc dưới đây được áp dụng cho mọi thao tác ghi quan trọng:
+
+\begin{enumerate}
+
+  \item \textbf{Dùng mức cô lập \code{READ COMMITTED}.} Ở mức này, mỗi câu \code{SELECT} thấy những gì đã commit cho tới lúc nó chạy. Ở mức mặc định \code{REPEATABLE READ}, các câu đọc thường trong một transaction dùng lại ảnh chụp của lần đọc đầu tiên~\cite{mysql-isolation}, nên sau khi chờ khóa xong, chúng vẫn có thể thấy dữ liệu cũ.
+
+  \item \textbf{Khóa theo một thứ tự cố định.} Deadlock xảy ra khi hai transaction giữ khóa mà bên kia đang chờ. Cách phòng chính là mọi transaction khóa dữ liệu theo cùng một thứ tự~\cite{mysql-deadlock}. Trong LoveSecret, thao tác trên dữ liệu của cặp đôi luôn khóa dòng \code{couple} trước rồi mới tới các bảng khác. Khi ghép đôi phải khóa hai dòng \code{users}, dòng có id nhỏ hơn được khóa trước.
+
+  \item \textbf{Dùng dòng \code{couple} làm điểm đồng bộ.} Mỗi thao tác ghi giữ khóa chia sẻ trên dòng này, còn chia tay cần khóa độc quyền. Một trang nhật ký đang được ghi sẽ hoàn tất trước khi cặp chuyển sang \code{PAUSED}; request tới sau đọc được trạng thái mới và bị từ chối.
+\end{enumerate}
+
+\subsection{Mở bí mật}
+\label{sec:opensecret}
+
+Thao tác mở bí mật cập nhật \textbf{ba bảng}:
+
+\begin{itemize}
+  \item \code{secret} đổi trạng thái sang \code{OPENED};
+  \item \code{star_wallet} bị trừ sao;
+  \item \code{notification} có thêm một dòng báo cho người viết.
+\end{itemize}
+
+Theo luật BR-SC-7, ba thay đổi này là một thao tác nguyên tử nên nằm trong cùng một transaction. Hình~\ref{fig:opensecret} trình bày các câu lệnh theo thứ tự thực thi, đánh số từ 1.1 tới 1.8. Khung \code{break} là nhánh kết thúc sớm: khi điều kiện trong ngoặc vuông đúng, phần bên dưới khung không được thực thi. Thông điệp trong khung mang thêm chữ cái, ví dụ 1.3a.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{11-open-secret-sequence.pdf}
+  \caption{Biểu đồ tuần tự khi mở một bí mật}
+  \label{fig:opensecret}
+\end{figure}
+
+Theo luật BR-SC-8, request mang theo giá mà người đọc đang thấy trên màn hình. Nếu người viết vừa đổi giá từ 5 lên 7 sao, hai giá không khớp và request bị từ chối ở thông điệp 1.3b, nên người đọc không bị trừ nhiều hơn số sao đã chấp nhận. Bí mật đã được mở từ trước thì request vẫn trả về thành công, vì thao tác lặp lại không làm thay đổi dữ liệu.
+
+Khóa trên dòng \code{secret} phát huy tác dụng khi hai request tới cùng lúc, như Hình~\ref{fig:concurrentopen}. Thông điệp của lượt~1 mang số 1.1 tới 1.5, của lượt~2 mang số 2.1 và 2.2. Tại thông điệp 2.1, lượt~2 phải chờ vì lượt~1 đang giữ khóa. Sau khi lượt~1 commit, lượt~2 đọc được trạng thái \code{OPENED} và trả về nội dung mà không thay đổi ví. Nếu bỏ khóa, cả hai lượt đều đọc thấy \code{SEALED} và ví có thể bị trừ 10 sao.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{12-concurrent-open-sequence.pdf}
+  \caption{Hai lượt mở cùng một bí mật: ví có 20 sao, giá 5 sao}
+  \label{fig:concurrentopen}
+\end{figure}
+
+Số liệu trong hình lấy từ ca kiểm thử TC-CC-04. Ca này cho hai luồng cùng mở một bí mật, rồi đọc lại CSDL: ví còn 15 sao, và người viết nhận đúng một thông báo. Hình lược bớt bước khóa \code{couple} và lệnh tạo thông báo. Bản thân bảng ví có ràng buộc \code{balance >= 0}, nên dù mã Java có sai thì số dư cũng không thể âm.
+
+\subsection{Đồng ý lời mời ghép đôi}
+\label{sec:accept}
+
+Khi một lời mời được đồng ý, luật BR-PR-11 yêu cầu kiểm tra lại toàn bộ điều kiện: cả hai người chưa có cặp và lời mời còn hiệu lực. Các điều kiện này có thể thay đổi bất cứ lúc nào, vì người gửi có thể hủy lời mời hoặc vừa ghép đôi với người thứ ba.
+
+Hình~\ref{fig:accept} trình bày quy trình xử lý, trong đó A là người gửi và B là người nhận. Bước 1 chạy trước transaction chính, để một cặp cũ đã hết 72 giờ tạm ngưng không cản trở việc ghép đôi mới. Các bước 2.1 tới 4 nằm trong cùng một transaction. Ở mỗi nút quyết định, nhánh lỗi mang chữ a, rollback mọi thay đổi và trả về một mã lỗi. Nhánh 2.1a trả về 404 cho người không liên quan tới lời mời, 403 cho chính người gửi.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{18-accept-request-activity.pdf}
+  \caption{Biểu đồ hoạt động khi đồng ý lời mời ghép đôi}
+  \label{fig:accept}
+\end{figure}
+
+\textbf{Bước 2.2} ngăn hai lượt đồng ý có chung một người chạy song song. Giả sử B đồng ý hai lời mời ở hai tab: cả hai lượt đều cần khóa dòng của B, nên lượt sau phải chờ và phát hiện B đã có cặp ở bước 2.3.
+
+\textbf{Bước 2.5} xử lý trường hợp lời mời bị hủy cùng lúc, vì thao tác hủy không khóa bảng \code{users}. Câu \code{UPDATE} chỉ đổi trạng thái khi lời mời còn \code{PENDING} và chưa quá hạn. MySQL kiểm tra điều kiện và ghi trong cùng một câu lệnh, nên chỉ một trong hai thao tác thành công; thao tác còn lại nhận kết quả 0 dòng và trả về lỗi.
+
+\section{Kết thúc cặp đôi và tác vụ nền}
+\label{sec:ending}
+
+\subsection{Kết thúc cặp đôi}
+\label{sec:endingcouple}
+
+Khi cặp đôi tạm ngưng đủ 72 giờ, hệ thống thực hiện quy trình trong Hình~\ref{fig:ending}. Bước 1 chỉ đổi trạng thái nếu cặp vẫn đang \code{PAUSED} và đã đủ giờ. Nếu hai tiến trình cùng kết thúc một cặp, chỉ một tiến trình đổi được dòng; tiến trình còn lại nhận kết quả 0 dòng ở bước 2 và dừng. Câu lệnh ở bước 1 giữ khóa trên dòng \code{couple} tới khi commit, nên không có bài nào được lưu thêm trong khi dữ liệu đang được sao chép.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{13-ending-activity-report.pdf}
+  \caption{Biểu đồ hoạt động khi kết thúc một cặp đôi}
+  \label{fig:ending}
+\end{figure}
+
+Bản sao của cả hai người được gom đủ ở bước 3 rồi hệ thống mới xóa dữ liệu ở bước 5. Nếu xóa ngay sau khi sao chép cho người thứ nhất, bài đã lưu của người thứ hai có thể bị mất. Toàn bộ quy trình nằm trong một transaction, nên khi có lỗi trong quá trình xử lý, dữ liệu trở về trạng thái ban đầu.
+
+Dữ liệu của cặp thuộc sáu module khác nhau. Hình~\ref{fig:endingmodules} phân rã các bước 3, 4 và 5 theo module thực hiện. Theo luật BR-BR-4, kho kỷ niệm của mỗi người gồm bài người đó viết và bài của người kia mà người đó đã lưu. Vì vậy chỉ \code{diary}, \code{secret} và \code{saved} trả về bản sao (bước 3.2a); ba module còn lại trả về danh sách rỗng (bước 3.2b).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{19-ending-modules-activity.pdf}
+  \caption{Biểu đồ hoạt động sao chép và xóa dữ liệu theo module}
+  \label{fig:endingmodules}
+\end{figure}
+
+Module \code{breakup} không phụ thuộc trực tiếp vào sáu module này. Module công bố interface \code{EndedCoupleData}, mỗi module có dữ liệu của cặp tự cài đặt interface đó, và các bước 3.1, 5.1 gọi qua interface. Nhờ vậy, khi thêm một chức năng mới có dữ liệu của cặp, mã nguồn của \code{breakup} không phải thay đổi. Một kiểm thử tự động quét mọi bảng có cột \code{couple_id} sau khi cặp kết thúc để phát hiện module chưa cài đặt interface.
+
+\subsection{Tác vụ nền và email nhắc sự kiện}
+\label{sec:jobs}
+
+Hệ thống có \textbf{ba tác vụ nền}:
+
+\begin{enumerate}
+  \item đóng lời mời quá hạn, chạy mỗi 10 phút;
+  \item kết thúc các cặp đã tạm ngưng đủ 72 giờ, chạy mỗi 10 phút;
+  \item nhắc sự kiện, chạy lúc 08:00 mỗi ngày.
+\end{enumerate}
+
+Hai tác vụ đầu chỉ ghi nhận trạng thái: lời mời quá 72 giờ bị từ chối kể cả khi tác vụ chưa chạy, vì mọi thao tác đều tính lại trạng thái từ mốc thời gian.
+
+Hình~\ref{fig:reminder} trình bày quy trình xử lý một lần nhắc: thông điệp 2.1 tới 2.7 nằm trong một transaction, thông điệp 3 và 3.1 gửi email sau đó. Bảng \code{event_reminder} có ràng buộc UNIQUE trên bộ ba sự kiện, ngày mốc và số ngày báo trước, nên tác vụ chạy hai lần cũng chỉ nhắc một lần.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{15-event-reminder-sequence.pdf}
+  \caption{Biểu đồ tuần tự khi nhắc một sự kiện đến hạn}
+  \label{fig:reminder}
+\end{figure}
+
+Email được gửi sau khi commit, trên một luồng riêng. Nếu gửi trong transaction, một lần rollback sẽ để lại email về thông báo không tồn tại, và khóa trong CSDL bị giữ suốt thời gian chờ máy chủ thư. Spring giữ lại sự kiện \code{NotificationEmailRequested} và chỉ chuyển nó cho lớp gửi thư khi transaction đã commit~\cite{spring-txevent}. Đổi lại, email gửi lỗi thì chỉ được ghi vào log chứ không gửi lại; người dùng vẫn thấy lời nhắc trên trang Thông báo.
+
+\section{Kiểm thử}
+\label{sec:testing}
+
+\subsection{Phương pháp}
+
+\textbf{Kiểm thử tích hợp} gọi API qua đủ các lớp bảo mật, service và CSDL. MySQL 8.4 chạy trong container do Testcontainers~\cite{testcontainers} khởi động, cùng phiên bản với môi trường phát triển. Những luật về thời gian dùng một đồng hồ giả lập: thay vì chờ 72 giờ, kiểm thử chỉnh đồng hồ tới đúng giờ thứ 72.
+
+\textbf{Kiểm thử đồng thời} đồng bộ nhiều luồng để chúng bắt đầu cùng lúc. Với tình huống cần thứ tự cụ thể, một transaction được giữ lại trước khi commit cho tới khi MySQL báo transaction kia đang chờ khóa. Mỗi luồng có thời hạn 30 giây, nên khi xảy ra deadlock, kiểm thử thất bại và không chờ vô hạn.
+
+\textbf{Tên kiểm thử} có mã luật ở đầu, như \code{BR_SC_7_openTwiceAtOnce_spendsOnce}. Trong 85 luật, 82 luật có mã xuất hiện trong mã kiểm thử. Ba luật còn lại không có hành vi kiểm thử tự động được: BR-DI-5 nói những gì nhật ký không có, BR-SG-8 và BR-SC-15 mô tả cách hiển thị.
+
+\textbf{Mã ca kiểm thử} trong báo cáo có dạng \code{TC-<nhóm>-<số>}. Nhóm trùng với nhóm của mã luật, ví dụ TC-SC-01 thuộc nhóm luật bí mật; riêng \code{SEC} là nhóm bảo mật và \code{CC} là nhóm đồng thời. Phụ lục~\ref{app:testcases} liệt kê các ca tiêu biểu theo mã này.
+
+\subsection{Kết quả}
+
+Lần chạy toàn bộ gần nhất có 836 lượt kiểm thử, tất cả đều đạt. Bảng~\ref{tab:tests} chia số này theo module. Module \code{common} có nhiều kiểm thử nhất vì chứa phần kiểm tra bảo mật, định dạng lỗi và chuẩn hóa chữ dùng chung.
+
+\begin{table}[H]
+  \centering
+  \caption{Số lượt kiểm thử theo module}
+  \label{tab:tests}
+  \tablestyle
+  \begin{tabularx}{\textwidth}{@{}Y R{16mm} @{\hspace{14mm}} Y R{16mm}@{}}
+    \toprule
+    \textbf{Module} & \textbf{Số lượt} & \textbf{Module} & \textbf{Số lượt} \\
+    \midrule
+    common & 164 & star & 46 \\
+    pairing & 127 & notification & 33 \\
+    auth & 93 & status & 31 \\
+    secret & 82 & saved & 17 \\
+    diary & 79 & Quy tắc kiến trúc & 34 \\
+    event & 68 & Khởi động, công cụ kiểm thử & 6 \\
+    breakup & 56 & \textbf{Tổng} & \textbf{836} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Trong đó có 69 kiểm thử đồng thời nằm ở 9 lớp: tám lớp cho các luồng chạy song song, một lớp dựng sẵn thứ tự xen kẽ giữa hai thao tác ghép đôi. Một số kiểm thử được lặp lại nhiều lần để tăng khả năng xảy ra tranh chấp, nên tổng cộng có 166 lượt chạy. Bảng~\ref{tab:racetests} tóm tắt mười tình huống chính cùng cơ chế xử lý; các mã TC-CC được dùng lại ở Phụ lục~\ref{app:testcases}.
+
+\begin{table}[H]
+  \centering
+  \caption{Các tình huống đồng thời chính đã kiểm thử}
+  \label{tab:racetests}
+  \tablestyle
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabularx}{\textwidth}{@{}L{18.5mm}L{18mm}L{37mm}L{34mm}Y@{}}
+    \toprule
+    \textbf{ID} & \textbf{Luật} & \textbf{Tình huống} & \textbf{Cơ chế} & \textbf{Kết quả} \\
+    \midrule
+    TC-CC-01 & BR-PR-11 & Đồng ý hai lời mời cùng lúc & Khóa hai dòng \code{users} & Chỉ một cặp được tạo \\
+    TC-CC-02 & BR-PR-11 & Đồng ý đúng lúc người gửi hủy & \code{UPDATE} có điều kiện & Chỉ một thao tác thành công \\
+    TC-CC-03 & BR-SG-2 & Hai lượt tặng vượt 10 sao một ngày & \code{UPDATE} có điều kiện trên bộ đếm ngày & Lượt vượt bị từ chối \\
+    TC-CC-04 & BR-SC-7 & Mở một bí mật hai lần cùng lúc & Khóa dòng \code{secret} & Trừ sao một lần \\
+    TC-CC-05 & BR-SC-6 & Mở hai bí mật khi sao chỉ đủ một & Khóa dòng \code{star_wallet} & Một bí mật được mở \\
+    TC-CC-06 & BR-SC-8 & Mở đúng lúc đổi giá & Khóa dòng \code{secret}, so sánh giá & Báo giá mới, không trừ sao \\
+    TC-CC-07 & BR-BR-2 & Ghi đúng lúc người kia chia tay & Khóa chia sẻ dòng \code{couple} & Ghi xong trước, hoặc bị từ chối \\
+    TC-CC-08 & BR-BR-3 & Khôi phục đúng lúc hết 72 giờ & \code{UPDATE} có điều kiện & Chỉ một trạng thái: \code{ACTIVE} hoặc \code{ENDED} \\
+    TC-CC-09 & BR-BR-7 & Kết thúc một cặp hai lần cùng lúc & \code{UPDATE} có điều kiện, UNIQUE & Mỗi người một kho kỷ niệm \\
+    TC-CC-10 & BR-EV-8 & Tạo sự kiện thứ 100 ở hai tab & Khóa dòng \code{users} rồi mới đếm & Dừng đúng ở 100 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Các kiểm thử này xác nhận hành vi trong những tình huống đã liệt kê, không phải mọi tình huống có thể xảy ra. Đồ án chưa đo thời gian phản hồi hay sức chịu tải khi có nhiều cặp đôi dùng cùng lúc.

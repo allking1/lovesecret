@@ -1,0 +1,108 @@
+\chapter{Mã lỗi và thông báo lỗi}
+\label{app:errors}
+
+Thông báo trong hai bảng dưới đây được trích nguyên văn từ ứng dụng, nên giữ giọng văn hiển thị cho người dùng. Phần trong ngoặc vuông là giá trị thay đổi theo từng trường hợp; dấu gạch chéo ngăn cách các thông báo khác nhau của cùng một mã. Bảng~\ref{tab:errors} liệt kê 35 mã lỗi của hệ thống.
+
+{\tablestyle\renewcommand{\arraystretch}{1.0}
+\setlength{\LTleft}{0pt}\setlength{\LTright}{0pt}
+\begin{longtable}{@{}L{37.2mm}@{\hspace{3mm}}L{11.8mm}@{\hspace{3mm}}L{52mm}@{\hspace{3mm}}L{45mm}@{}}
+  \caption{Danh sách 35 mã lỗi}\label{tab:errors}\\
+  \toprule
+  \textbf{Mã lỗi} & \textbf{HTTP} & \textbf{Thông báo} & \textbf{Trường hợp} \\
+  \midrule
+  \endfirsthead
+  \caption[]{Danh sách 35 mã lỗi (tiếp)}\\
+  \toprule
+  \textbf{Mã lỗi} & \textbf{HTTP} & \textbf{Thông báo} & \textbf{Trường hợp} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  \multicolumn{4}{@{}l}{\textbf{Lỗi chung}} \\*
+  \texttt{\footnotesize VALIDATION\_\allowbreak{}ERROR} & 400 & Dữ liệu không hợp lệ. & Dữ liệu gửi lên sai định dạng hoặc vượt giới hạn; thông báo của từng ô nằm trong trường \code{fields} \\*
+  \texttt{\footnotesize UNAUTHENTICATED} & 401 & Bạn cần đăng nhập để tiếp tục. & Chưa đăng nhập hoặc phiên đã hết hạn \\
+  \texttt{\footnotesize FORBIDDEN} & 403 & Bạn không có quyền thực hiện thao tác này. & Thấy được dữ liệu nhưng thao tác thuộc về người kia, ví dụ người gửi tự đồng ý lời mời \\
+  \texttt{\footnotesize CSRF\_\allowbreak{}INVALID} & 403 & Phiên làm việc không hợp lệ, vui lòng tải lại trang. & Request ghi thiếu token CSRF hoặc token sai \\
+  \texttt{\footnotesize NOT\_\allowbreak{}FOUND} & 404 & Không tìm thấy dữ liệu. & Dữ liệu không tồn tại hoặc người gọi không được phép biết dữ liệu tồn tại \\
+  \texttt{\footnotesize METHOD\_\allowbreak{}NOT\_\allowbreak{}ALLOWED} & 405 & Thao tác không được hỗ trợ. & Đường dẫn đúng nhưng sai phương thức HTTP \\
+  \texttt{\footnotesize UNSUPPORTED\_\allowbreak{}MEDIA\_\allowbreak{}TYPE} & 415 & Định dạng dữ liệu không được hỗ trợ. & Nội dung gửi lên không phải JSON \\
+  \texttt{\footnotesize CONFLICT} & 409 & Dữ liệu vừa thay đổi, vui lòng thử lại. & Hai request cùng thay đổi một dữ liệu và CSDL từ chối một request \\
+  \texttt{\footnotesize REQUEST\_\allowbreak{}REJECTED} & 4xx & Yêu cầu không hợp lệ. & Các lỗi 4xx khác do framework phát hiện, giữ nguyên mã HTTP gốc \\*
+  \texttt{\footnotesize INTERNAL\_\allowbreak{}ERROR} & 500 & Đã có lỗi xảy ra, vui lòng thử lại sau. & Lỗi không lường trước ở máy chủ \\
+  \addlinespace[3pt]
+  \multicolumn{4}{@{}l}{\textbf{Tài khoản}} \\*
+  \texttt{\footnotesize EMAIL\_\allowbreak{}TAKEN} & 409 & Email này đã được dùng cho một tài khoản khác. & Đăng ký bằng email đã có tài khoản (BR-AC-1) \\*
+  \texttt{\footnotesize BAD\_\allowbreak{}CREDENTIALS} & 401 & Email hoặc mật khẩu không đúng. & Sai email hoặc sai mật khẩu, không phân biệt (BR-AC-5) \\
+  \texttt{\footnotesize LOGIN\_\allowbreak{}LOCKED} & 429 & Bạn đã nhập sai quá nhiều lần. Hãy thử lại sau \textit{[N]} phút. & Đăng nhập hoặc đổi mật khẩu khi tài khoản đang bị khóa (BR-AC-5) \\*
+  \texttt{\footnotesize CURRENT\_\allowbreak{}PASSWORD\_\allowbreak{}INCORRECT} & 400 & Mật khẩu hiện tại không đúng. & Đổi mật khẩu nhưng nhập sai mật khẩu cũ (BR-AC-4) \\
+  \addlinespace[3pt]
+  \multicolumn{4}{@{}l}{\textbf{Ghép đôi}} \\*
+  \texttt{\footnotesize ALREADY\_\allowbreak{}PAIRED} & 409 & Bạn đã ghép đôi rồi. & Gửi hoặc đồng ý lời mời khi đã có cặp (BR-PR-1, BR-PR-11) \\*
+  \texttt{\footnotesize OUTGOING\_\allowbreak{}PAIR\_\allowbreak{}REQUEST\_\allowbreak{}PENDING} & 409 & Bạn đang có một lời mời chờ trả lời. Hủy lời mời đó trước khi gửi lời mời mới. & Còn một lời mời đã gửi đang chờ (BR-PR-2) \\
+  \texttt{\footnotesize INCOMING\_\allowbreak{}PAIR\_\allowbreak{}REQUESTS\_\allowbreak{}PENDING} & 409 & Bạn còn lời mời chưa trả lời. Hãy đồng ý hoặc từ chối trước. & Còn lời mời nhận được chưa trả lời (BR-PR-3) \\
+  \texttt{\footnotesize PAIR\_\allowbreak{}REQUEST\_\allowbreak{}REJECTED} & 422 & Không thể gửi yêu cầu tới mã này. & Vi phạm BR-PR-4; không nêu nguyên nhân (BR-PR-5) \\
+  \texttt{\footnotesize PAIR\_\allowbreak{}REQUEST\_\allowbreak{}DAILY\_\allowbreak{}LIMIT} & 429 & Hôm nay bạn đã gửi đủ lời mời. Hãy thử lại vào ngày mai. & Hết 10 lượt gửi trong ngày (BR-PR-6) \\
+  \texttt{\footnotesize PAIR\_\allowbreak{}CODE\_\allowbreak{}CHANGE\_\allowbreak{}DAILY\_\allowbreak{}LIMIT} & 429 & Hôm nay bạn đã đổi mã đủ số lần. Hãy thử lại vào ngày mai. & Hết 5 lượt đổi mã trong ngày (BR-PC-3) \\
+  \texttt{\footnotesize PAIR\_\allowbreak{}REQUEST\_\allowbreak{}NOT\_\allowbreak{}PENDING} & 409 & Lời mời này đã được đồng ý. / Lời mời này đã bị từ chối. / Lời mời này đã bị hủy. / Lời mời này đã hết hạn. & Thao tác trên lời mời không còn chờ; thông báo theo trạng thái hiện tại (BR-PR-15) \\
+  \texttt{\footnotesize NOT\_\allowbreak{}IN\_\allowbreak{}COUPLE} & 403 & Bạn chưa ghép đôi. & Dùng chức năng của cặp đôi khi chưa có cặp hoặc cặp đã kết thúc \\*
+  \texttt{\footnotesize COUPLE\_\allowbreak{}PAUSED} & 409 & Cặp đôi đang tạm ngưng nên không thể thay đổi dữ liệu. & Ghi dữ liệu khi cặp đang tạm ngưng (BR-BR-2) \\
+  \addlinespace[3pt]
+  \multicolumn{4}{@{}l}{\textbf{Chia tay}} \\*
+  \texttt{\footnotesize RESTORE\_\allowbreak{}NOT\_\allowbreak{}ALLOWED} & 403 & Chỉ người bấm chia tay mới khôi phục được. & Người còn lại yêu cầu khôi phục (BR-BR-3) \\*
+  \texttt{\footnotesize RESTORE\_\allowbreak{}WINDOW\_\allowbreak{}CLOSED} & 409 & Đã quá \textit{[3 ngày]} nên không khôi phục được nữa. & Khôi phục khi đã đủ 72 giờ (BR-BR-3) \\
+  \addlinespace[3pt]
+  \multicolumn{4}{@{}l}{\textbf{Sự kiện}} \\*
+  \texttt{\footnotesize EVENT\_\allowbreak{}LIMIT\_\allowbreak{}REACHED} & 409 & Bạn đã có \textit{[100]} sự kiện, mức tối đa. Xóa bớt một sự kiện để thêm sự kiện mới. & Tạo sự kiện khi đã đủ số lượng tối đa (BR-EV-8) \\
+  \addlinespace[3pt]
+  \multicolumn{4}{@{}l}{\textbf{Nhật ký}} \\*
+  \texttt{\footnotesize NOT\_\allowbreak{}AUTHOR} & 403 & Chỉ người viết mới thay đổi được bài này. & Thay đổi trang nhật ký hoặc bí mật mà người kia viết và mình thấy được (BR-DI-3) \\*
+  \texttt{\footnotesize DIARY\_\allowbreak{}EDIT\_\allowbreak{}WINDOW\_\allowbreak{}CLOSED} & 409 & Trang nhật ký chỉ \textit{[sửa]} được trong \textit{[5 phút]} đầu sau khi viết. Trang này đã qua thời gian đó nên không thể \textit{[sửa]} nữa. / Bạn đã bấm Đăng ngay cho trang này nên nó đã hiện cho người kia đọc và không thể \textit{[sửa]} nữa. / Người kia vừa lưu trang nhật ký này nên bạn không thể \textit{[sửa]} nó nữa. Trang được giữ đúng như lúc người kia lưu. & Thay đổi trang đã công khai; thông báo theo nguyên nhân: hết 5 phút, đã đăng ngay hoặc người kia đã lưu (BR-DI-3) \\
+  \addlinespace[3pt]
+  \multicolumn{4}{@{}l}{\textbf{Lưu}} \\*
+  \texttt{\footnotesize ALREADY\_\allowbreak{}SAVED} & 409 & Bạn đã lưu mục này rồi. Xem lại trong trang Đã lưu. & Lưu một mục lần thứ hai (BR-SV-2) \\*
+  \texttt{\footnotesize CANNOT\_\allowbreak{}SAVE\_\allowbreak{}OWN} & 403 & Bạn chỉ lưu được bài của người kia. Bài của chính bạn không cần lưu: nó vẫn ở trong mục của bạn. & Lưu bài do chính mình viết (BR-SV-1) \\
+  \addlinespace[3pt]
+  \multicolumn{4}{@{}l}{\textbf{Sao}} \\*
+  \texttt{\footnotesize STAR\_\allowbreak{}DAILY\_\allowbreak{}LIMIT} & 429 & Hôm nay bạn đã tặng đủ \textit{[10]} sao rồi, mai tặng tiếp nhé. / Hôm nay bạn chỉ còn tặng được \textit{[N]} sao thôi. & Tặng vượt 10 sao trong ngày (BR-SG-2) \\
+  \addlinespace[3pt]
+  \multicolumn{4}{@{}l}{\textbf{Bí mật}} \\*
+  \texttt{\footnotesize SECRET\_\allowbreak{}ALREADY\_\allowbreak{}OPENED} & 409 & Bí mật này đã được mở nên không \textit{[sửa]} được nữa. & Sửa, đổi giá hoặc rút lại bí mật đã mở (BR-SC-10) \\*
+  \texttt{\footnotesize SECRET\_\allowbreak{}PRICE\_\allowbreak{}CHANGED} & 409 & Giá vừa đổi thành \textit{[N]} sao. Xem lại rồi mở nhé. & Giá gửi kèm khác giá hiện tại (BR-SC-8) \\
+  \texttt{\footnotesize NOT\_\allowbreak{}ENOUGH\_\allowbreak{}STARS} & 409 & Bạn có \textit{[N]} sao, cần thêm \textit{[M]} sao nữa để mở Bí mật này. & Số dư nhỏ hơn giá (BR-SC-6) \\*
+  \texttt{\footnotesize SECRET\_\allowbreak{}NOT\_\allowbreak{}OPENED} & 409 & Mở Bí mật trước rồi mới lưu được nhé. & Lưu bí mật chưa mở (BR-SV-1) \\
+\end{longtable}}
+
+Mã \code{VALIDATION_ERROR} kèm thông báo riêng cho từng ô nhập. Bảng~\ref{tab:fielderrors} liệt kê các thông báo mà người dùng có thể gặp trên giao diện hoặc khi gọi API.
+
+{\tablestyle\renewcommand{\arraystretch}{1.0}
+\setlength{\LTleft}{0pt}\setlength{\LTright}{0pt}
+\begin{longtable}{@{}L{33mm}@{\hspace{3mm}}L{66mm}@{\hspace{3mm}}L{50mm}@{}}
+  \caption{Thông báo lỗi theo ô nhập}\label{tab:fielderrors}\\
+  \toprule
+  \textbf{Ô nhập} & \textbf{Thông báo} & \textbf{Trường hợp} \\
+  \midrule
+  \endfirsthead
+  \caption[]{Thông báo lỗi theo ô nhập (tiếp)}\\
+  \toprule
+  \textbf{Ô nhập} & \textbf{Thông báo} & \textbf{Trường hợp} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  Mọi ô bắt buộc & Không được để trống. & Ô trống hoặc chỉ có khoảng trắng \\*
+  Mọi ô văn bản có giới hạn & Tối đa \textit{[N]} ký tự. & Vượt giới hạn: email 254; tên hiển thị 50; tên sự kiện và tiêu đề bí mật 100; status 60; lời nhắn 200; nhật ký 5.000; bí mật 10.000 \\
+  Email & Email không đúng định dạng. & Sai dạng tên@tên-miền \\
+  Mật khẩu & Mật khẩu cần từ \textit{[8]} đến \textit{[64]} ký tự. & Quá ngắn hoặc quá dài \\
+  Mật khẩu & Mật khẩu quá dài: chữ có dấu và emoji chiếm nhiều chỗ hơn, hãy rút ngắn lại. & Không quá 64 ký tự nhưng vượt 72 byte \\
+  Mật khẩu mới & Mật khẩu mới phải khác mật khẩu hiện tại. & Trùng mật khẩu cũ \\
+  Mã ghép đôi & Mã ghép đôi gồm 8 ký tự, không có 0, O, 1, I, L, ví dụ K7M2-QX9P. & Sai định dạng mã \\
+  Ngày gốc & Chọn ngày gốc của sự kiện. & Chưa chọn ngày \\
+  Ngày gốc & Chọn ngày từ 01/01/1900 trở đi. & Trước ngày 01/01/1900 \\
+  Ngày gốc & Ngày này chưa tới. Sự kiện đếm từ một ngày đã qua, chọn hôm nay hoặc một ngày trước đó. & Ngày trong tương lai \\
+  Ngày gốc & Ngày phải có dạng năm-tháng-ngày (yyyy-MM-dd) và là ngày có thật, ví dụ 2026-02-14. & Sai định dạng ngày \\
+  Cách đếm & Chọn cách đếm: theo ngày, tháng, năm hoặc sinh nhật. & Chưa chọn cách đếm \\
+  Số sao & Hãy chọn ít nhất 1 sao. & Thiếu hoặc nhỏ hơn 1 \\
+  Giá bí mật & Hãy đặt giá từ \textit{[1]} đến \textit{[1000]} sao. & Thiếu hoặc ngoài khoảng cho phép \\
+  Giá khi mở bí mật & Hãy gửi kèm giá Bí mật bạn đang thấy. & Request mở không có giá \\*
+  Các ô số nguyên & Ô này cần một số nguyên, không có phần thập phân. & Gửi số thập phân hoặc không phải số \\
+\end{longtable}}

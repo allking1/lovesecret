@@ -1,0 +1,108 @@
+% Báo cáo Project 1: LoveSecret. Biên dịch: latexmk -pdf main.tex (hoặc chạy pdflatex 3 lần).
+\documentclass[12pt,a4paper,oneside]{extreport}
+\usepackage{cmap} % để tìm và chép được chữ tiếng Việt trong PDF
+\usepackage[utf8]{vietnam}
+\usepackage[a4paper, left=3.5cm, right=2cm, top=3cm, bottom=2.5cm, headheight=15pt, headsep=8mm, footskip=12mm]{geometry}
+\usepackage{graphicx,xcolor}
+\usepackage{amsmath,amssymb}
+\usepackage{array,booktabs,tabularx,longtable}
+\usepackage{enumitem}
+\usepackage[protrusion=false]{microtype} % mép phải thẳng hàng, dấu câu không lấn ra lề
+\usepackage{indentfirst}
+\usepackage[strings]{underscore}
+% tên có gạch dưới giữ nguyên trên một dòng
+\renewcommand{\BreakableUnderscore}{\leavevmode\nobreak\hskip0pt\textunderscore}
+\usepackage{float} % [H]: hình, bảng đứng đúng chỗ viết trong nguồn, không trôi sang mục khác
+\usepackage{caption,subcaption}
+\usepackage{titlesec}
+\usepackage{titletoc}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{calc}
+\usepackage[nottoc]{tocbibind}
+\usepackage[unicode,vietnamese,hidelinks]{hyperref}
+\usepackage{bookmark}
+\hypersetup{pdftitle={LoveSecret, web app riêng tư cho cặp đôi}, pdfauthor={Hồ Sỹ Toàn}, pdfsubject={Báo cáo Project 1}}
+
+\def\UrlBigBreaks{} \def\UrlNoBreaks{\do\:} \def\UrlBreaks{\do\/\do\-\do\_}
+\urlstyle{same}
+\graphicspath{{images/}}
+
+% --- Đoạn văn
+\linespread{1.14}
+\setlength{\parindent}{8mm}
+\setlength{\parskip}{3pt plus 1pt}
+\emergencystretch=2em
+\widowpenalty=10000 \clubpenalty=10000
+\raggedbottom
+\makeatletter \@beginparpenalty=10000 \makeatother % câu dẫn luôn cùng trang với danh sách
+\makeatletter \setlength{\@fptop}{0pt} \setlength{\@fpsep}{14pt} \makeatother % trang chỉ có hình: xếp từ trên xuống
+\setlist{leftmargin=14mm, itemsep=2pt, parsep=0pt, topsep=3pt}
+\setlist[itemize]{label=$\bullet$}
+
+% --- Đầu trang, số trang ở góc dưới bên phải (cả trang mở chương)
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small Báo cáo Project 1}
+\rhead{\small LoveSecret}
+\rfoot{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancypagestyle{plain}{\fancyhf{}\rfoot{\thepage}\renewcommand{\headrulewidth}{0pt}}
+
+% --- Tiêu đề
+\titleformat{\chapter}[hang]{\LARGE\bfseries}{Chương \thechapter.}{0.4em}{}
+\titleformat{name=\chapter,numberless}[hang]{\LARGE\bfseries}{}{0pt}{}
+\titlespacing*{\chapter}{0pt}{-34pt}{14pt}
+\titleformat{\section}{\Large\bfseries}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\large\bfseries}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{14pt plus 3pt minus 2pt}{5pt}
+\titlespacing*{\subsection}{0pt}{10pt plus 2pt minus 1pt}{4pt}
+\titlecontents{chapter}[0pt]{\addvspace{1.6pt}\bfseries}{\tocprefix\ \thecontentslabel.\hspace{0.4em}}{}{\hfill\contentspage}
+\newcommand{\tocprefix}{Chương}
+
+% --- Hình, bảng
+\captionsetup{font=small, labelfont=bf, labelsep=period, justification=centering, skip=6pt}
+\captionsetup[table]{position=top, skip=5pt}
+\captionsetup[figure]{belowskip=-10pt} % khoảng cách trên và dưới hình bằng nhau
+\captionsetup[subfigure]{belowskip=2pt}
+\setlength{\textfloatsep}{14pt plus 3pt minus 2pt}
+\setlength{\floatsep}{12pt plus 2pt minus 2pt}
+\setlength{\intextsep}{12pt plus 2pt minus 2pt}
+\renewcommand{\topfraction}{0.92} \renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.06} \renewcommand{\floatpagefraction}{0.9}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+\newcommand{\tablestyle}{\small\renewcommand{\arraystretch}{1.18}}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\ui}[1]{``#1''}
+\newcommand{\swatch}[1]{{\definecolor{sw}{HTML}{#1}\setlength{\fboxsep}{0pt}\fbox{\textcolor{sw}{\rule{9mm}{3mm}}}}}
+
+\begin{document}
+\input{chapters/cover}
+
+{\linespread{1.0}\selectfont\setlength{\parskip}{0pt}
+{\small\linespread{0.88}\selectfont\tableofcontents\par}
+\clearpage
+% khoảng cách nhỏ giữa các nhóm hình, bảng theo chương để hai danh sách vừa một trang
+\let\oldaddvspace\addvspace \renewcommand{\addvspace}[1]{\oldaddvspace{3pt}}
+\listoffigures
+\let\clearpage\relax \vspace{19mm}
+\listoftables}
+
+\input{chapters/rules-index}
+\input{chapters/1-introduction}
+\input{chapters/2-requirements}
+\input{chapters/3-system}
+\input{chapters/4-interface}
+\input{chapters/5-conclusion}
+\input{chapters/references}
+\appendix
+\titleformat{\chapter}[hang]{\LARGE\bfseries}{Phụ lục \thechapter.}{0.4em}{}
+\addtocontents{toc}{\gdef\string\tocprefix{Phụ lục}}
+\input{chapters/appendix-api}
+\input{chapters/appendix-rules}
+\input{chapters/appendix-errors}
+\input{chapters/appendix-testcases}
+\end{document}

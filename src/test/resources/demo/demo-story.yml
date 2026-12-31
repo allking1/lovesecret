@@ -1,0 +1,434 @@
+# Demo data for Gia and Quỳnh, played by DemoDataSeeder through the real REST API.
+#
+# Times are relative to T0, the moment the seeder runs, in Asia/Ho_Chi_Minh:
+#   "-495 22:40"  = 495 days before today, at 22:40
+#   "now-30m"     = 30 minutes before T0 (never before today's 00:01)
+# Every action is played in time order; the business code computes balances, quotas, states and
+# notifications. Event origins: "-496" (days before today), "2005-05-17" (a fixed date), or
+# "today@2004" (today's day and month, in 2004).
+
+accounts:
+  gia:   { email: gia@gmail.com,   password: "12345678", displayName: Gia }
+  quynh: { email: quynh@gmail.com, password: "12345678", displayName: Quỳnh }
+
+# ---------------------------------------------------------------------------------------------
+# Chapter 1: the first time, ended. Leaves one Kỷ niệm (Archive) to each of them (BR-BR-4…8).
+# ---------------------------------------------------------------------------------------------
+chapter1:
+  register:
+    - { who: gia,   at: "-701 19:00" }
+    - { who: quynh, at: "-701 19:20" }
+  pair: { sender: gia, sentAt: "-700 20:00", acceptedAt: "-700 20:15" }
+
+  diary:
+    - key: g1a
+      author: gia
+      at: "-699 22:00"
+      content: >-
+        Ngày đầu dùng LoveSecret. Em bắt anh viết trang đầu. Anh không biết viết gì, nên viết là
+        hôm nay em mặc áo vàng, đẹp lắm.
+    - key: q1a
+      author: quynh
+      at: "-690 21:30"
+      content: Anh hứa mỗi tuần viết một trang. Em sẽ kiểm tra đó.
+    - key: g1b
+      author: gia
+      at: "-670 23:10"
+      content: >-
+        Đi xem phim về muộn, bị bác bảo vệ ký túc xá mắng. Em núp sau lưng anh cười khúc khích.
+      savedBy: { at: "-669 08:30" }
+    - key: q1b
+      author: quynh
+      at: "-650 22:20"
+      content: >-
+        Dạo này mình hay hiểu lầm nhau qua tin nhắn. Em nghĩ mình nên gọi cho nhau nhiều hơn là nhắn.
+      savedBy: { at: "-649 07:45" }
+    - key: g1c
+      author: gia
+      at: "-620 00:30"
+      content: Lại cãi nhau. Anh không biết nói sao cho em hiểu, nên thôi không nói nữa.
+    - key: q1c
+      author: quynh
+      at: "-600 23:00"
+      content: Một tuần rồi không ai viết gì vào đây.
+    - key: g1draft
+      author: gia
+      at: "-590 01:10"
+      draft: true          # never posted: "Chưa đăng" in the archive
+      content: Anh xin lỗi vì
+
+  gifts:
+    - { from: gia,   at: "-680 21:00", amount: 5, message: "Vì em đã chịu làm bạn gái anh." }
+    - { from: quynh, at: "-660 22:10", amount: 3, message: "Vì anh đưa em về tận cổng dù trời mưa." }
+
+  secrets:
+    - key: g1-first-meeting
+      author: gia
+      at: "-675 21:00"
+      title: Lần đầu gặp em
+      content: >-
+        Hôm hội trại năm nhất, anh không đi lạc đâu. Anh cố tình đứng gần lều của em để có cớ hỏi đường.
+      steps:
+        - { at: "-675 21:00", do: seal, price: 5 }
+        - { at: "-665 20:30", do: open }
+        - { at: "-665 20:35", do: save }
+    - key: g1-afraid
+      author: gia
+      at: "-610 23:50"
+      content: Anh sợ mình không đủ tốt cho em.
+    - key: q1-unsaid
+      author: quynh
+      at: "-640 22:00"
+      title: Điều em chưa nói
+      content: >-
+        Em đã định nói "em thương anh" từ hồi hội trại, nhưng chờ anh nói trước. Anh chậm quá.
+      steps:
+        - { at: "-640 22:00", do: seal, price: 50 }
+
+  breakup: { by: gia, at: "-583 23:40" }   # 72 hours later the ENDED job runs
+
+# ---------------------------------------------------------------------------------------------
+# Chapter 2: back together, the current ACTIVE couple. Day 1 is 496 days before today, so the
+# home page shows day 497 and Gia's "Ngày yêu nhau" reaches 500 days in 3 days.
+# ---------------------------------------------------------------------------------------------
+chapter2:
+  pair: { sender: quynh, sentAt: "-496 20:00", acceptedAt: "-496 21:00" }
+
+  diary:
+    - key: q01
+      author: quynh
+      at: "-495 22:40"
+      content: >-
+        Hôm qua anh nhận lời. Hai đứa đi một vòng lớn rồi mới về lại chỗ cũ. Lần này em muốn mình
+        chậm thôi, nói nhiều hơn, giận ít hơn. Trang đầu của cuốn sổ mới, em viết vậy thôi.
+      savedBy: { at: "-494 07:30" }
+    - key: g02
+      author: gia
+      at: "-493 23:05"
+      content: >-
+        Anh vẫn giữ thói quen nhắn "ngủ ngon" lúc 11 giờ. Một năm qua không gửi cho ai. Tối nay gửi
+        lại, thấy tay hơi run.
+    - key: q03
+      author: quynh
+      at: "-480 21:15"
+      content: >-
+        Đi ăn bún bò ở quán cũ. Cô chủ còn nhớ hai đứa, hỏi sao lâu quá không ghé. Anh cười trừ, em
+        thì đỏ mặt.
+    - key: g04
+      author: gia
+      at: "-462 22:30"
+      content: >-
+        Em ngủ quên trên vai anh trên xe buýt số 19. Anh không dám nhúc nhích suốt 6 trạm. Tê vai
+        nhưng vui.
+      savedBy: { at: "-461 12:10" }
+    - key: q05
+      author: quynh
+      at: "-445 20:50"
+      content: >-
+        Lần đầu anh nấu cơm cho em. Canh hơi mặn, trứng hơi cháy, nhưng em ăn hết. Lần sau em nấu,
+        anh rửa chén nhé.
+    - key: g06
+      author: gia
+      at: "-425 23:40"
+      content: >-
+        Thi xong môn cuối. Em đứng đợi ngoài cổng trường với ly trà tắc ít đường. Có người đợi mình,
+        hóa ra cảm giác là vậy.
+    - key: q07
+      author: quynh
+      at: "-398 22:00"
+      content: >-
+        Hôm nay hai đứa cãi nhau vì chuyện nhỏ xíu. Mười phút sau anh nhắn: "Mình đừng để chuyện nhỏ
+        thành chuyện lớn nữa nha." Em đọc mà muốn khóc.
+    - key: g08
+      author: gia
+      at: "-372 21:20"
+      content: >-
+        Mưa to, kẹt xe gần một tiếng. Em ngồi sau hát hết một album, không than câu nào. Anh nghĩ
+        mình nên kẹt xe với em nhiều hơn.
+    - key: q09
+      author: quynh
+      at: "-350 07:30"
+      content: Sáng nay anh gửi ảnh bình minh ở chỗ thực tập. Em còn chưa mở mắt đã cười.
+    - key: g10
+      author: gia
+      at: "-333 22:10"
+      content: >-
+        Mua được cái kệ sách cho em. Lắp sai hai lần, lần thứ ba mới đứng thẳng. Em nói đây là món
+        quà xiêu vẹo nhất mà em thích nhất.
+    - key: q11
+      author: quynh
+      at: "-318 23:55"
+      content: >-
+        Mẹ hỏi dạo này có ai chưa. Em nói "Có ạ, người cũ." Mẹ im một lúc rồi bảo: "Vậy lần này
+        thương cho kỹ."
+      savedBy: { at: "-317 06:50" }
+    - key: g12
+      author: gia
+      at: "-290 20:40"
+      content: >-
+        Ra mắt nhà em. Ba em hỏi anh ba câu, anh trả lời trật cả ba. Lúc về ba vẫn dúi cho túi xoài.
+        Chắc là đậu rồi?
+    - key: q13
+      author: quynh
+      at: "-265 22:25"
+      content: >-
+        Anh bệnh, sốt 38 độ mà vẫn đòi chở em đi học. Em mắng anh cả buổi rồi ngồi nấu cháo. Đồ
+        cứng đầu.
+    - key: g14
+      author: gia
+      at: "-240 21:00"
+      content: >-
+        Tết này lần đầu anh đi chúc Tết nhà em. Bị dì út hỏi bao giờ cưới. Anh nói "Dạ, khi nào em
+        ấy đồng ý." Em đá chân anh dưới gầm bàn.
+      savedBy: { at: "-239 09:15" }
+    - key: q15
+      author: quynh
+      at: "-212 22:45"
+      content: >-
+        Đi biển Vũng Tàu. Anh xây lâu đài cát, sóng cuốn mất trong 2 phút. Anh nói không sao, mình
+        xây cái khác. Em nghĩ mãi câu đó.
+    - key: g16
+      author: gia
+      at: "-180 23:15"
+      content: >-
+        Nhận lương tháng đầu tiên. Việc đầu tiên là dẫn em đi ăn lẩu, việc thứ hai là bỏ một ít vào
+        cái hũ có dán chữ Q.
+    - key: q17
+      author: quynh
+      at: "-158 21:35"
+      content: >-
+        Em được nhận học bổng. Người đầu tiên em gọi là anh, anh hét lên giữa văn phòng. Đồng nghiệp
+        anh chắc tưởng anh trúng số.
+    - key: g18
+      author: gia
+      at: "-130 22:50"
+      content: >-
+        Em dạy anh gấp hạc giấy. Anh gấp 7 con, con nào cũng giống con vịt. Em vẫn treo cả 7 con
+        lên cửa sổ.
+    - key: q19
+      author: quynh
+      at: "-97 21:00"
+      content: >-
+        Đà Lạt lạnh hơn em tưởng. Anh cởi áo khoác cho em rồi run cầm cập cả buổi. Đồi thông, sương
+        mù, và một người ngốc.
+    - key: q20
+      author: quynh
+      at: "-93 23:20"
+      content: >-
+        Từ Đà Lạt về anh bận suốt, hai đứa ít gặp. Em hơi tủi nhưng không nói. Viết ra đây thôi.
+    # -90 23:10 Quỳnh taps "Chia tay", -89 09:20 she restores (see breakup below).
+    - key: q21
+      author: quynh
+      at: "-88 22:00"
+      content: >-
+        Hôm kia em bấm chia tay trong lúc giận. Sáng hôm sau em bấm khôi phục, tay vẫn còn run. Anh
+        không trách câu nào, chỉ hỏi em ăn sáng chưa. Lần sau giận, em sẽ nói chứ không bấm nút.
+      savedBy: { at: "-88 22:30" }
+    - key: g22
+      author: gia
+      at: "-87 21:30"
+      content: >-
+        Anh cũng xin lỗi. Bận không phải là lý do. Từ nay tối thứ Sáu là của em, việc gì cũng để sau.
+      savedBy: { at: "-87 22:00" }
+    - key: g23
+      author: gia
+      at: "-60 22:15"
+      content: >-
+        Em đi Hà Nội 5 ngày. Tối nào cũng gọi video tới khi một đứa ngủ quên. Hôm nay anh ngủ trước,
+        sáng dậy thấy em vẫn để máy.
+    - key: q24
+      author: quynh
+      at: "-42 20:30"
+      content: >-
+        Anh tập đàn để hát cho em nghe. Ba tuần rồi vẫn chỉ đánh được bốn hợp âm. Nhưng bốn hợp âm đó
+        em nghe hoài không chán.
+    - key: g25
+      author: gia
+      at: "-20 23:00"
+      content: >-
+        Ngồi đọc lại nhật ký từ trang đầu. Trang đầu tiên em viết: "Lần này em muốn mình chậm thôi."
+        Mình đã chậm thật, và đi xa hơn lần trước nhiều.
+      savedBy: { at: "-19 07:40" }
+    - key: q26
+      author: quynh
+      at: "-6 21:40"
+      content: >-
+        Còn mấy ngày nữa là sinh nhật anh. Em nghĩ ra món quà rồi, nhưng không viết ở đây được vì anh
+        đọc mất.
+    - key: q27draft
+      author: quynh
+      at: "-1 23:30"
+      draft: true          # pinned in "Đang viết", only Quỳnh sees it
+      content: >-
+        Anh ơi, mai là sinh nhật anh. Em định viết thật dài nhưng viết tới đâu xóa tới đó. Chỉ muốn
+        nói là
+
+  gifts:
+    # Gia -> Quỳnh: 83 stars; Quỳnh spends 45 on Gia's Secrets, keeps 38.
+    - { from: gia, at: "-490 21:00", amount: 3,  message: "Vì em đã gửi lời mời trước." }
+    - { from: gia, at: "-470 20:30", amount: 5,  message: "Vì em vẫn nhớ quán bún bò của hai đứa." }
+    - { from: gia, at: "-452 22:00", amount: 4,  message: "Vì em ngủ ngoan trên xe buýt, không ngáy." }
+    - { from: gia, at: "-430 21:10", amount: 6,  message: "Vì em ăn hết đĩa trứng cháy của anh." }
+    - { from: gia, at: "-410 19:45", amount: 5,  message: "Vì ly trà tắc ít đường ở cổng trường." }
+    - { from: gia, at: "-380 22:20", amount: 7,  message: "Vì em không giận lâu hơn mười phút." }
+    - { from: gia, at: "-340 21:00", amount: 3,  message: "Vì em hát suốt lúc kẹt xe mà không than câu nào." }
+    - { from: gia, at: "-300 20:15", amount: 5,  message: "Vì em khen cái kệ sách xiêu vẹo." }
+    - { from: gia, at: "-270 22:40", amount: 10, message: "Vì em đã nói đỡ cho anh trước mặt ba." }
+    - { from: gia, at: "-220 21:30", amount: 4,  message: "Vì nồi cháo hôm anh sốt." }
+    - { from: gia, at: "-190 20:00", amount: 6,  message: "Vì em không bỏ chạy khi dì út hỏi chuyện cưới." }
+    - { from: gia, at: "-165 22:05", amount: 2,  message: "Vì em nhắc anh mang áo mưa." }
+    - { from: gia, at: "-155 21:50", amount: 8,  message: "Vì học bổng của em. Anh tự hào lắm." }
+    - { from: gia, at: "-75 22:10",  amount: 5,  message: "Vì sáng hôm đó em đã bấm khôi phục." }
+    - { from: gia, at: "-40 21:20",  amount: 3,  message: "Vì bốn hợp âm em nghe mãi không chán." }
+    - { from: gia, at: "-12 20:45",  amount: 3,  message: "Vì mọi tối thứ Sáu." }
+    - { from: gia, at: "now-30m",    amount: 4,  message: "Vì em là người đầu tiên chúc mừng sinh nhật anh, đúng 0 giờ." }
+    # Quỳnh -> Gia: 77 stars; Gia spends 47 on Quỳnh's Secrets, keeps 30.
+    - { from: quynh, at: "-485 22:30", amount: 2,  message: "Vì anh nhắn \"ngủ ngon\" lại." }
+    - { from: quynh, at: "-460 21:40", amount: 4,  message: "Vì anh không dám nhúc nhích suốt 6 trạm." }
+    - { from: quynh, at: "-440 20:20", amount: 6,  message: "Vì bữa cơm đầu tiên anh nấu." }
+    - { from: quynh, at: "-395 22:15", amount: 5,  message: "Vì câu \"mình đừng để chuyện nhỏ thành chuyện lớn\"." }
+    - { from: quynh, at: "-348 07:50", amount: 3,  message: "Vì ảnh bình minh lúc em chưa dậy." }
+    - { from: quynh, at: "-330 21:05", amount: 4,  message: "Vì cái kệ sách lắp tới lần thứ ba." }
+    - { from: quynh, at: "-285 22:00", amount: 10, message: "Vì anh trả lời trật cả ba câu mà vẫn được túi xoài." }
+    - { from: quynh, at: "-260 20:40", amount: 6,  message: "Vì anh chịu nằm nhà uống thuốc." }
+    - { from: quynh, at: "-230 21:25", amount: 7,  message: "Vì câu \"khi nào em ấy đồng ý\"." }
+    - { from: quynh, at: "-175 22:35", amount: 5,  message: "Vì nồi lẩu tháng lương đầu." }
+    - { from: quynh, at: "-140 21:15", amount: 4,  message: "Vì anh hét lên giữa văn phòng khi em báo tin." }
+    - { from: quynh, at: "-100 22:00", amount: 6,  message: "Vì bảy con hạc giống con vịt." }
+    - { from: quynh, at: "-60 20:50",  amount: 5,  message: "Vì cái áo khoác ở Đà Lạt." }
+    - { from: quynh, at: "-25 21:45",  amount: 7,  message: "Vì tối thứ Sáu nào anh cũng giữ lời." }
+    - { from: quynh, at: "-5 22:20",   amount: 3,  message: "Vì anh đọc lại nhật ký từ trang đầu." }
+
+  secrets:
+    # ---- Gia's (Quỳnh ends with 38 stars: opens "Điều anh sợ nhất" live, needs 82 more for the last one)
+    - key: g-unsent
+      author: gia
+      at: "-405 22:00"
+      title: Chuyện cái tin nhắn
+      content: >-
+        Một năm mình xa nhau, tối nào anh cũng soạn tin "ngủ ngon" rồi xóa. Anh đếm được hơn 300 tin
+        chưa gửi.
+      steps:
+        - { at: "-405 22:00", do: seal, price: 15 }
+        - { at: "-400 21:30", do: open }
+        - { at: "-400 21:35", do: save }
+    - key: g-cooking
+      author: gia
+      at: "-260 22:30"
+      title: Ba câu hỏi của ba
+      content: >-
+        Câu thứ ba ba em hỏi là anh có biết nấu ăn không. Anh nói có. Thật ra lúc đó anh chỉ biết
+        nấu mì gói.
+      steps:
+        - { at: "-260 22:30", do: seal, price: 10 }
+        - { at: "-250 20:10", do: open }            # opened, not saved
+    - key: g-jar
+      author: gia
+      at: "-170 23:00"
+      title: Cái hũ chữ Q
+      content: >-
+        Hũ chữ Q là để dành tiền cho chuyến Đà Lạt của hai đứa. Anh định giữ bí mật tới lúc đặt vé.
+      steps:
+        - { at: "-170 23:00", do: seal, price: 20 }
+        - { at: "-150 21:00", do: open }
+        - { at: "-150 21:05", do: save }
+        - { at: "-30 22:00", do: delete }           # BR-SC-12: Quỳnh still keeps her copy
+    - key: g-silence
+      author: gia
+      at: "-60 23:10"
+      title: Điều anh sợ nhất
+      content: >-
+        Anh sợ nhất là em lại im lặng như hồi trước. Em giận cũng được, mắng cũng được, chỉ đừng im
+        lặng.
+      steps:
+        - { at: "-60 23:10", do: seal, price: 30 }
+        - { at: "-20 21:00", do: reprice, price: 25 }   # Quỳnh is notified (BR-SC-4)
+    - key: g-tet
+      author: gia
+      at: "-15 22:40"
+      title: Kế hoạch năm sau
+      content: >-
+        Năm sau anh muốn đưa em về quê ăn Tết, ra mắt bà nội. Bà hỏi về em suốt.
+      steps:
+        - { at: "-15 22:40", do: seal, price: 120 }
+    - key: g-ring
+      author: gia
+      at: "-45 00:20"
+      content: >-
+        Hũ chữ Q đã đầy lại. Lần này không phải để đi Đà Lạt. Anh đang hỏi dò cỡ nhẫn của em.
+      # PRIVATE: Quỳnh does not know it exists (BR-SC-1)
+
+    # ---- Quỳnh's (Gia ends with 30 stars: opens "Một lời xin lỗi" live, needs 69 more for the last one)
+    - key: q-noodles
+      author: quynh
+      at: "-430 22:15"
+      title: Chuyện quán bún bò
+      content: >-
+        Hôm đi ăn bún bò, cô chủ hỏi sao lâu không ghé. Thật ra năm đó em vẫn ghé một mình mấy lần.
+      steps:
+        - { at: "-430 22:15", do: seal, price: 10 }
+        - { at: "-420 20:00", do: open }
+        - { at: "-420 20:05", do: save }
+    - key: q-mother
+      author: quynh
+      at: "-320 23:30"
+      title: Câu mẹ dặn
+      content: >-
+        Mẹ còn nói thêm một câu em không viết trong nhật ký: "Nó quay lại được là nó thương con thật."
+      steps:
+        - { at: "-320 23:30", do: seal, price: 12 }
+        - { at: "-310 21:40", do: open }
+        - { at: "-310 21:45", do: save }
+    - key: q-sandcastle
+      author: quynh
+      at: "-210 22:50"
+      # no title: shows "Không có tiêu đề"
+      content: >-
+        Lâu đài cát hôm đó em chụp lại kịp trước khi sóng cuốn. Ảnh đó em để làm hình nền điện thoại
+        tới giờ.
+      steps:
+        - { at: "-210 22:50", do: seal, price: 25 }
+        - { at: "-200 20:30", do: open }            # opened, not saved
+    - key: q-sorry
+      author: quynh
+      at: "-80 22:00"
+      title: Một lời xin lỗi
+      content: >-
+        Hồi trước người im lặng là em, không phải anh. Em xin lỗi vì đã để anh một mình đoán.
+      steps:
+        - { at: "-80 22:00", do: seal, price: 20 }
+        - { at: "-50 21:30", do: withdraw }         # back to PRIVATE, the price is cleared
+        - { at: "-8 22:10", do: seal, price: 15 }   # sealed again: top of Gia's list
+    - key: q-yes
+      author: quynh
+      at: "-35 23:15"
+      title: Nếu anh hỏi
+      content: >-
+        Nếu một ngày anh hỏi, em sẽ gật đầu trước khi anh kịp nói hết câu.
+      steps:
+        - { at: "-35 23:15", do: seal, price: 99 }
+    - key: q-gift
+      author: quynh
+      at: "-10 22:30"
+      title: Quà sinh nhật
+      content: >-
+        Em đặt làm một cuốn sổ bìa da khắc tên hai đứa, chép tay lại những trang nhật ký anh viết.
+      # PRIVATE
+
+  events:
+    - { owner: gia,   createdAt: "-495 08:30", name: Ngày yêu nhau,        countType: DAY,      origin: "-496" }
+    - { owner: gia,   createdAt: "-494 21:00", name: Sinh nhật Quỳnh,      countType: BIRTHDAY, origin: "2005-05-17" }
+    - { owner: gia,   createdAt: "-30 20:00",  name: Tháng bên nhau,       countType: MONTH,    origin: "-496" }
+    - { owner: quynh, createdAt: "-495 09:10", name: Ngày quay lại,        countType: YEAR,     origin: "-496" }
+    - { owner: quynh, createdAt: "-494 22:00", name: Sinh nhật Gia,        countType: BIRTHDAY, origin: "today@2004" }
+    - { owner: quynh, createdAt: "-97 08:00",  name: Chuyến Đà Lạt đầu tiên, countType: DAY,    origin: "-98" }
+
+  breakup: { by: quynh, at: "-90 23:10", restoredAt: "-89 09:20" }
+
+  # The reminder job runs every day at 08:00 from the start of chapter 2 (a paused couple is skipped).
+  # Everything up to this moment is marked read; what comes later stays unread in the bell.
+  markAllReadAt: "-2 21:00"
+
+  statuses:
+    - { who: gia,   at: "now-50m", content: "Tuổi mới, vẫn thương một người" }
+    - { who: quynh, at: "now-40m", content: "Đang gói quà, cấm hỏi" }

@@ -1,0 +1,99 @@
+\chapter{Danh sách endpoint}
+\label{app:api}
+
+Mọi đường dẫn trong Bảng~\ref{tab:endpoints} đều bắt đầu bằng \code{/api}. Chỉ đăng ký và đăng nhập gọi được khi chưa đăng nhập.
+
+{\tablestyle\renewcommand{\arraystretch}{0.98}
+\setlength{\LTleft}{0pt}\setlength{\LTright}{0pt}
+\begin{longtable}{@{}R{6mm}@{\hspace{4mm}}L{26mm}@{\hspace{3mm}}L{55mm}@{\hspace{3mm}}L{58mm}@{}}
+  \caption{Danh sách 59 endpoint của LoveSecret}\label{tab:endpoints}\\
+  \toprule
+  \textbf{TT} & \textbf{Phương thức} & \textbf{Đường dẫn} & \textbf{Chức năng} \\
+  \midrule
+  \endfirsthead
+  \caption[]{Danh sách 59 endpoint của LoveSecret (tiếp)}\\
+  \toprule
+  \textbf{TT} & \textbf{Phương thức} & \textbf{Đường dẫn} & \textbf{Chức năng} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  \multicolumn{4}{@{}l}{\textbf{Tài khoản (auth)}} \\*
+  1 & POST & \code{/users} & Đăng ký tài khoản \\*
+  2 & GET & \code{/users/me} & Xem tài khoản của mình \\
+  3 & PATCH & \code{/users/me} & Đổi tên, bật hoặc tắt nhận lời mời \\
+  4 & PUT & \code{/users/me/password} & Đổi mật khẩu \\
+  5 & GET & \code{/users/me/pair-code} & Xem mã ghép đôi \\
+  6 & POST & \code{/users/me/pair-code} & Đổi mã ghép đôi \\
+  7 & POST & \code{/sessions} & Đăng nhập \\*
+  8 & DELETE & \code{/sessions/current} & Đăng xuất \\
+  \addlinespace[2pt]
+  \multicolumn{4}{@{}l}{\textbf{Ghép đôi (pairing)}} \\*
+  9 & POST & \code{/pair-requests} & Gửi lời mời bằng mã \\*
+  10 & GET & \code{/pair-requests} & Danh sách lời mời đang chờ \\
+  11 & GET & \code{/pair-requests/\{id\}} & Xem một lời mời \\
+  12 & POST & \code{/pair-requests/\{id\}/accept} & Đồng ý \\
+  13 & POST & \code{/pair-requests/\{id\}/decline} & Từ chối \\
+  14 & POST & \code{/pair-requests/\{id\}/cancel} & Người gửi hủy lời mời \\
+  15 & POST & \code{/pair-requests/decline-all} & Từ chối tất cả \\*
+  16 & GET & \code{/couples/current} & Xem cặp đôi hiện tại \\
+  \addlinespace[2pt]
+  \multicolumn{4}{@{}l}{\textbf{Nhật ký (diary)}} \\*
+  17 & POST & \code{/diary-entries} & Viết một trang \\*
+  18 & GET & \code{/diary-entries} & Dòng thời gian \\
+  19 & GET & \code{/diary-entries/\{id\}} & Xem một trang \\
+  20 & PATCH & \code{/diary-entries/\{id\}} & Sửa trang \\
+  21 & DELETE & \code{/diary-entries/\{id\}} & Thu hồi trang \\
+  22 & POST & \code{/diary-entries/\{id\}/publish} & Đăng ngay \\
+  23 & POST & \code{/diary-entries/\{id\}/redraft} & Đưa về bản nháp để viết lại \\
+  24 & POST & \code{/diary-entries/\{id\}/submit} & Đăng bản nháp, có 5 phút để sửa \\
+  25 & POST & \code{/diary-entries/drafts} & Lưu bản nháp mới \\*
+  26 & GET & \code{/diary-entries/drafts} & Danh sách bản nháp \\
+  \addlinespace[2pt]
+  \multicolumn{4}{@{}l}{\textbf{Bí mật (secret)}} \\*
+  27 & POST & \code{/secrets} & Viết một bí mật \\*
+  28 & GET & \code{/secrets} & Danh sách bí mật \\
+  29 & GET & \code{/secrets/\{id\}} & Xem một bí mật \\
+  30 & PATCH & \code{/secrets/\{id\}} & Sửa tiêu đề, nội dung \\
+  31 & DELETE & \code{/secrets/\{id\}} & Xóa bí mật \\
+  32 & PUT & \code{/secrets/\{id\}/price} & Đặt giá hoặc đổi giá \\
+  33 & DELETE & \code{/secrets/\{id\}/price} & Rút lại \\*
+  34 & POST & \code{/secrets/\{id\}/open} & Dùng sao để mở \\
+  \addlinespace[2pt]
+  \multicolumn{4}{@{}l}{\textbf{Sao (star)}} \\*
+  35 & GET & \code{/star-wallets/me} & Xem ví của mình \\*
+  36 & POST & \code{/star-gifts} & Tặng sao \\
+  37 & GET & \code{/star-gifts} & Lịch sử nhận hoặc tặng \\*
+  38 & GET & \code{/star-gifts/\{id\}} & Xem một lượt tặng \\
+  \addlinespace[2pt]
+  \multicolumn{4}{@{}l}{\textbf{Sự kiện (event)}} \\*
+  39 & POST & \code{/events} & Thêm sự kiện \\*
+  40 & GET & \code{/events} & Danh sách sự kiện của mình \\
+  41 & GET & \code{/events/\{id\}} & Xem một sự kiện \\
+  42 & PATCH & \code{/events/\{id\}} & Sửa sự kiện \\*
+  43 & DELETE & \code{/events/\{id\}} & Xóa sự kiện \\
+  \addlinespace[2pt]
+  \multicolumn{4}{@{}l}{\textbf{Status (status)}} \\*
+  44 & GET & \code{/statuses} & Status của hai người \\*
+  45 & PUT & \code{/statuses/me} & Đặt status \\*
+  46 & DELETE & \code{/statuses/me} & Xóa status \\
+  \addlinespace[2pt]
+  \multicolumn{4}{@{}l}{\textbf{Lưu (saved)}} \\*
+  47 & POST & \code{/saved-items} & Lưu trang nhật ký hoặc bí mật \\*
+  48 & GET & \code{/saved-items} & Danh sách đã lưu \\
+  49 & GET & \code{/saved-items/\{id\}} & Xem một bản đã lưu \\*
+  50 & DELETE & \code{/saved-items/\{id\}} & Bỏ lưu \\
+  \addlinespace[2pt]
+  \multicolumn{4}{@{}l}{\textbf{Thông báo (notification)}} \\*
+  51 & GET & \code{/notifications} & Danh sách thông báo \\*
+  52 & GET & \code{/notifications/unread-count} & Đếm thông báo chưa đọc \\
+  53 & POST & \code{/notifications/\{id\}/read} & Đánh dấu đã đọc \\*
+  54 & POST & \code{/notifications/read-all} & Đánh dấu tất cả đã đọc \\
+  \addlinespace[2pt]
+  \multicolumn{4}{@{}l}{\textbf{Chia tay, kỷ niệm (breakup)}} \\*
+  55 & POST & \code{/couples/current/breakup} & Chia tay, bắt đầu tạm ngưng \\*
+  56 & POST & \code{/couples/current/restore} & Khôi phục \\
+  57 & GET & \code{/archives} & Danh sách kho kỷ niệm \\
+  58 & GET & \code{/archives/\{id\}} & Xem một kho \\*
+  59 & GET & \code{/archives/\{id\}/items} & Nội dung trong kho \\
+\end{longtable}}

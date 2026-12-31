@@ -1,0 +1,77 @@
+\chapter{Giới thiệu}
+\label{chap:intro}
+
+\section{Bối cảnh và bài toán}
+\label{sec:problem}
+
+Hai người yêu nhau nhắn tin mỗi ngày, nhưng một điều đáng nhớ viết tuần trước sẽ sớm nằm sau hàng trăm tin nhắn khác. Có những điều lại khó nhắn thẳng, như một lần giận dỗi hay một bất ngờ đang chuẩn bị. LoveSecret là web app dành cho đúng hai người. Họ viết chung một cuốn nhật ký, đếm những ngày quan trọng và tặng sao kèm lời nhắn khi người kia làm một điều tốt.
+
+Sao dùng để mở bí mật. Mỗi người có thể viết một bí mật, đặt giá bằng sao, và người kia chỉ đọc được khi đã tích đủ số sao đó. Sao chỉ được tặng chứ không bị trừ khi giận nhau, nên chuyện buồn được viết ra dưới dạng bí mật thay cho một hình phạt.
+
+Hai người cùng đọc và ghi trên một bộ dữ liệu, trong khi mỗi người lại có phần riêng. Từ đó nảy ra \textbf{ba bài toán} được theo dõi xuyên suốt báo cáo:
+
+\begin{enumerate}
+  \item \textbf{Xử lý đồng thời.} Giả sử người đọc bấm mở một bí mật ở hai tab cùng lúc: nếu cả hai request đều thấy bí mật chưa mở, ví sẽ bị trừ sao hai lần. Một lời mời được đồng ý đúng lúc người gửi hủy cũng có thể tạo ra một cặp đôi sai luật.
+  \item \textbf{Quyền riêng tư giữa hai người.} Một bí mật chưa đặt giá phải vô hình với người kia. Nếu máy chủ trả lời ``bạn không có quyền xem'', người kia đã biết là có một bí mật ở đó.
+  \item \textbf{Dữ liệu sau khi chia tay.} Nhật ký viết chung không thể xóa toàn bộ, vì mỗi người muốn giữ những gì mình đã viết. Dữ liệu cũng không thể để nguyên, vì một người có thể ghép đôi lại, với người cũ hoặc với người khác.
+\end{enumerate}
+
+\section{Mục tiêu và phạm vi}
+\label{sec:goals}
+
+Đồ án xây dựng một ứng dụng web riêng tư cho cặp đôi, gồm cả backend và giao diện, với \textbf{năm mục tiêu} cụ thể:
+
+\begin{enumerate}
+  \item \textbf{Đầy đủ chức năng.} Xây dựng mười nhóm chức năng trong đặc tả, từ ghép đôi, nhật ký, sao, bí mật, sự kiện tới chia tay và kỷ niệm.
+  \item \textbf{Đảm bảo tính nhất quán khi xử lý đồng thời.} Dữ liệu tuân thủ luật nghiệp vụ khi hai người dùng, hoặc hai tab của một người dùng, cùng thao tác.
+  \item \textbf{Đảm bảo quyền riêng tư giữa hai người.} Mỗi người chỉ truy cập được phần dữ liệu mình được phép xem và không suy ra được sự tồn tại của phần còn lại.
+  \item \textbf{Bảo toàn dữ liệu cá nhân sau khi chia tay.} Mỗi người giữ lại nội dung mình đã viết và đã lưu; cặp đôi mới không kế thừa dữ liệu của cặp đôi cũ.
+  \item \textbf{Kiểm thử luật nghiệp vụ.} Mọi luật có hành vi kiểm chứng được đều có kiểm thử tự động.
+\end{enumerate}
+
+Mục tiêu 2, 3 và 4 lần lượt ứng với ba bài toán ở Mục~\ref{sec:problem}. Bảng~\ref{tab:problems} trình bày hướng giải quyết và mức độ giải quyết của từng bài toán, kể cả phần chưa bao quát.
+
+\begin{table}[H]
+  \centering
+  \caption{Hướng giải quyết và mức độ giải quyết ba bài toán}
+  \label{tab:problems}
+  \tablestyle
+  \begin{tabularx}{\textwidth}{@{}L{26mm}YY@{}}
+    \toprule
+    \textbf{Bài toán} & \textbf{Hướng giải quyết} & \textbf{Mức độ giải quyết} \\
+    \midrule
+    1. Xử lý đồng thời & Transaction, khóa mức dòng theo thứ tự cố định, cập nhật có điều kiện & Nhất quán trong các tình huống tranh chấp đã được kiểm thử trên MySQL. Chưa đánh giá dưới tải lớn \\
+    \addlinespace[2pt]
+    2. Quyền riêng tư & Kiểm tra quyền tại máy chủ; phản hồi cho dữ liệu không được phép xem trùng với dữ liệu không tồn tại & Đạt giữa hai người dùng ở mức API. Chưa bao gồm người quản trị cơ sở dữ liệu, vì nội dung chưa mã hóa \\
+    \addlinespace[2pt]
+    3. Dữ liệu sau khi chia tay & Sao chép phần mỗi người được giữ vào kho riêng rồi xóa dữ liệu chung, trong cùng một transaction & Đạt theo đặc tả: mỗi người có một kho chỉ đọc. Cặp đôi đã kết thúc không khôi phục được \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\textbf{Phạm vi:} sản phẩm là ứng dụng web chạy trên máy cục bộ. Đồ án không bao gồm ứng dụng di động, nhắn tin, ảnh và tệp đính kèm, trang quản trị, xác minh email và khôi phục mật khẩu.
+
+\section{Phương pháp thực hiện}
+\label{sec:method}
+
+Đồ án do một người thực hiện. Yêu cầu của sản phẩm được đặc tả trước khi lập trình dưới dạng 85 luật nghiệp vụ, mỗi luật có một mã riêng và được liệt kê ở Phụ lục~\ref{app:rules}. Phần mềm được phát triển lần lượt theo từng chức năng; mỗi chức năng hoàn thiện cùng kiểm thử rồi mới chuyển sang chức năng kế tiếp. Bảng~\ref{tab:tools} liệt kê các công cụ và framework được sử dụng.
+
+\begin{table}[H]
+  \centering
+  \caption{Công cụ và framework sử dụng}
+  \label{tab:tools}
+  \tablestyle
+  \begin{tabularx}{\textwidth}{@{}L{25mm}L{66mm}Y@{}}
+    \toprule
+    \textbf{Nhóm} & \textbf{Công cụ, framework} & \textbf{Mục đích sử dụng} \\
+    \midrule
+    Backend & Java 25, Spring Boot 4.1.2, Spring Data JPA, Hibernate 7, Spring Security 7 & REST API, truy cập dữ liệu, bảo mật \\
+    Cơ sở dữ liệu & MySQL 8.4, Flyway & Lưu trữ, quản lý lược đồ \\
+    Giao diện & HTML, CSS, JavaScript & Xây dựng các trang web \\
+    Kiểm thử & JUnit 6, Mockito, Testcontainers, ArchUnit & Kiểm thử tự động \\
+    Tài liệu API & Swagger UI & Tra cứu và gọi thử API \\
+    Môi trường & Maven 3.9.9, Docker, Git, Spotless & Biên dịch, chạy MySQL, quản lý mã nguồn \\
+    Hỗ trợ & Claude Code & Hỗ trợ lập trình \\
+    \bottomrule
+  \end{tabularx}
+\end{table}

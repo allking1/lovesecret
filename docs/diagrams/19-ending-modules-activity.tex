@@ -1,0 +1,50 @@
+% UML activity diagram with partitions: steps 3-5 of 13-ending-activity-report, across the modules
+% (CoupleEndingService.copiesFor, archive, EndedCoupleData.deleteCoupleData). «iterative» = one pass per element.
+% diary, secret, saved return copies; event, star, status keep the default archiveCopies (empty list).
+\input{preamble}
+\begin{document}
+\begin{tikzpicture}[y=0.8mm, edge/.style={-{Straight Barb[length=1.7mm,width=2.1mm]}},
+  act/.style={box, fill=white, rounded corners=2mm, minimum height=9mm, inner sep=0.6mm},
+  dec/.style={draw, fill=white, diamond, minimum size=7mm, inner sep=0pt},
+  g/.style={lab, fill=white, inner xsep=0.5mm, inner ysep=0.2mm, outer ysep=0.7mm}]
+  % partitions
+  \draw (0,0) rectangle (153,-138); \draw (0,-8) -- (153,-8) (55,0) -- (55,-138) (104,0) -- (104,-138);
+  \node[font=\small\bfseries] at (27.5,-4) {breakup};
+  \node[font=\small\bfseries] at (79.5,-4) {diary, secret, saved};
+  \node[font=\small\bfseries] at (128.5,-4) {event, star, status};
+  \node[start] (s) at (19,-12) {};
+  % region 1: copies
+  \draw[densely dashed, rounded corners=2.5mm] (1.5,-17) rectangle (151.5,-62);
+  \node[g, anchor=west] at (56.5,-20) {«iterative» Mỗi người, mỗi module};
+  \node[act, text width=29mm] (a1) at (19,-28) {\textbf{3.1.} Yêu cầu bản\\sao từ module};
+  \node[dec] (d1) at (45,-28) {};
+  \node[act, text width=41mm] (a2) at (79.5,-41) {\textbf{3.2a.} Trả bài người đó viết\\hoặc bài người đó đã lưu};
+  \node[act, text width=36mm] (a3) at (128.5,-41) {\textbf{3.2b.} Trả danh sách\\rỗng};
+  \node[dec] (m1) at (79.5,-55) {};
+  \node[act, text width=29mm] (a4) at (19,-55) {\textbf{3.3.} Thêm vào danh\\sách của người đó};
+  % archive
+  \draw[densely dashed, rounded corners=2.5mm] (1.5,-65) rectangle (151.5,-81);
+  \node[g, anchor=west] at (56.5,-73) {«iterative» Mỗi người};
+  \node[act, text width=22.5mm] (b1) at (15.3,-73) {\textbf{4.1.} Tạo kho\\kỷ niệm};
+  \node[act, text width=21.5mm] (b2) at (42.6,-73) {\textbf{4.2.} Ghi bản\\sao vào kho};
+  % region 2: deletion
+  \draw[densely dashed, rounded corners=2.5mm] (1.5,-85) rectangle (151.5,-129);
+  \node[g, anchor=west] at (56.5,-88) {«iterative» Mỗi module};
+  \node[act, text width=29mm] (c1) at (19,-96) {\textbf{5.1.} Yêu cầu\\module xóa dữ liệu};
+  \node[dec] (d2) at (45,-96) {};
+  \node[act, text width=41mm] (c2) at (79.5,-109) {\textbf{5.2a.} Xóa nhật ký, bí mật\\và bài đã lưu của cặp};
+  \node[act, text width=36mm] (c3) at (128.5,-109) {\textbf{5.2b.} Xóa sự kiện, sao\\và status của cặp};
+  \node[dec] (m2) at (79.5,-122.5) {};
+  \node[final] (f) at (19,-134) {};
+  \node[lab, anchor=south, inner xsep=0pt] at (45,-24.3) {\textbf{3.2.}}; \node[lab, anchor=south, inner xsep=0pt] at (45,-92) {\textbf{5.2.}};
+  \draw[edge] (s) -- (a1); \draw[edge] (a1) -- (d1);
+  \draw[edge] (d1) -- node[g, above, pos=0.42] {[module không có bài cần giữ]} (128.5,-28) -- (a3);
+  \draw[edge] (d1) |- (a2); \node[g, anchor=east] at (44,-36.5) {[module có bài cần giữ]};
+  \draw[edge] (a2) -- (m1); \draw[edge] (a3) |- (m1); \draw[edge] (m1) -- (a4);
+  \draw[edge] (a4.south -| b1) -- (b1); \draw[edge] (b1) -- (b2); \draw[edge] (b2) |- (30,-86) -| (c1);
+  \draw[edge] (c1) -- (d2);
+  \draw[edge] (d2) -- node[g, above, pos=0.42] {[module không có bài cần giữ]} (128.5,-96) -- (c3);
+  \draw[edge] (d2) |- (c2); \node[g, anchor=east] at (44,-104.5) {[module có bài cần giữ]};
+  \draw[edge] (c2) -- (m2); \draw[edge] (c3) |- (m2); \draw[edge] (m2) -| (f);
+\end{tikzpicture}
+\end{document}

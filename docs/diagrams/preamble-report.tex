@@ -1,0 +1,18 @@
+% Extra styles for the report diagrams (docs/report, A4, 155 mm text width): drawn 153 mm wide, included unscaled.
+\input{preamble}
+\tikzset{
+  % UML sequence: filled head = synchronous call, open head = asynchronous message, dashed + open head = reply
+  sync/.style={-{Triangle[length=2mm,width=1.7mm]}},
+  async/.style={-{Straight Barb[length=1.7mm,width=2.1mm]}},
+  reply/.style={densely dashed, -{Straight Barb[length=1.7mm,width=2.1mm]}},
+  m/.style={font=\footnotesize, above, fill=white, inner xsep=0.8mm, inner ysep=0.25mm, outer ysep=0.45mm},
+  head/.style={box, fill=white, minimum height=10mm, font=\small},
+  life/.style={densely dashed, line width=0.4pt},
+  bar/.style={draw, fill=white, line width=0.5pt},
+}
+% \fragment{y top}{y bottom}{x left}{x right}{operator}{guard}: UML combined fragment
+\newcommand{\fragment}[6]{%
+  \draw (#3,#1) rectangle (#4,#2);
+  \draw[fill=white] (#3,#1) -- (#3+13,#1) -- (#3+13,#1-2.6) -- (#3+11.2,#1-4.6) -- (#3,#1-4.6) -- cycle;
+  \node[font=\footnotesize, inner sep=0pt] at (#3+6,#1-2.3) {#5};
+  \node[font=\footnotesize, fill=white, inner sep=0.5mm, anchor=west] at (#3+14.5,#1-2.5) {[#6]};}

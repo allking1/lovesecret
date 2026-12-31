@@ -1,0 +1,25 @@
+% Flowchart of a request for couple data, report version of 07: more room around the labels.
+% Steps 1-7 are numbered; "1a" is the refusal of step 1. Order: CSRF filter, authentication, CoupleAccessService, then the module's own checks.
+\input{preamble}
+\begin{document}
+\begin{tikzpicture}[y=0.92mm, ask/.style={draw, fill=white, diamond, aspect=1.7, align=center, inner sep=0pt, minimum width=36mm,
+    minimum height=21mm},
+  term/.style={draw, fill=white, rounded rectangle, minimum width=22mm, minimum height=6.5mm}]
+  \node[term, minimum width=17mm] (start) at (8.6,0) {Request};
+  \foreach \n/\x/\y/\t in {csrf/43/0/{\textbf{1.} CSRF token\\đúng?\\{\footnotesize (trừ GET)}}, login/87/0/{\textbf{2.} Đã\\đăng nhập?}, pair/131/0/{\textbf{3.} Đã\\ghép đôi?},
+      active/18.2/-43/{\textbf{4.} Cặp\\ACTIVE?\\{\footnotesize (khi ghi)}}, see/62/-43/{\textbf{5.} Được\\thấy dữ liệu?}, act/106/-43/{\textbf{6.} Được làm\\thao tác này?}}
+    \node[ask] (\n) at (\x,\y) {\t};
+  \foreach \n/\c/\k in {csrf/403/1a, login/401/2a, pair/403/3a, active/409/4a, see/404/5a, act/403/6a} {
+    \node[term] (\n-e) at ($(\n.center)+(0,-21)$) {\textbf{\k.} Trả \c};
+    \draw[->] (\n) -- node[lab, right, inner xsep=1.6mm] {không} (\n-e);
+  }
+  \node[box, minimum width=18mm, minimum height=9mm] (ok) at (143.5,-43) {\textbf{7.} Xử lý};
+  \node[term, minimum width=17mm] (done) at (143.5,-64) {Trả 2xx};
+  \draw[->] (ok) -- (done);
+  \draw[->] (start) -- (csrf);
+  \foreach \u/\v in {csrf/login, login/pair, active/see, see/act, act/ok}
+    \draw[->] (\u) -- node[lab, above, inner sep=1.2mm] {có} (\v);
+  \draw[->] (pair.east) -- (153,0) |- (18.2,-28) -- (active);
+  \node[lab, anchor=south, inner xsep=0pt] at (151.2,0.6) {có};
+\end{tikzpicture}
+\end{document}

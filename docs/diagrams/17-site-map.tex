@@ -1,0 +1,32 @@
+% Site map of the 12 pages (src/main/resources/static). index.html is both the welcome page and the home page.
+% Dashed frame = condition to open the pages inside; arrow = link. Bell and account are in the header of every page.
+\input{preamble-report}
+\begin{document}
+\begin{tikzpicture}[y=0.86mm, pg/.style={draw, fill=white, align=center, minimum width=27mm, minimum height=9.5mm, inner sep=0.5mm, rounded corners=0.8mm},
+  zone/.style={densely dashed, rounded corners=2mm}, a/.style={-{Stealth[length=2mm,width=1.6mm]}}]
+  \newcommand{\pg}[5]{\node[pg] (#1) at (#2,#3) {#4\\[-0.6mm]{\fontsize{7}{7}\selectfont #5}};}
+  % signed out
+  \draw[zone] (0,0) rectangle (153,-20.2); \node[lab, anchor=north west, font=\small\bfseries] at (1,-0.8) {Chưa đăng nhập};
+  \pg{reg}{36}{-12.6}{Đăng ký}{register.html} \pg{wel}{76.5}{-12.6}{Trang chào}{index.html} \pg{log}{117}{-12.6}{Đăng nhập}{login.html}
+  \draw[a] (wel) -- (reg); \draw[a] (wel) -- (log);
+  % signed in
+  \draw[zone] (0,-26) rectangle (153,-101.5); \node[lab, anchor=north west, font=\small\bfseries] at (1,-26.8) {Đã đăng nhập};
+  \pg{home}{76.5}{-34}{Trang chủ}{index.html}
+  \draw[a] (reg) |- (76.5,-23.3) -- (home); \draw (log) |- (76.5,-23.3);
+  \draw[zone] (3,-46) rectangle (33,-66.3); \node[lab, anchor=south] at (18,-66) {Chưa ghép đôi};
+  \pg{pair}{18}{-54}{Ghép đôi}{pair.html}
+  \draw[zone] (37,-46) rectangle (145,-66.3); \node[lab, anchor=south] at (91,-66) {Đã ghép đôi};
+  \foreach \n/\x/\t/\f in {diary/51.5/Nhật ký/diary.html, event/77.8/Sự kiện/events.html, secret/104.1/Bí mật/secret.html,
+      saved/130.4/Đã lưu/saved.html} { \node[pg, minimum width=23mm] (\n) at (\x,-54) {\t\\[-0.6mm]{\fontsize{7}{7}\selectfont \f}}; }
+  \draw[a] (home.west) -| (pair);
+  \draw (home.south) -- (76.5,-42.5) (51.5,-42.5) -- (130.4,-42.5);
+  \foreach \n in {diary,event,secret,saved} \draw[a] (\n |- 0,-42.5) -- (\n);
+  % open whether paired or not
+  \draw[zone] (3,-76) rectangle (150,-98); \node[lab, anchor=south] at (76.5,-97.7) {Không phụ thuộc ghép đôi};
+  \pg{noti}{20}{-85}{Thông báo}{notifications.html} \pg{acc}{57}{-85}{Tài khoản}{account.html}
+  \pg{arcs}{97}{-85}{Kỷ niệm}{archives.html} \pg{arc}{133}{-85}{Một kỷ niệm}{archive.html}
+  \draw (home.east) -| (149,-71) -- (20,-71);
+  \draw[a] (20,-71) -- (noti); \draw[a] (57,-71) -- (acc); \draw[a] (97,-71) -- (arcs);
+  \draw[a] (acc) -- (arcs); \draw[a] (arcs) -- (arc);
+\end{tikzpicture}
+\end{document}

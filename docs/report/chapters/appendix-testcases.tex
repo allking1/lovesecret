@@ -1,0 +1,278 @@
+\chapter{Danh sách ca kiểm thử}
+\label{app:testcases}
+
+Bảng~\ref{tab:testcases} liệt kê 116 ca kiểm thử tiêu biểu, chọn từ bộ kiểm thử tự động sao cho mỗi luật trong 82 luật kiểm chứng được có ít nhất một ca. Các ca nhóm SEC không gắn với một luật cụ thể thì ghi yêu cầu phi chức năng tương ứng. Mười ca TC-CC-01 tới TC-CC-10 là các tình huống ở Bảng~\ref{tab:racetests}. Cột cuối là kết quả của lần chạy toàn bộ gần nhất.
+
+{\tablestyle\renewcommand{\arraystretch}{1.0}
+\setlength{\LTleft}{0pt}\setlength{\LTright}{0pt}
+\begin{longtable}{@{}L{20mm}@{\hspace{2.5mm}}L{18mm}@{\hspace{2.5mm}}L{46mm}@{\hspace{2.5mm}}L{45mm}@{\hspace{2.5mm}}L{16mm}@{}}
+  \caption{Danh sách 116 ca kiểm thử tiêu biểu}\label{tab:testcases}\\
+  \toprule
+  \textbf{ID} & \textbf{Luật} & \textbf{Tình huống} & \textbf{Kết quả mong đợi} & \textbf{Kết quả} \\
+  \midrule
+  \endfirsthead
+  \caption[]{Danh sách 116 ca kiểm thử tiêu biểu (tiếp)}\\
+  \toprule
+  \textbf{ID} & \textbf{Luật} & \textbf{Tình huống} & \textbf{Kết quả mong đợi} & \textbf{Kết quả} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  \multicolumn{5}{@{}l}{\textbf{Tài khoản (AC)}} \\*
+  % auth/RegistrationTest.BR_AC_1_registerCreatesTheAccountAndSignsIn
+  TC-AC-01 & BR-AC-1 & Đăng ký với email, mật khẩu và tên hợp lệ & Tạo tài khoản và đăng nhập ngay & Đạt \\*
+  % auth/RegistrationTest.BR_AC_1_duplicateEmail_409OnEmailField_ignoringCaseAndSpaces
+  TC-AC-02 & BR-AC-1 & Đăng ký bằng email đã dùng, chỉ khác chữ hoa và khoảng trắng & 409 \texttt{\footnotesize EMAIL\_\allowbreak{}TAKEN} ở ô email & Đạt \\
+  % auth/RegistrationTest.BR_AC_2_registerStoresAUniquePairCode
+  TC-AC-03 & BR-AC-2 & Kiểm tra tài khoản vừa tạo & Có một mã ghép đôi duy nhất & Đạt \\
+  % auth/RegistrationTest.BR_AC_3_invalidInput_reportsEachField
+  TC-AC-04 & BR-AC-3 & Đăng ký với nhiều ô không hợp lệ & 400, mỗi ô sai có một thông báo & Đạt \\
+  % auth/AccountTest.BR_AC_4_changePassword_oldPasswordStopsWorking
+  TC-AC-05 & BR-AC-4 & Đổi mật khẩu rồi đăng nhập bằng mật khẩu cũ & Bị từ chối; mật khẩu mới dùng được & Đạt \\
+  % auth/AccountTest.BR_AC_4_changePassword_signsOutEverywhereElse_keepsThisBrowser
+  TC-AC-06 & BR-AC-4 & Đổi mật khẩu khi đang đăng nhập ở hai trình duyệt & Trình duyệt kia bị đăng xuất, trình duyệt đang dùng giữ phiên & Đạt \\
+  % auth/LoginLockoutTest.BR_AC_5_fifthConsecutiveFailure_locks
+  TC-AC-07 & BR-AC-5 & Nhập sai mật khẩu 5 lần liên tiếp & Tài khoản bị khóa, 429 \texttt{\footnotesize LOGIN\_\allowbreak{}LOCKED} & Đạt \\
+  % auth/LoginLockoutTest.BR_AC_5_unknownEmailAndWrongPassword_getTheSameAnswer
+  TC-AC-08 & BR-AC-5 & Đăng nhập với email không tồn tại và với mật khẩu sai & Hai phản hồi giống nhau & Đạt \\
+  % auth/RememberMeTest.BR_AC_6_restoresLoginWhenTheSessionIsGone
+  TC-AC-09 & BR-AC-6 & Phiên hết hạn nhưng token ghi nhớ còn hiệu lực & Tự động đăng nhập lại & Đạt \\*
+  % auth/RememberMeTest.BR_AC_6_reusedTokenAfterGrace_revokesAllSessionsAndTokens
+  TC-AC-10 & BR-AC-6 & Dùng lại token đã được thay sau hơn 1 phút & Mọi phiên và token bị thu hồi & Đạt \\
+  \addlinespace[3pt]
+  \multicolumn{5}{@{}l}{\textbf{Mã ghép đôi (PC)}} \\*
+  % pairing/PairRequestSendTest.BR_PC_1_sendAcceptsCodeWithOrWithoutDashAnyCase
+  TC-PC-01 & BR-PC-1 & Nhập mã có hoặc không có dấu gạch, chữ hoa hoặc chữ thường & Mã được chấp nhận & Đạt \\*
+  % auth/PairCodeTest.BR_PC_2_regenerateInvalidatesOldCodeImmediately
+  TC-PC-02 & BR-PC-2 & Gửi lời mời tới mã vừa bị thay & Mã cũ không còn hiệu lực & Đạt \\*
+  % auth/PairCodeTest.BR_PC_3_sixthChangeSameDay_429
+  TC-PC-03 & BR-PC-3 & Đổi mã lần thứ sáu trong ngày & 429 \texttt{\footnotesize PAIR\_\allowbreak{}CODE\_\allowbreak{}CHANGE\_\allowbreak{}DAILY\_\allowbreak{}LIMIT} & Đạt \\
+  \addlinespace[3pt]
+  \multicolumn{5}{@{}l}{\textbf{Lời mời ghép đôi (PR)}} \\*
+  % pairing/PairRequestSendTest.BR_PR_1_pairedSender_409AlreadyPaired_notCounted
+  TC-PR-01 & BR-PR-1 & Người đã có cặp gửi lời mời & 409 \texttt{\footnotesize ALREADY\_\allowbreak{}PAIRED}, không tính lượt gửi & Đạt \\*
+  % pairing/PairRequestSendTest.BR_PR_2_senderWithPendingOutgoing_409_notCounted
+  TC-PR-02 & BR-PR-2 & Gửi lời mời khi còn một lời mời đã gửi đang chờ & 409, không tính lượt gửi & Đạt \\
+  % pairing/PairRequestSendTest.BR_PR_3_senderWithPendingIncoming_409_notCounted
+  TC-PR-03 & BR-PR-3 & Gửi lời mời khi chưa trả lời lời mời đã nhận & 409, không tính lượt gửi & Đạt \\
+  % pairing/PairRequestSendTest.BR_PR_5_everyBrPr4Failure_looksTheSame
+  TC-PR-04 & BR-PR-4, BR-PR-5 & Gửi tới mã không tồn tại, mã của chính mình, chủ mã đã có cặp, đã tắt nhận lời mời hoặc vừa từ chối & Mọi trường hợp cùng một phản hồi 422 & Đạt \\
+  % pairing/PairRequestSendTest.BR_PR_6_failedSendsCount_eleventhSendSameDay_429
+  TC-PR-05 & BR-PR-6 & Gửi lần thứ 11 trong ngày sau 10 lần thất bại & 429 \texttt{\footnotesize PAIR\_\allowbreak{}REQUEST\_\allowbreak{}DAILY\_\allowbreak{}LIMIT} & Đạt \\
+  % pairing/PairRequestLifecycleTest.BR_PR_7_senderCancels
+  TC-PR-06 & BR-PR-7 & Người gửi hủy lời mời, sau đó người nhận đồng ý & Hủy thành công; đồng ý bị từ chối với 409 & Đạt \\
+  % pairing/PairRequestLifecycleTest.BR_PR_7_strangerGets404_likeAMissingRequest
+  TC-PR-07 & BR-PR-7 & Người ngoài truy cập một lời mời & 404 như lời mời không tồn tại & Đạt \\
+  % pairing/PairRequestLifecycleTest.BR_PR_8_atTheDeadline_expired_notAcceptable_evenBeforeTheJob
+  TC-PR-08 & BR-PR-8 & Đồng ý lời mời đúng lúc đủ 72 giờ, tác vụ nền chưa chạy & Lời mời đã hết hạn, không đồng ý được & Đạt \\
+  % pairing/PairRequestLifecycleTest.BR_PR_9_receiverSeesMultipleIncoming_newestFirst_paginated
+  TC-PR-09 & BR-PR-9 & Một người nhận nhiều lời mời & Danh sách đủ lời mời, mới nhất trước & Đạt \\
+  % pairing/PairRequestLifecycleTest.BR_PR_10_acceptCreatesAnActiveCouple_bothSeeIt
+  TC-PR-10 & BR-PR-10 & Đồng ý một lời mời & Tạo cặp \texttt{\footnotesize ACTIVE}, cả hai cùng thấy & Đạt \\
+  % pairing/PairRequestLifecycleTest.BR_PR_10_acceptCancelsOtherPendingOfBoth_butNotStrangersNorOverdueOnes
+  TC-PR-11 & BR-PR-10 & Đồng ý khi hai người còn các lời mời khác đang chờ & Các lời mời đó bị hủy; lời mời của người khác giữ nguyên & Đạt \\
+  % pairing/PairRequestLifecycleTest.BR_PR_11_acceptAfterReceiverPaired_409
+  TC-PR-12 & BR-PR-11 & Đồng ý sau khi người nhận đã có cặp & 409, không tạo cặp mới & Đạt \\
+  % pairing/PairRequestSendTest.BR_PR_12_cooldownOnlyAppliesToWhoDeclined
+  TC-PR-13 & BR-PR-12 & Gửi lại sau khi bị từ chối & Chỉ bị chặn với người đã từ chối & Đạt \\
+  % pairing/PairRequestSendTest.BR_PR_13_toggleOff_sendRejected_toggleOnAgain_sendWorks
+  TC-PR-14 & BR-PR-13 & Chủ mã tắt rồi bật lại tùy chọn nhận lời mời & Khi tắt: bị từ chối; khi bật lại: gửi được & Đạt \\
+  % pairing/PairRequestLifecycleTest.BR_PR_14_noPairingResponseContainsTheOtherPersonsEmail
+  TC-PR-15 & BR-PR-14 & Kiểm tra các phản hồi API của lời mời và cặp đôi & Không phản hồi nào chứa email của người kia & Đạt \\*
+  % pairing/PairRequestLifecycleTest.BR_PR_15_actingOnADeclinedRequest_saysDeclined
+  TC-PR-16 & BR-PR-15 & Thao tác trên lời mời đã bị từ chối & 409, thông báo nêu đúng trạng thái đã bị từ chối & Đạt \\
+  \addlinespace[3pt]
+  \multicolumn{5}{@{}l}{\textbf{Sự kiện (EV)}} \\*
+  % event/EventApiTest.BR_EV_1_partnerCannotSeeOrChange_sameAnswerAsMissing
+  TC-EV-01 & BR-EV-1 & Người kia xem, sửa hoặc xóa sự kiện của mình & 404 như sự kiện không tồn tại & Đạt \\*
+  % event/EventApiTest.BR_EV_2_getUpdateDelete
+  TC-EV-02 & BR-EV-2 & Xem, sửa rồi xóa một sự kiện & Thay đổi được lưu; sau khi xóa thì trả về 404 & Đạt \\
+  % event/service/MilestonesTest.BR_EV_3_originTodayIsDayOne_firstMilestoneIsOriginPlus99
+  TC-EV-03 & BR-EV-3 & Sự kiện đếm theo ngày có ngày gốc là hôm nay & Hôm nay là ngày 1; mốc đầu là ngày gốc cộng 99 ngày & Đạt \\
+  % event/service/MilestonesTest.BR_EV_4_secondMonthNotChainedFromClampedFirst
+  TC-EV-04 & BR-EV-4 & Đếm theo tháng từ ngày cuối tháng & Mốc tháng thứ hai tính từ ngày gốc, không từ mốc trước & Đạt \\
+  % event/service/MilestonesTest.BR_EV_5_birthdayOnLeapDay_celebratedOn28FebInCommonYears
+  TC-EV-05 & BR-EV-5 & Sinh nhật 29/02 trong năm không nhuận & Mốc rơi vào 28/02 & Đạt \\
+  % event/EventApiTest.BR_EV_6_todayIsHoChiMinhDate_notUtcDate
+  TC-EV-06 & BR-EV-6 & Tính ngày khi giờ UTC và giờ Việt Nam khác ngày & Dùng ngày theo giờ Việt Nam & Đạt \\
+  % event/EventReminderJobTest.BR_EV_7_BR_EV_9_remindsOnDMinus3AndDMinus1Only
+  TC-EV-07 & BR-EV-7, BR-EV-9 & Chạy tác vụ nhắc vào các ngày trước mốc 4, 3, 2, 1 và 0 ngày & Chỉ nhắc khi còn 3 ngày và 1 ngày & Đạt \\
+  % event/EventApiTest.BR_EV_8_hundredthEventAccepted_hundredAndFirstRejected
+  TC-EV-08 & BR-EV-8 & Tạo sự kiện thứ 100 và thứ 101 & Sự kiện thứ 100 được tạo; thứ 101 bị từ chối & Đạt \\
+  % event/EventReminderJobTest.BR_EV_9_runTwice_remindsOnce
+  TC-EV-09 & BR-EV-9 & Chạy tác vụ nhắc hai lần trong một ngày & Chỉ có một lần nhắc & Đạt \\*
+  % event/EventApiTest.BR_EV_10_listsNearestMilestoneFirst
+  TC-EV-10 & BR-EV-10 & Xem danh sách nhiều sự kiện & Sự kiện có mốc gần nhất đứng trước & Đạt \\
+  \addlinespace[3pt]
+  \multicolumn{5}{@{}l}{\textbf{Nhật ký (DI)}} \\*
+  % diary/DiaryApiTest.BR_DI_1_bothWriteOnOneTimeline
+  TC-DI-01 & BR-DI-1 & Hai người cùng viết nhật ký & Các trang nằm trên một dòng thời gian & Đạt \\*
+  % diary/DiaryApiTest.BR_DI_2_editablePage_onlyAuthorSeesIt
+  TC-DI-02 & BR-DI-2 & Xem trang đang trong 5 phút được sửa & Chỉ người viết thấy trang & Đạt \\
+  % diary/DiaryApiTest.BR_DI_2_authorWithdrawsWithinWindow_goneForGood
+  TC-DI-03 & BR-DI-2 & Người viết thu hồi trang trong 5 phút & Trang bị xóa hẳn & Đạt \\
+  % diary/DiaryApiTest.BR_DI_3_partnerSeesPageExactlyFromFiveMinutes
+  TC-DI-04 & BR-DI-3 & Người kia xem dòng thời gian trước và đúng lúc đủ 5 phút & Trang xuất hiện đúng phút thứ năm & Đạt \\
+  % diary/DiaryApiTest.BR_DI_3_editBoundary
+  TC-DI-05 & BR-DI-3 & Sửa trang trước và đúng lúc hết 5 phút & Trước hạn: sửa được; đúng hạn: 409 & Đạt \\
+  % diary/DiaryApiTest.BR_DI_3_partnerPublishedPage_403NotAuthor
+  TC-DI-06 & BR-DI-3 & Sửa trang đã công khai của người kia & 403 \texttt{\footnotesize NOT\_\allowbreak{}AUTHOR} & Đạt \\
+  % saved/SavedItemApiTest.BR_DI_4_savedPageCarriesSavedItemIdOnTimeline
+  TC-DI-07 & BR-DI-4 & Xem dòng thời gian sau khi lưu một trang & Trang có mã của bản đã lưu & Đạt \\
+  % diary/DiaryApiTest.BR_DI_6_newestFirst_pagedBy20
+  TC-DI-08 & BR-DI-6 & Tải dòng thời gian có hơn 20 trang & Mỗi lần 20 trang, mới nhất trước & Đạt \\
+  % diary/DiaryPublishAndRewriteApiTest.BR_DI_7_publish_partnerSeesAndSavesItAtOnce
+  TC-DI-09 & BR-DI-7 & Bấm đăng ngay khi chưa hết 5 phút & Người kia thấy và lưu được trang ngay & Đạt \\
+  % diary/DiaryPublishAndRewriteApiTest.BR_DI_8_redraft_stopsTheClock_leavesTheTimeline_onlyAuthorSeesIt
+  TC-DI-10 & BR-DI-8 & Đưa trang đang sửa về bản nháp & Dừng đếm giờ; trang rời dòng thời gian, chỉ người viết thấy & Đạt \\*
+  % diary/DiaryPublishAndRewriteApiTest.BR_DI_8_submit_freshFiveMinutes_writtenAtIsNow_topOfTimeline
+  TC-DI-11 & BR-DI-8 & Đăng lại một bản nháp & Có 5 phút mới để sửa; trang lên đầu dòng thời gian & Đạt \\
+  \addlinespace[3pt]
+  \multicolumn{5}{@{}l}{\textbf{Status (ST)}} \\*
+  % status/StatusApiTest.BR_ST_1_sixtyCharsAccepted_sixtyOneRejected
+  TC-ST-01 & BR-ST-1 & Đặt status dài 60 và 61 ký tự & 60 ký tự: chấp nhận; 61 ký tự: từ chối & Đạt \\*
+  % status/StatusApiTest.BR_ST_2_expiresExactlyAfter24h_forBoth
+  TC-ST-02 & BR-ST-2 & Xem status trước và đúng lúc đủ 24 giờ & Đủ 24 giờ thì cả hai không còn thấy & Đạt \\*
+  % status/StatusApiTest.BR_ST_3_onlyOneRowPerUser
+  TC-ST-03 & BR-ST-3 & Đặt status nhiều lần & CSDL chỉ có một dòng cho mỗi người & Đạt \\
+  \addlinespace[3pt]
+  \multicolumn{5}{@{}l}{\textbf{Sao (SG)}} \\*
+  % star/StarGiftApiTest.BR_SG_1_amountBelowOneOrMissing_rejectedOnAmount
+  TC-SG-01 & BR-SG-1 & Tặng ít hơn 1 sao hoặc không gửi số sao & 400 ở ô số sao & Đạt \\*
+  % star/StarGiftApiTest.BR_SG_1_messageRequiredAndAtMost200Characters
+  TC-SG-02 & BR-SG-1 & Tặng sao với lời nhắn trống hoặc dài quá 200 ký tự & 400 ở ô lời nhắn & Đạt \\
+  % star/StarGiftApiTest.BR_SG_2_upToTenADay_thenRefusedWithNothingLeft
+  TC-SG-03 & BR-SG-2 & Tặng đủ 10 sao rồi tặng tiếp trong ngày & 429 \texttt{\footnotesize STAR\_\allowbreak{}DAILY\_\allowbreak{}LIMIT} & Đạt \\
+  % star/StarGiftApiTest.BR_SG_3_creditsBalanceAndTotalReceivedOfTheReceiverOnly
+  TC-SG-04 & BR-SG-3 & Xem ví của hai người sau khi tặng sao & Chỉ số dư và tổng đã nhận của người nhận tăng & Đạt \\
+  % star/StarGiftApiTest.BR_SG_4_giftCannotBeChangedOrDeleted
+  TC-SG-05 & BR-SG-4 & Sửa hoặc xóa một lượt tặng & Bị từ chối, lượt tặng giữ nguyên & Đạt \\
+  % star/StarGiftApiTest.BR_SG_5_receiverSeesGiftsWithMessages_newestFirst
+  TC-SG-06 & BR-SG-5 & Người nhận xem lịch sử được tặng & Đủ số sao và lời nhắn, mới nhất trước & Đạt \\
+  % star/StarGiftApiTest.BR_SG_6_receiverIsNotified_giverIsNot
+  TC-SG-07 & BR-SG-6 & Kiểm tra thông báo sau khi tặng sao & Người nhận có thông báo, người tặng không có & Đạt \\*
+  % star/StarGiftApiTest.BR_SG_7_walletIsOwnOnly_withStarsLeftToday
+  TC-SG-08 & BR-SG-7 & Mỗi người xem ví & Chỉ thấy ví của mình và số sao còn tặng được trong ngày & Đạt \\
+  \addlinespace[3pt]
+  \multicolumn{5}{@{}l}{\textbf{Bí mật (SC)}} \\*
+  % secret/SecretApiTest.BR_SC_1_partnersPrivateSecret_looksMissingEverywhere
+  TC-SC-01 & BR-SC-1 & Truy cập bí mật chưa đặt giá của người kia & Phản hồi như bí mật không tồn tại & Đạt \\*
+  % secret/SecretApiTest.BR_SC_2_sealed_partnerSeesTitleAndPriceButNoContent
+  TC-SC-02 & BR-SC-2 & Xem bí mật đã niêm phong của người kia & Thấy tiêu đề và giá, không có nội dung & Đạt \\
+  % secret/SecretApiTest.BR_SC_2_priceIsAWholeNumberFromOneToTheMaximum
+  TC-SC-03 & BR-SC-2 & Đặt giá ngoài khoảng 1–1.000 hoặc có phần thập phân & 400 ở ô giá & Đạt \\
+  % secret/SecretApiTest.BR_SC_3_editWhileSealed_priceAndPartnerViewUnchanged
+  TC-SC-04 & BR-SC-3 & Sửa nội dung khi bí mật đang niêm phong & Nội dung được sửa; giá và phần người kia thấy giữ nguyên & Đạt \\
+  % secret/SecretApiTest.BR_SC_4_changePrice_notifiesReader_samePriceChangesNothing
+  TC-SC-05 & BR-SC-4 & Đổi giá, sau đó đặt lại đúng giá cũ & Đổi giá thì có thông báo; giá không đổi thì không có & Đạt \\
+  % secret/SecretApiTest.BR_SC_5_withdraw_backToPrivate_priceCleared_hiddenAgain
+  TC-SC-06 & BR-SC-5 & Rút lại bí mật đang niêm phong & Trở về riêng tư, giá bị xóa, người kia không còn thấy & Đạt \\
+  % secret/SecretOpenApiTest.BR_SC_6_tooFewStars_refusedWithWhatIsMissing_nothingChanges
+  TC-SC-07 & BR-SC-6 & Mở bí mật khi không đủ sao & 409, nêu số sao còn thiếu; dữ liệu không đổi & Đạt \\
+  % secret/SecretOpenApiTest.BR_SC_6_exactlyEnoughStars_opens_walletEmpty
+  TC-SC-08 & BR-SC-6 & Mở bí mật khi số dư bằng đúng giá & Mở được, ví còn 0 sao & Đạt \\
+  % secret/SecretOpenApiTest.BR_SC_7_open_spendsExactlyThePrice_totalReceivedUnchanged
+  TC-SC-09 & BR-SC-7 & Mở một bí mật & Trừ đúng giá; tổng số sao đã nhận giữ nguyên & Đạt \\
+  % secret/SecretOpenApiTest.BR_SC_7_openingTwice_spendsOnce_secondAnswersTheSame
+  TC-SC-10 & BR-SC-7 & Mở lại bí mật đã mở & Trả về cùng nội dung, không trừ thêm sao & Đạt \\
+  % secret/SecretOpenApiTest.BR_SC_8_priceChanged_refusedWithNewPrice_nothingSpent
+  TC-SC-11 & BR-SC-8 & Mở với giá cũ sau khi người viết đổi giá & 409 kèm giá mới, không trừ sao & Đạt \\
+  % secret/SecretOpenApiTest.BR_SC_9_open_notifiesTheAuthorOnly
+  TC-SC-12 & BR-SC-9 & Kiểm tra thông báo sau khi mở bí mật & Chỉ người viết có thông báo & Đạt \\
+  % secret/SecretOpenApiTest.BR_SC_10_afterOpening_editPriceAndWithdrawRefused_eachNamed
+  TC-SC-13 & BR-SC-10 & Sửa, đổi giá hoặc rút lại bí mật đã mở & 409 \texttt{\footnotesize SECRET\_\allowbreak{}ALREADY\_\allowbreak{}OPENED} & Đạt \\
+  % secret/SecretOpenApiTest.BR_SC_11_saveOpened_copiesTitleContentAndWrittenTime
+  TC-SC-14 & BR-SC-11 & Lưu bí mật đã mở & Bản sao có đủ tiêu đề, nội dung và thời điểm viết & Đạt \\
+  % secret/SecretOpenApiTest.BR_SC_12_savedThenDeleted_readerKeepsTheirCopy
+  TC-SC-15 & BR-SC-12 & Người viết xóa bí mật mà người đọc đã lưu & Người đọc vẫn giữ bản sao & Đạt \\
+  % secret/SecretOpenApiTest.BR_SC_12_notSavedThenDeleted_goneForBoth
+  TC-SC-16 & BR-SC-12 & Người viết xóa bí mật mà người đọc chưa lưu & Bí mật biến mất với cả hai & Đạt \\
+  % secret/SecretApiTest.BR_SC_13_deletePrivateOrSealed_goneForGood
+  TC-SC-17 & BR-SC-13 & Xóa bí mật riêng tư hoặc đang niêm phong & Bí mật mất hẳn & Đạt \\*
+  % secret/SecretApiTest.BR_SC_14_titleMissingEmptyOrOnlySpaces_meansNoTitle
+  TC-SC-18 & BR-SC-14 & Viết bí mật không có tiêu đề hoặc tiêu đề chỉ có khoảng trắng & Bí mật được lưu, không có tiêu đề & Đạt \\
+  \addlinespace[3pt]
+  \multicolumn{5}{@{}l}{\textbf{Chia tay (BR)}} \\*
+  % breakup/BreakupApiTest.BR_BR_1_breakup_pausesRecordsWhoAndWhen_notifiesPartner
+  TC-BR-01 & BR-BR-1 & Một người bấm chia tay & Cặp chuyển sang \texttt{\footnotesize PAUSED}; người kia có thông báo & Đạt \\*
+  % breakup/BreakupApiTest.BR_BR_2_whilePaused_everyWriteRefused_savingStillWorks
+  TC-BR-02 & BR-BR-2 & Thực hiện các thao tác ghi khi cặp tạm ngưng & Mọi thao tác ghi bị từ chối; lưu vẫn thực hiện được & Đạt \\
+  % breakup/BreakupApiTest.BR_BR_3_restoreByInitiator_activeAgain_notifiesPartner
+  TC-BR-03 & BR-BR-3 & Người bấm chia tay khôi phục trong 72 giờ & Cặp trở lại \texttt{\footnotesize ACTIVE}; người kia có thông báo & Đạt \\
+  % breakup/BreakupApiTest.BR_BR_3_restoreByPartner_403RestoreNotAllowed
+  TC-BR-04 & BR-BR-3 & Người còn lại khôi phục & 403 \texttt{\footnotesize RESTORE\_\allowbreak{}NOT\_\allowbreak{}ALLOWED} & Đạt \\
+  % breakup/BreakupApiTest.BR_BR_3_restoreAtTheEnd_409WindowClosed_evenBeforeTheJob
+  TC-BR-05 & BR-BR-3 & Khôi phục đúng lúc đủ 72 giờ, tác vụ nền chưa chạy & 409 \texttt{\footnotesize RESTORE\_\allowbreak{}WINDOW\_\allowbreak{}CLOSED} & Đạt \\
+  % breakup/CoupleEndingTest.BR_BR_4_archiveHoldsOwnWritingInEveryStateAndSavedCopies_nothingElse
+  TC-BR-06 & BR-BR-4 & Kiểm tra kho kỷ niệm sau khi cặp kết thúc & Chỉ gồm bài mình viết và bài đã lưu của người kia & Đạt \\
+  % breakup/CoupleEndingTest.BR_BR_5_noTableKeepsRowsOfTheEndedCouple
+  TC-BR-07 & BR-BR-5 & Quét mọi bảng có dữ liệu của cặp sau khi kết thúc & Không bảng nào còn dòng của cặp đó & Đạt \\
+  % breakup/CoupleEndingTest.BR_BR_6_pairAgainWithTheSamePerson_newCoupleStartsEmpty_oldArchiveStays
+  TC-BR-08 & BR-BR-6 & Ghép đôi lại với cùng một người & Cặp mới có dữ liệu trống; kho cũ vẫn còn & Đạt \\
+  % breakup/CoupleEndingTest.BR_BR_7_severalArchives_newestFirst_readableWithANewCouple_someoneElses404
+  TC-BR-09 & BR-BR-7 & Xem nhiều kho kỷ niệm khi đang có cặp mới & Đọc được kho của mình; kho của người khác trả về 404 & Đạt \\
+  % breakup/CoupleEndingTest.BR_BR_8_bothToldOnce_jobRunTwiceChangesNothing
+  TC-BR-10 & BR-BR-8 & Chạy tác vụ kết thúc cặp hai lần & Mỗi người có đúng một thông báo & Đạt \\*
+  % breakup/CoupleEndingTest.BR_BR_9_archiveApi_listDetailAndTabsOldestFirst
+  TC-BR-11 & BR-BR-9 & Xem danh sách, chi tiết và nội dung của kho & Nội dung trong kho xếp từ cũ đến mới & Đạt \\
+  \addlinespace[3pt]
+  \multicolumn{5}{@{}l}{\textbf{Thông báo (NT)}} \\*
+  % notification/NotificationReadApiTest.BR_NT_1_itemShowsKindSentenceTimeAndReadMark
+  TC-NT-01 & BR-NT-1 & Xem danh sách thông báo & Mỗi mục có loại, nội dung, thời điểm và trạng thái đọc & Đạt \\*
+  % notification/NotificationEmailTest.BR_NT_2_otherKindsAreNotEmailed
+  TC-NT-02 & BR-NT-2 & Phát sinh thông báo không phải nhắc sự kiện & Không có email nào được gửi & Đạt \\
+  % pairing/PairRequestLifecycleTest.BR_NT_3_accept_notifiesTheSender_andThirdPartySenders_neverThePairedTwo
+  TC-NT-03 & BR-NT-3 & Đồng ý lời mời khi còn lời mời của người thứ ba & Người gửi và người thứ ba có thông báo & Đạt \\
+  % notification/NotificationReadApiTest.BR_NT_4_staysAfterItsSourceIsDeleted
+  TC-NT-04 & BR-NT-4 & Xóa dữ liệu gốc của một thông báo & Thông báo vẫn còn & Đạt \\*
+  % notification/NotificationReadApiTest.BR_NT_5_readAll_upToTheNewestSeen_oneArrivingMeanwhileStaysUnread
+  TC-NT-05 & BR-NT-5 & Đánh dấu đã đọc tất cả khi có thông báo mới tới & Thông báo mới tới vẫn ở trạng thái chưa đọc & Đạt \\
+  \addlinespace[3pt]
+  \multicolumn{5}{@{}l}{\textbf{Lưu (SV)}} \\*
+  % saved/SavedItemApiTest.BR_SV_1_saveCopiesEveryField
+  TC-SV-01 & BR-SV-1 & Lưu một trang nhật ký đã công khai & Bản sao khớp mọi trường với bản gốc & Đạt \\*
+  % saved/SavedItemApiTest.BR_SV_2_saveTwice_409AlreadySaved
+  TC-SV-02 & BR-SV-2 & Lưu một mục hai lần & 409 \texttt{\footnotesize ALREADY\_\allowbreak{}SAVED} & Đạt \\*
+  % saved/SavedItemApiTest.BR_SV_3_originalDeleted_copyStays_sourceExistsFalse
+  TC-SV-03 & BR-SV-3 & Xem mục đã lưu có bản gốc đã bị xóa & Bản sao vẫn còn, có dấu hiệu bản gốc đã mất & Đạt \\
+  \addlinespace[3pt]
+  \multicolumn{5}{@{}l}{\textbf{Bảo mật (SEC)}} \\*
+  % auth/RegistrationTest.BR_AC_1_passwordIsStoredAsBcryptHashOnly
+  TC-SEC-01 & BR-AC-1 & Kiểm tra mật khẩu trong CSDL & Chỉ có chuỗi băm BCrypt & Đạt \\*
+  % auth/AuthSecurityTest.login_changesTheSessionId
+  TC-SEC-02 & NFR-2 & Đăng nhập khi đã có mã session & Mã session được thay mới & Đạt \\
+  % auth/AuthSecurityTest.onlyRegisterAndLoginArePublic
+  TC-SEC-03 & NFR-2 & Gọi các API khi chưa đăng nhập & Chỉ đăng ký và đăng nhập gọi được & Đạt \\
+  % common/security/SecurityConfigTest.writeWithoutCsrfToken_returns403Json
+  TC-SEC-04 & NFR-2 & Gửi request ghi không có token CSRF & 403 \texttt{\footnotesize CSRF\_\allowbreak{}INVALID} & Đạt \\
+  % architecture/FrontendSafetyTest.scriptsUseNoStringToCodeSinks
+  TC-SEC-05 & NFR-2 & Quét mã JavaScript của giao diện & Không dùng lệnh biến chuỗi thành mã & Đạt \\*
+  % common/error/ErrorHandlingTest.unexpectedException_returns500WithoutLeakingDetails
+  TC-SEC-06 & NFR-2 & Phát sinh lỗi không lường trước ở máy chủ & 500, phản hồi không chứa chi tiết nội bộ & Đạt \\
+  \addlinespace[3pt]
+  \multicolumn{5}{@{}l}{\textbf{Đồng thời (CC)}} \\*
+  % pairing/PairingConcurrencyTest.BR_PR_11_receiverAcceptsTwoAtOnce_oneCouple
+  TC-CC-01 & BR-PR-11 & Đồng ý hai lời mời cùng lúc & Chỉ một cặp được tạo & Đạt \\*
+  % pairing/PairingConcurrencyTest.BR_PR_11_acceptWhileSenderCancels_oneOutcome
+  TC-CC-02 & BR-PR-11 & Đồng ý đúng lúc người gửi hủy & Chỉ một thao tác thành công & Đạt \\
+  % star/StarGiftConcurrencyTest.BR_SG_2_twoGiftsAtOnce_neverPassTheLimit
+  TC-CC-03 & BR-SG-2 & Hai lượt tặng cùng lúc vượt 10 sao một ngày & Lượt vượt bị từ chối & Đạt \\
+  % secret/SecretConcurrencyTest.BR_SC_7_openTwiceAtOnce_spendsOnce
+  TC-CC-04 & BR-SC-7 & Mở một bí mật hai lần cùng lúc & Trừ sao một lần, người viết có một thông báo & Đạt \\
+  % secret/SecretConcurrencyTest.BR_SC_6_twoSecretsAtOnce_balanceForOne_onlyOneOpens
+  TC-CC-05 & BR-SC-6 & Mở hai bí mật cùng lúc khi sao chỉ đủ một & Một bí mật được mở & Đạt \\
+  % secret/SecretConcurrencyTest.BR_SC_8_priceChangeFirst_openWaits_refusedWithNewPrice
+  TC-CC-06 & BR-SC-8 & Mở đúng lúc người viết đổi giá & Báo giá mới, không trừ sao & Đạt \\
+  % diary/DiaryConcurrencyTest.BR_BR_2_breakupWaitingOnWrite_writeCompletesFirst, diary/DiaryConcurrencyTest.BR_BR_2_writeWaitingOnBreakup_refusedCouplePaused
+  TC-CC-07 & BR-BR-2 & Ghi nhật ký đúng lúc người kia chia tay & Ghi xong trước, hoặc bị từ chối & Đạt \\
+  % breakup/BreakupConcurrencyTest.BR_BR_3_restoreAtTheDeadlineAgainstTheJob_oneOutcomeOnly
+  TC-CC-08 & BR-BR-3 & Khôi phục đúng lúc hết 72 giờ & Chỉ một trạng thái: \texttt{\footnotesize ACTIVE} hoặc \texttt{\footnotesize ENDED} & Đạt \\
+  % breakup/BreakupConcurrencyTest.BR_BR_7_endingTwiceAtOnce_oneArchivePerPerson
+  TC-CC-09 & BR-BR-7 & Kết thúc một cặp hai lần cùng lúc & Mỗi người một kho kỷ niệm & Đạt \\
+  % event/EventConcurrencyTest.BR_EV_8_twoCreationsAtNinetyNine_exactlyHundred
+  TC-CC-10 & BR-EV-8 & Tạo sự kiện thứ 100 ở hai tab cùng lúc & Dừng đúng ở 100 sự kiện & Đạt \\
+  % auth/AuthConcurrencyTest.BR_AC_1_concurrentRegistrationsWithSameEmail_createOne_otherGets409
+  TC-CC-11 & BR-AC-1 & Hai người đăng ký cùng một email cùng lúc & Một tài khoản được tạo, yêu cầu còn lại nhận 409 & Đạt \\*
+  % diary/DiaryConcurrencyTest.BR_SV_2_twoSavesAtOnce_oneCopy
+  TC-CC-12 & BR-SV-2 & Lưu một mục hai lần cùng lúc & Chỉ có một bản sao & Đạt \\
+\end{longtable}}

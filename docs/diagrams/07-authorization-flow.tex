@@ -4,20 +4,20 @@
 \begin{document}
 \begin{tikzpicture}[ask/.style={draw, fill=white, diamond, aspect=1.75, align=center, inner sep=0pt, minimum width=36mm,
     minimum height=20.5mm},
-  term/.style={draw, fill=white, rounded rectangle, minimum width=17mm, minimum height=6mm}]
-  \node[term] (start) at (8.5,0) {Request};
-  \foreach \n/\x/\y/\t in {csrf/37/0/{CSRF token\\đúng?\\{\footnotesize (khi ghi)}}, login/80/0/{Đã\\đăng nhập?}, pair/123/0/{Đã\\ghép đôi?},
-      active/19/-38/{Cặp\\ACTIVE?\\{\footnotesize (ghi, trừ lưu)}}, see/62/-38/{Được phép\\thấy?}, act/105/-38/{Được làm\\việc này?}}
+  term/.style={draw, fill=white, rounded rectangle, minimum width=15.5mm, minimum height=6mm}]
+  \node[term] (start) at (7.75,0) {Request};
+  \foreach \n/\x/\y/\t in {csrf/37.8/0/{CSRF token\\đúng?\\{\footnotesize (trừ method GET)}}, login/81.2/0/{Đã\\đăng nhập?}, pair/122.7/0/{Đã\\ghép đôi?},
+      active/19.4/-37/{Cặp\\ACTIVE?\\{\footnotesize (khi ghi,}\\{\footnotesize trừ lưu bài)}}, see/62.7/-37/{Được phép\\thấy?}, act/105/-37/{Được làm\\việc này?}}
     \node[ask] (\n) at (\x,\y) {\t};
   \foreach \n/\c in {csrf/403, login/401, pair/403, active/409, see/404, act/403} {
-    \node[term] (\n-e) at ($(\n.south)+(0,-7)$) {Trả \c};
+    \node[term] (\n-e) at ($(\n.center)+(0,-18)$) {Trả \c};
     \draw[->] (\n) -- node[lab, right] {không} (\n-e);
   }
-  \node[box, minimum width=15mm, minimum height=9mm] (ok) at (138,-38) {Xử lý};
-  \node[term] (done) at (137.5,-55.2) {Trả 2xx};
+  \node[box, minimum width=15mm, minimum height=9mm] (ok) at (138,-37) {Xử lý};
+  \node[term] (done) at (138,-55) {Trả 2xx};
   \draw[->] (ok) -- (ok |- done.north);
   \draw[->] (start) -- (csrf);
   \foreach \u/\v in {csrf/login, login/pair, active/see, see/act, act/ok} \draw[->] (\u) -- node[lab, above] {có} (\v);
-  \draw[->] (pair.east) -- node[lab, above] {có} ++(5,0) |- ($(active.north)+(0,3.4)$) -- (active);
+  \draw[->] (pair.east) -- node[lab, above] {có} ++(5,0) |- ($(active.north)+(0,2.7)$) -- (active);
 \end{tikzpicture}
 \end{document}

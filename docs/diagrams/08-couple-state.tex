@@ -1,0 +1,20 @@
+% UML state machine of Couple (SPEC 4.2, BR-BR-1..4). Transition label = trigger [guard]; "after" is a time event.
+% Drawn for the report: 153 mm wide, included without scaling.
+\input{preamble}
+\begin{document}
+\begin{tikzpicture}[tr/.style={-{Straight Barb[length=1.7mm,width=2.1mm]}}]
+  \node[start] (i) at (1.6,0) {};
+  \foreach \n/\x/\w/\t in {ACTIVE/37/27/đọc và ghi, PAUSED/85.5/30/{chỉ đọc, lưu\\và bỏ lưu}, ENDED/132/25/{chỉ còn\\Archive}} {
+    \draw[rounded corners=2.2mm] (\x-\w/2,8) rectangle (\x+\w/2,-8);
+    \draw (\x-\w/2,2.4) -- (\x+\w/2,2.4);
+    \node[font=\small\bfseries] at (\x,5.2) {\n};
+    \node[font=\footnotesize, align=center] at (\x,-2.8) {\t};
+  }
+  \node[final] (f) at (150.6,0) {};
+  \draw[tr] (i) -- node[lab, above, align=center] {đồng ý\\lời mời} (23.5,0);
+  \draw[tr] (50.5,3) -- node[lab, above, align=center] {một người\\bấm chia tay} (70.5,3);
+  \draw[tr] (100.5,0) -- node[lab, above, align=center] {after\\(72 giờ)} (119.5,0);
+  \draw[tr] (144.5,0) -- (f);
+  \draw[tr, rounded corners=1mm] (85.5,-8) -- (85.5,-14) -- node[lab, below] {người bấm chia tay khôi phục [chưa đủ 72 giờ]} (37,-14) -- (37,-8);
+\end{tikzpicture}
+\end{document}

@@ -20,7 +20,11 @@ public class CleanDatabaseExtension implements BeforeEachCallback {
 
     @Override
     public void beforeEach(ExtensionContext context) throws Exception {
-        DataSource dataSource = SpringExtension.getApplicationContext(context).getBean(DataSource.class);
+        emptyAllTables(SpringExtension.getApplicationContext(context).getBean(DataSource.class));
+    }
+
+    /** Also used by the demo seeder, which starts the dev database from scratch the same way. */
+    public static void emptyAllTables(DataSource dataSource) throws Exception {
         try (Connection connection = dataSource.getConnection();
                 Statement statement = connection.createStatement()) {
             List<String> tables = new ArrayList<>();

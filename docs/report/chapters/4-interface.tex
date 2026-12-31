@@ -1,0 +1,180 @@
+\chapter{Thiết kế giao diện}
+\label{chap:ui}
+
+\section{Hệ thống thiết kế}
+\label{sec:designsystem}
+
+Giao diện mượn hình ảnh của thư tình. Mỗi trang là một lá thư đặt trên mặt bàn hồng, và mỗi chức năng có một vật quen thuộc đi kèm:
+
+\begin{itemize}
+  \item \textbf{Bí mật} là phong thư: dấu sáp còn nguyên là chưa mở, nứt đôi là đã mở;
+  \item \textbf{Ví sao} là con tem;
+  \item \textbf{Ngày kỷ niệm} là dấu bưu điện;
+  \item \textbf{Kho kỷ niệm} là bó thư buộc ruy băng.
+\end{itemize}
+
+Chữ nội dung dùng font Lora. Tiêu đề và tên người dùng Dancing Script, một font có nét viết tay. Cả hai hiển thị đủ dấu tiếng Việt. Màu chữ được chọn cùng lúc với màu nền để giữ độ tương phản. Bảng~\ref{tab:colors} ghi tỉ lệ tính theo công thức của WCAG; tiêu chuẩn này yêu cầu chữ thường đạt ít nhất 4,5:1~\cite{wcag}.
+
+\begin{table}[H]
+  \centering
+  \caption{Màu chữ và độ tương phản trên nền giấy \#FBEFF0}
+  \label{tab:colors}
+  \tablestyle
+  \begin{tabularx}{\textwidth}{@{}L{30mm}@{\hspace{2mm}}c@{\hspace{8mm}}YR{26mm}@{}}
+    \toprule
+    \textbf{Mã màu} & \textbf{Mẫu} & \textbf{Dùng cho} & \textbf{Tương phản} \\
+    \midrule
+    \#4A3036 & \swatch{4A3036} & Chữ nội dung & 10,6:1 \\
+    \#9A3A5C & \swatch{9A3A5C} & Tiêu đề, liên kết, nền nút chính & 6,0:1 \\
+    \#765A61 & \swatch{765A61} & Chữ phụ, chữ gợi ý & 5,5:1 \\
+    \#A3263F & \swatch{A3263F} & Thông báo lỗi, nút xóa & 6,4:1 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Màu, cỡ chữ và khoảng cách được khai báo một lần trong tệp \code{tokens.css}. Nút, ô nhập, phong thư, hộp thoại nằm trong \code{components.css}, và mọi trang chỉ ghép từ những mảnh này. Đổi một màu ở tệp thứ nhất thì cả 12 trang đổi theo.
+
+\section{Cấu trúc trang và điều hướng}
+\label{sec:navigation}
+
+Hình~\ref{fig:sitemap} là sơ đồ các trang. Trang chào và trang chủ dùng chung tệp \code{index.html}, nên 12 tệp cho ra 13 màn hình. Trạng thái của người dùng quyết định trang nào mở được. Người đã có cặp mà mở trang Ghép đôi, hoặc người chưa có cặp mà mở trang Nhật ký, đều được đưa về trang chủ. Kỷ niệm không phụ thuộc điều kiện này, vì sau khi chia tay người dùng vẫn cần đọc lại.
+
+Biểu tượng Thông báo và Tài khoản nằm ở đầu mọi trang sau khi đăng nhập, nên trong hình chỉ vẽ lối đi từ trang chủ. Mọi trang gọi API qua một module chung là \code{api.js}. Module này gắn token CSRF, đọc lỗi và chuyển thành câu báo cho người dùng. Dữ liệu người dùng nhập chỉ được đưa vào trang bằng \code{textContent}: nếu một người viết thẻ \code{<script>} vào nhật ký, người kia thấy đúng những ký tự đó chứ trình duyệt không chạy chúng.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{17-site-map.pdf}
+  \caption{Sơ đồ các trang và điều kiện truy cập}
+  \label{fig:sitemap}
+\end{figure}
+
+\section{Các màn hình chính}
+\label{sec:screens}
+
+Ảnh trong phần này chụp từ ứng dụng đang chạy. Dữ liệu minh họa về cặp đôi Gia và Quỳnh được tạo bằng cách gọi API, nên số dư sao, thông báo và kỷ niệm do chính backend tính ra. Riêng trang ghép đôi dùng hai tài khoản chưa có cặp.
+
+\subsection{Ghép đôi và trang chủ}
+
+Trên trang ghép đôi ở Hình~\ref{fig:ui-pair}, mã của mình là một tấm vé xé đôi, còn lời mời gửi tới là một lá thư niêm sáp. An đang có lời mời từ Bình nên ô nhập mã bị khóa, kèm lý do ngay bên dưới: phải trả lời thư mời trước rồi mới gửi được lời mời của mình. An chỉ thấy tên hiển thị của Bình, không thấy email.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=84mm]{ui-pair.png}
+  \caption{Trang ghép đôi khi có một lời mời đang chờ}
+  \label{fig:ui-pair}
+\end{figure}
+
+Sau khi ghép đôi, tên hai người được nối bằng ruy băng như Hình~\ref{fig:ui-home}. Status là đám mây suy nghĩ phía trên tên mỗi người. Bên dưới, trang chủ tóm tắt nhật ký mới, ngày sắp tới và bí mật đang chờ mở.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=92mm]{ui-home.png}
+  \caption{Trang chủ sau khi ghép đôi}
+  \label{fig:ui-home}
+\end{figure}
+
+\subsection{Nhật ký}
+
+Hình~\ref{fig:ui-diary} chụp trang nhật ký của Quỳnh ngay sau khi viết một trang mới. Trang này có nhãn \ui{Chỉ mình bạn thấy} và đồng hồ đếm ngược 5 phút; hết giờ thì nhãn và các nút sửa biến mất. Bản nháp được ghim ở mục \ui{Đang viết} và không có đồng hồ. Hai trường hợp này tương ứng với \code{EDITABLE} và \code{DRAFT} trong vòng đời của trang nhật ký.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=104mm]{ui-diary.png}
+  \caption{Bản nháp và trang nhật ký đang trong 5 phút được sửa}
+  \label{fig:ui-diary}
+\end{figure}
+
+\subsection{Tặng sao và bí mật}
+
+Tặng sao và bí mật nằm chung một trang như Hình~\ref{fig:ui-secret}, vì sao nhận được chính là thứ dùng để mở bí mật. Ví của Gia có 30 sao. Phong thư giá 15 sao có nút mở; phong thư giá 99 sao thì nhạt đi, và nút của nó ghi số sao còn thiếu.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=82mm]{ui-secret.png}
+  \caption{Ví sao, ô tặng sao và các bí mật của người kia}
+  \label{fig:ui-secret}
+\end{figure}
+
+Sao đã dùng không lấy lại được, nên hệ thống hỏi lại trước khi mở và cho biết số sao còn lại, như Hình~\ref{fig:ui-open}(a). Giá hiện trong hộp thoại cũng là giá được gửi kèm request. Nếu Quỳnh đổi giá đúng lúc đó, Gia nhận được giá mới thay vì bị trừ sao theo giá chưa từng thấy.
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[t]{63mm}
+    \includegraphics[width=\linewidth]{ui-open-ask.png}
+    \caption{Hỏi lại trước khi mở}
+  \end{subfigure}\hspace{12mm}
+  \begin{subfigure}[t]{63mm}
+    \includegraphics[width=\linewidth]{ui-open-read.png}
+    \caption{Nội dung sau khi mở}
+  \end{subfigure}
+  \caption{Mở một bí mật bằng 15 sao}
+  \label{fig:ui-open}
+\end{figure}
+
+\subsection{Sự kiện và thông báo}
+
+Mỗi người có danh sách sự kiện riêng, sắp theo mốc gần nhất. Trong Hình~\ref{fig:ui-events}(a), Quỳnh thấy hôm nay là sinh nhật Gia và ngày mai là mốc 100 ngày của một chuyến đi. Gia không thấy danh sách này, nên Quỳnh có thể chuẩn bị bất ngờ. Hình~\ref{fig:ui-events}(b) là lời nhắc tương ứng do tác vụ 08:00 tạo ra, nằm cùng các thông báo về sao và bí mật.
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[t]{75mm}
+    \includegraphics[width=\linewidth]{ui-events.png}
+    \caption{Sự kiện của Quỳnh}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{75mm}
+    \includegraphics[width=\linewidth]{ui-notifications.png}
+    \caption{Thông báo của Quỳnh}
+  \end{subfigure}
+  \caption{Trang sự kiện và trang thông báo}
+  \label{fig:ui-events}
+\end{figure}
+
+\subsection{Chia tay và kỷ niệm}
+
+Nút chia tay nằm ở cuối trang Tài khoản và có hỏi lại. Khi cặp đôi tạm ngưng, ruy băng giữa hai cái tên chuyển thành nét đứt như Hình~\ref{fig:ui-breakup}(a). Gia là người bấm nên thấy thời gian còn lại cùng nút \ui{Khôi phục}. Quỳnh thấy cùng thời gian đó nhưng không có nút, đúng với luật BR-BR-3.
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[t]{75mm}
+    \includegraphics[width=\linewidth]{ui-paused.png}
+    \caption{Tạm ngưng, phía người bấm chia tay}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{75mm}
+    \includegraphics[width=\linewidth]{ui-archives.png}
+    \caption{Kho kỷ niệm của lần ghép đôi trước}
+  \end{subfigure}
+  \caption{Tạm ngưng và kỷ niệm}
+  \label{fig:ui-breakup}
+\end{figure}
+
+Hết 72 giờ, mỗi người nhận một bó thư ghi tên hai người và khoảng thời gian bên nhau. Bên trong là nhật ký và bí mật xếp từ cũ đến mới, chỉ để đọc.
+
+\section{Điện thoại và phản hồi cho người dùng}
+\label{sec:responsive}
+
+Khi màn hình hẹp hơn 640 px, tờ thư bỏ phần lề, còn thanh điều hướng chuyển xuống đáy màn hình cho vừa tầm ngón cái. Hình~\ref{fig:ui-responsive} so sánh cùng một trang trên hai cỡ màn hình. Vùng chạm của các nút cao ít nhất 44 px.
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[t]{84mm}
+    \includegraphics[width=\linewidth]{ui-desktop.png}
+    \caption{Máy tính}
+  \end{subfigure}\hspace{8mm}
+  \begin{subfigure}[t]{29.2mm}
+    \includegraphics[width=\linewidth]{ui-mobile.png}
+    \caption{Điện thoại}
+  \end{subfigure}
+  \caption{Trang nhật ký ở bề rộng 1200 px và 390 px}
+  \label{fig:ui-responsive}
+\end{figure}
+
+Ngoài lúc hiện dữ liệu, mỗi danh sách xử lý \textbf{bốn tình huống}:
+
+\begin{itemize}
+  \item \textbf{Đang tải:} hiện khung mờ;
+  \item \textbf{Trống:} có câu gợi ý;
+  \item \textbf{Lỗi:} có nút \ui{Thử lại};
+  \item \textbf{Tạm ngưng:} nút ghi bị khóa kèm lý do.
+\end{itemize}
+
+Lỗi do nhập sai hiện ngay dưới ô có lỗi, lấy từ trường \code{fields} trong phản hồi của máy chủ. Người dùng không phải đoán ô nào cần sửa.

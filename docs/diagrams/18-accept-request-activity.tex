@@ -1,0 +1,53 @@
+% UML activity diagram of PairRequestService.accept (BR-PR-10, BR-PR-11). A = sender, B = receiver.
+% Step 1 runs before the acceptance transaction (CoupleEndingService.endIfOverdue). Numbers follow the execution order;
+% "2.3a" is the refusal of decision 2.3. Dashed frame = structured activity node, diamond = decision.
+% Left out: assigning current_couple_id must change exactly two rows (CONFLICT otherwise, unreachable under the locks).
+\input{preamble}
+\begin{document}
+\begin{tikzpicture}[edge/.style={-{Straight Barb[length=1.7mm,width=2.1mm]}},
+  act/.style={box, fill=white, rounded corners=2mm, minimum height=10mm},
+  dec/.style={draw, fill=white, diamond, minimum size=7mm, inner sep=0pt},
+  phase/.style={fill=black!6, rounded corners=1.5mm}]
+  \draw[densely dashed, rounded corners=2.5mm] (6,-17) rectangle (153,-112);
+  \node[lab, anchor=west] at (8,-20.3) {«structured» Transaction READ COMMITTED};
+  \fill[phase] (50,-24) rectangle (103,-109.5);
+  \fill[phase] (108,-24) rectangle (151,-91.5);
+  \node[font=\small\bfseries, anchor=north west, align=left] at (51,-24.6) {2. Khóa và\\\phantom{2. }kiểm tra};
+  \node[font=\small\bfseries, anchor=west] at (109,-27.3) {3. Tạo cặp đôi};
+  \node[start] (s) at (40,-6.5) {};
+  \node[act, text width=52mm] (a1) at (79,-6.5) {\textbf{1.} Kết thúc cặp cũ của A hoặc B\\nếu đã tạm ngưng đủ 72 giờ};
+  \node[lab, align=left, anchor=west] at (113,-6.5) {A: người gửi lời mời\\B: người nhận lời mời};
+  \node[dec] (d1) at (76,-38.7) {};
+  \node[act, text width=43mm] (l) at (76,-51) {\textbf{2.2.} Khóa hai dòng users\\của A và B, id nhỏ trước};
+  \node[dec] (d3) at (76,-64.5) {};
+  \node[dec] (d4) at (76,-76.5) {};
+  \node[act, text width=43mm] (u) at (76,-89.5) {\textbf{2.5.} UPDATE lời mời sang\\ACCEPTED (có điều kiện)};
+  \node[dec] (d6) at (76,-103) {};
+  \foreach \n/\t in {d1/2.1. Người gọi, d3/2.3. B có cặp?, d4/2.4. A có cặp?, d6/2.6. Số dòng}
+    \node[lab, anchor=west, inner xsep=0.4mm] at ($(\n)+(2.2,2.7)$) {\t};
+  % refusals
+  \foreach \n/\k/\t/\g in {d1/2.1a/{404 hoặc 403}/{[không phải B]}, d3/2.3a/{ALREADY\_PAIRED}/{[đã có cặp]},
+      d4/2.4a/{PAIR\_REQUEST\_\\NOT\_PENDING}/{[đã có cặp]}, d6/2.6a/{PAIR\_REQUEST\_\\NOT\_PENDING}/{[0 dòng]}} {
+    \node[act, text width=31mm, font=\footnotesize] (\n-e) at ($(\n)+(-49.5,0)$) {\textbf{\k.} Rollback, trả lỗi\\\t};
+    \node[final] (\n-f) at ($(\n)+(-74,0)$) {};
+    \draw[edge] (\n) -- node[lab, above, pos=0.57] {\g} (\n-e);
+    \draw[edge] (\n-e) -- (\n-f);
+  }
+  \draw[edge] (s) -- (a1);
+  \draw[edge] (a1.south -| d1) -- (d1);
+  \draw[edge] (d1) -- node[lab, right] {[là B]} (l);
+  \draw[edge] (l) -- (d3);
+  \draw[edge] (d3) -- node[lab, right, pos=0.3] {[chưa có cặp]} (d4);
+  \draw[edge] (d4) -- node[lab, right, pos=0.3] {[chưa có cặp]} (u);
+  \draw[edge] (u) -- (d6);
+  % phase 3 and 4
+  \node[act, text width=37mm] (c1) at (129.5,-38) {\textbf{3.1.} Thêm dòng couple\\trạng thái ACTIVE};
+  \node[act, text width=37mm] (c2) at (129.5,-52.5) {\textbf{3.2.} Gán cặp mới\\cho A và B};
+  \node[act, text width=37mm] (c3) at (129.5,-67) {\textbf{3.3.} Hủy các lời mời\\còn chờ của A và B};
+  \node[act, text width=37mm] (c4) at (129.5,-81.5) {\textbf{3.4.} Tạo thông báo cho\\những người liên quan};
+  \node[act, text width=37mm] (c5) at (129.5,-101) {\textbf{4.} Commit, trả về\\cặp đôi mới};
+  \node[final] (f) at (129.5,-118.5) {};
+  \draw[edge] (d6) -- node[lab, below, pos=0.5] {[1 dòng]} (105.5,-103) |- (c1);
+  \foreach \u/\v in {c1/c2, c2/c3, c3/c4, c4/c5, c5/f} \draw[edge] (\u) -- (\v);
+\end{tikzpicture}
+\end{document}

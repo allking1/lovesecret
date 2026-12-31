@@ -1,0 +1,34 @@
+% Trang bìa: khung và chữ cân giữa trang giấy, không in số trang
+\newgeometry{left=2.6cm, right=2.6cm, top=2.6cm, bottom=2.6cm}
+\begin{titlepage}
+\begin{tikzpicture}[remember picture, overlay]
+  \draw[line width=1.6pt] ($(current page.north west)+(1.8cm,-1.8cm)$) rectangle ($(current page.south east)+(-1.8cm,1.8cm)$);
+  \draw[line width=0.5pt] ($(current page.north west)+(1.95cm,-1.95cm)$) rectangle ($(current page.south east)+(-1.95cm,1.95cm)$);
+\end{tikzpicture}%
+\centering
+{\fontsize{13}{17}\selectfont\bfseries ĐẠI HỌC BÁCH KHOA HÀ NỘI\par}
+\vspace{1mm}
+{\fontsize{13}{17}\selectfont\bfseries TRƯỜNG CÔNG NGHỆ THÔNG TIN VÀ TRUYỀN THÔNG\par}
+\vspace{2mm}
+\rule{45mm}{0.5pt}\par
+\vspace{16mm}
+\includegraphics[height=42mm]{BVP-logo bk-rgb.jpg}\par
+\vspace{16mm}
+{\Large\bfseries BÁO CÁO PROJECT 1\par}
+\vspace{10mm}
+{\fontsize{30}{36}\selectfont\bfseries LoveSecret\par}
+\vspace{3mm}
+{\Large Web app riêng tư cho cặp đôi\par}
+\vspace{26mm}
+{\large\renewcommand{\arraystretch}{1.5}%
+\begin{tabular}{@{}l@{\hspace{8mm}}l@{}}
+  \textbf{Giảng viên hướng dẫn} & ThS. Lê Vũ Minh Tâm \\
+  \textbf{Sinh viên thực hiện}  & Hồ Sỹ Toàn \\
+  \textbf{Mã số sinh viên}      & 202416368 \\
+\end{tabular}\par}
+\vfill
+{\large\bfseries Hà Nội, 2026\par}
+\vspace{4mm}
+\end{titlepage}
+\restoregeometry
+\setcounter{page}{2}

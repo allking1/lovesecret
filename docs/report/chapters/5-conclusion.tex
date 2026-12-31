@@ -1,0 +1,43 @@
+\chapter{Kết luận}
+\label{chap:conclusion}
+
+\section{Kết quả đạt được}
+\label{sec:results}
+
+LoveSecret chạy được trọn vòng đời của một cặp đôi, từ lúc gửi lời mời tới lúc khép lại và giữ kỷ niệm. Bảng~\ref{tab:results} đối chiếu kết quả với năm mục tiêu ở Mục~\ref{sec:goals}, trong đó mục tiêu 2, 3 và 4 ứng với ba bài toán của đồ án.
+
+\begin{table}[H]
+  \centering
+  \caption{Đối chiếu mục tiêu và kết quả}
+  \label{tab:results}
+  \tablestyle
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabularx}{\textwidth}{@{}L{33mm}YL{44mm}L{13mm}@{}}
+    \toprule
+    \textbf{Mục tiêu} & \textbf{Kết quả} & \textbf{Mức độ} & \textbf{Mục} \\
+    \midrule
+    1. Đầy đủ chức năng & 10 module, 59 endpoint và 12 trang web & Đạt theo đặc tả & \ref{sec:api}, \ref{sec:screens} \\
+    \addlinespace[2pt]
+    2. Nhất quán khi xử lý đồng thời & Không trừ sao hai lần, không để một người thuộc hai cặp; 69 kiểm thử đồng thời đều đạt & Đạt trong các tình huống đã kiểm thử; chưa đo tải & \ref{sec:concurrency}, \ref{sec:testing} \\
+    \addlinespace[2pt]
+    3. Quyền riêng tư & Dữ liệu không được phép xem trả về 404 như không tồn tại & Đạt ở mức API; nội dung trong CSDL chưa được mã hóa & \ref{sec:auth} \\
+    \addlinespace[2pt]
+    4. Dữ liệu sau khi chia tay & Mỗi người có một kho chỉ đọc; cặp đôi mới bắt đầu với dữ liệu trống & Đạt theo đặc tả & \ref{sec:endingcouple} \\
+    \addlinespace[2pt]
+    5. Kiểm thử luật nghiệp vụ & 82 trong 85 luật có kiểm thử; 836 lượt kiểm thử đều đạt & Đạt; ba luật còn lại không kiểm thử tự động được & \ref{sec:testing} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Hạn chế và hướng phát triển}
+\label{sec:future}
+
+Sản phẩm còn \textbf{năm hạn chế}, mỗi hạn chế đi kèm một hướng phát triển:
+
+\begin{enumerate}
+  \item \textbf{Chưa có HTTPS.} Ứng dụng mới chạy trên máy cục bộ. Trước khi đưa lên mạng cần có HTTPS và bật cờ \code{Secure} cho cookie.
+  \item \textbf{Nội dung chưa được mã hóa.} Người quản trị máy chủ đọc được nhật ký và bí mật trong CSDL. Hướng xử lý là mã hóa nội dung bằng AES-GCM trước khi lưu và giữ khóa ở ngoài CSDL.
+  \item \textbf{Session nằm trong bộ nhớ của ứng dụng.} Khởi động lại máy chủ thì session bị mất. Cần đưa session ra nơi lưu chung, chẳng hạn bằng Spring Session.
+  \item \textbf{Email chưa được xác minh.} Nếu ai đó đăng ký nhầm địa chỉ của người khác, thư nhắc sẽ tới người lạ. Cần gửi liên kết xác minh trước khi nhắc qua email.
+  \item \textbf{Hiệu năng chưa được đo.} Cần thử tải với nhiều cặp đôi để biết hệ thống chịu được tới đâu.
+\end{enumerate}
